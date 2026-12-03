@@ -1,0 +1,238 @@
+"""Build Home Assistant MQTT discovery payloads.
+
+Topic: <discovery_prefix>/<component>/modbridge_<device>/<point>/config
+Every device becomes one HA device (manufacturer/model from the profile).
+Bits of a bitfield become separate binary_sensors. Per device there are also
+diagnostic entities (connection, error counter, latency) fed from the diag topic.
+Writable points get a command_topic (writes are handled by the write guard).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from modbridge import __version__
+from modbridge.config import DeviceConfig
+from modbridge.modbus.sunspec import field_unit
+from modbridge.mqtt.topics import Topics
+from modbridge.profiles.model import DataType, Point, Profile
+
+ON, OFF = "ON", "OFF"
+ORIGIN = {"name": "modbridge", "sw": __version__}
+
+
+def discovery_topic(prefix: str, component: str, device_id: str, object_id: str) -> str:
+    return f"{prefix}/{component}/modbridge_{device_id}/{object_id}/config"
+
+
+def _device_block(device: DeviceConfig, profile: Profile) -> dict[str, Any]:
+    return {
+        "identifiers": [f"modbridge_{device.id}"],
+        "name": device.name,
+        "manufacturer": profile.manufacturer,
+        "model": profile.model,
+    }
+
+
+def _availability(topics: Topics, device_id: str | None) -> dict[str, Any]:
+    entries = [{"topic": topics.bridge_status}]
+    if device_id is not None:
+        entries.append({"topic": topics.availability(device_id)})
+    return {"availability": entries, "availability_mode": "all"}
+
+
+def _step(point: Point) -> float:
+    if point.type is DataType.FLOAT32:
+        return 10 ** -(point.precision if point.precision is not None else 2)
+    return point.scale
+
+
+def _option_labels(point: Point) -> list[str]:
+    assert point.options is not None
+    keys = list(point.options)
+    if point.write is not None and point.write.allowed is not None:
+        keys = [k for k in keys if k in point.write.allowed]
+    return [point.options[k] for k in keys]
+
+
+def point_configs(
+    topics: Topics, device: DeviceConfig, profile: Profile, point: Point
+) -> list[tuple[str, str, dict[str, Any]]]:
+    """(component, object_id, payload) for one point; several for bitfields."""
+    dev = device.id
+    common = {
+        "device": _device_block(device, profile),
+        "origin": ORIGIN,
+        **_availability(topics, dev),
+    }
+    component = point.effective_ha_component()
+
+    if component is None:  # bitfield: one binary_sensor per bit
+        assert point.bits is not None
+        result = []
+        for bit in point.bits.values():
+            payload = {
+                "name": bit.name,
+                "unique_id": f"modbridge_{dev}_{bit.id}",
+                "state_topic": topics.state(dev, bit.id),
+                "payload_on": ON,
+                "payload_off": OFF,
+                **common,
+            }
+            if bit.device_class:
+                payload["device_class"] = bit.device_class
+            result.append(("binary_sensor", bit.id, payload))
+        return result
+
+    payload: dict[str, Any] = {
+        "name": point.name,
+        "unique_id": f"modbridge_{dev}_{point.id}",
+        "state_topic": topics.state(dev, point.id),
+        **common,
+    }
+    if point.device_class and not (component == "sensor" and point.options):
+        payload["device_class"] = point.device_class
+    if component in ("number", "select", "switch", "text"):
+        payload["command_topic"] = topics.command(dev, point.id)
+
+    if component == "sensor":
+        if point.options:
+            payload["device_class"] = "enum"
+            payload["options"] = _option_labels(point)
+        else:
+            unit = field_unit(point)  # SunSpec: unit from the model definition
+            if unit:
+                payload["unit_of_measurement"] = unit
+            if point.state_class:
+                payload["state_class"] = point.state_class
+            if point.precision is not None:
+                payload["suggested_display_precision"] = point.precision
+    elif component == "binary_sensor":
+        payload.update(payload_on=ON, payload_off=OFF)
+    elif component == "switch":
+        payload.update(payload_on=ON, payload_off=OFF, state_on=ON, state_off=OFF)
+    elif component == "select":
+        payload["options"] = _option_labels(point)
+    elif component == "number":
+        w = point.write
+        if w is not None and w.allowed is not None:
+            payload.update(min=min(w.allowed), max=max(w.allowed))
+        elif w is not None and w.min is not None:
+            payload.update(min=w.min, max=w.max)
+        payload.update(step=_step(point), mode="box")
+        if point.unit:
+            payload["unit_of_measurement"] = point.unit
+    elif component == "text":
+        assert point.length is not None
+        payload.update(min=0, max=point.length * 2)
+    return [(component, point.id, payload)]
+
+
+def diagnostic_configs(
+    topics: Topics, device: DeviceConfig, profile: Profile
+) -> list[tuple[str, str, dict[str, Any]]]:
+    dev = device.id
+    common = {
+        "device": _device_block(device, profile),
+        "origin": ORIGIN,
+        "entity_category": "diagnostic",
+        "state_topic": topics.diag(dev),
+        # only bridge availability: "disconnected" must stay visible while the device is offline
+        **_availability(topics, None),
+    }
+    return [
+        (
+            "binary_sensor",
+            "diag_connected",
+            {
+                "name": "Verbindung",
+                "unique_id": f"modbridge_{dev}_diag_connected",
+                "device_class": "connectivity",
+                "value_template": "{{ 'ON' if value_json.connected else 'OFF' }}",
+                "payload_on": ON,
+                "payload_off": OFF,
+                **common,
+            },
+        ),
+        (
+            "sensor",
+            "diag_errors",
+            {
+                "name": "Fehlerzähler",
+                "unique_id": f"modbridge_{dev}_diag_errors",
+                "value_template": "{{ value_json.errors }}",
+                "state_class": "total_increasing",
+                "icon": "mdi:alert-circle-outline",
+                **common,
+            },
+        ),
+        (
+            "sensor",
+            "diag_latency",
+            {
+                "name": "Latenz",
+                "unique_id": f"modbridge_{dev}_diag_latency",
+                "value_template": "{{ value_json.latency_ms }}",
+                "unit_of_measurement": "ms",
+                "device_class": "duration",
+                "state_class": "measurement",
+                **common,
+            },
+        ),
+    ]
+
+
+def device_discovery(
+    topics: Topics, prefix: str, device: DeviceConfig, profile: Profile
+) -> list[tuple[str, dict[str, Any]]]:
+    """All discovery messages (topic, payload) for one device."""
+    configs = []
+    for point in profile.points:
+        if point.is_todo:
+            continue
+        configs.extend(point_configs(topics, device, profile, point))
+    configs.extend(diagnostic_configs(topics, device, profile))
+    return [(discovery_topic(prefix, c, device.id, oid), payload) for c, oid, payload in configs]
+
+
+def bridge_discovery(topics: Topics, prefix: str) -> list[tuple[str, dict[str, Any]]]:
+    """The gateway itself as HA device: write lock switch and dry-run indicator."""
+    device = {
+        "identifiers": ["modbridge_bridge"],
+        "name": "modbridge",
+        "manufacturer": "modbridge",
+        "model": "Modbus-MQTT-Gateway",
+        "sw_version": __version__,
+    }
+    common = {"device": device, "origin": ORIGIN, **_availability(topics, None)}
+    return [
+        (
+            f"{prefix}/switch/modbridge_bridge/write_lock/config",
+            {
+                "name": "Schreibschutz",
+                "unique_id": "modbridge_bridge_write_lock",
+                "state_topic": topics.write_lock,
+                "command_topic": topics.write_lock_command,
+                "payload_on": ON,
+                "payload_off": OFF,
+                "state_on": ON,
+                "state_off": OFF,
+                "icon": "mdi:lock",
+                "entity_category": "config",
+                **common,
+            },
+        ),
+        (
+            f"{prefix}/binary_sensor/modbridge_bridge/dry_run/config",
+            {
+                "name": "Dry-Run (Testmodus)",
+                "unique_id": "modbridge_bridge_dry_run",
+                "state_topic": topics.dry_run,
+                "payload_on": ON,
+                "payload_off": OFF,
+                "icon": "mdi:test-tube",
+                "entity_category": "diagnostic",
+                **common,
+            },
+        ),
+    ]

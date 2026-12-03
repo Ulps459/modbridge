@@ -1,0 +1,215 @@
+# modbridge
+
+Modbus-TCP-↔-MQTT-Gateway mit Geräte-Bibliothek – als App (Add-on) für Home Assistant
+oder eigenständig mit Docker.
+
+modbridge liest Modbus-TCP-Geräte (Wechselrichter, Energiezähler, Wärmepumpen,
+Kleinsteuerungen …) zyklisch aus, stellt die Werte per MQTT bereit – in Home Assistant
+erscheinen sie automatisch als Geräte und Entitäten – und schreibt Befehle abgesichert
+auf die Geräte zurück. Eine einzige Stelle im Netz spricht Modbus; Home Assistant,
+Node-RED, n8n & Co. lesen und schreiben nur noch über MQTT.
+
+## ⚠️ Gefahrenhinweise – bitte zuerst lesen
+
+modbridge kann **Werte in Geräte und Anlagen schreiben**. Falsche Register, Datentypen,
+Skalierungen oder Grenzwerte können Anlagen verstellen, Geräte beschädigen, Garantien
+gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
+
+- **Benutzung auf eigene Gefahr.** Die Software wird ohne jede Gewährleistung
+  bereitgestellt (siehe [LICENSE](LICENSE)). Für Schäden wird nicht gehaftet.
+- **Keine Sicherheitsfunktion.** modbridge ist kein Schutzgerät und ersetzt keine
+  Sicherheitseinrichtung (Not-Aus, Temperaturbegrenzer, Netz- und Anlagenschutz …).
+  Sicherheitsrelevante Funktionen gehören in das Gerät bzw. in dafür zugelassene Technik.
+- **Profile immer prüfen.** Die mitgelieferten Profile stammen aus Herstellerunterlagen
+  und wurden nur an einzelnen Geräten und Firmwareständen geprüft – manche gar nicht.
+  Adressen, Datentypen und Faktoren vor der Nutzung mit der Dokumentation des eigenen
+  Geräts vergleichen. Zuerst nur lesend betreiben und die Werte mit der Anzeige am Gerät
+  vergleichen.
+- **Schreiben bewusst freigeben.** Neue Geräte sind immer nur lesend, der Standard ist
+  Dry-Run. Schreiben erst freigeben, wenn Adressen und Min/Max im Profil sicher zum Gerät
+  passen. Arbeiten an elektrischen Anlagen nur durch dafür qualifizierte Personen.
+- **Nur eine Stelle sollte schreiben.** Schreiben mehrere Systeme (z. B. Node-RED und
+  modbridge) auf dasselbe Register, überschreiben sie sich gegenseitig.
+- **Modbus TCP ist unverschlüsselt und kennt keine Anmeldung.** Geräte, MQTT-Broker und
+  die Weboberfläche gehören in ein vertrauenswürdiges Netz – niemals ins Internet
+  freigeben. Wer den MQTT-Broker erreicht, kann Schreibbefehle senden.
+- **Kein Zusammenhang mit den Herstellern.** Dieses Projekt ist unabhängig und steht in
+  keiner Verbindung zu den Herstellern der unterstützten Geräte; alle Marken gehören
+  ihren Inhabern.
+
+## Funktionen
+
+- Zyklisches Lesen mit Poll-Klassen, automatischem Zusammenfassen von Registern und
+  Wiederverbinden; kommt auch mit eigenwilligen Geräten zurecht
+- MQTT mit Home-Assistant-Discovery (Sensoren, Schalter, Zahlen, Auswahlfelder)
+- Abgesichertes Schreiben: Schreibschutz (Not-Aus) → Gerätefreigabe → nur `rw`-Punkte →
+  Min/Max bzw. erlaubte Werte → Rate-Limit → Read-back → Audit-Log; dazu Dry-Run
+- Geräteprofile in YAML, SunSpec-Erkennung, Import von Registerlisten (Excel/CSV)
+- Weboberfläche: Übersicht, Live-Werte, Register-Explorer, Netzwerk-Scanner, Import,
+  Audit-Log – Geräte und Register lassen sich dort anlegen und bearbeiten
+- Optionaler Modbus-Proxy (nur lesend) für weitere Programme
+- Eingebauter Simulator für Entwicklung und Tests
+
+## Installation in Home Assistant
+
+Voraussetzung: Home Assistant OS oder Supervised, die App **Mosquitto broker** und die
+Integration **MQTT**.
+
+1. **Einstellungen → Apps → App installieren → ⋮ → Repositorys** und die Adresse dieses
+   GitHub-Repositorys eintragen: `https://github.com/Ulps459/modbridge`
+2. **modbridge** auswählen und **Installieren**. Home Assistant baut das Image beim
+   ersten Mal selbst; das dauert einige Minuten.
+3. **Starten**. Die Weboberfläche erscheint in der Seitenleiste.
+
+Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht in
+[addon/modbridge/DOCS.md](addon/modbridge/DOCS.md) und in der App im Reiter
+**Dokumentation**. Änderungen: [CHANGELOG](addon/modbridge/CHANGELOG.md).
+
+## Profile
+
+| Profil | Gerät | Stand |
+|---|---|---|
+| `demo_heatpump` | Demo für den Simulator | fertig (erfundene Adressen) |
+| `kostal_plenticore` | KOSTAL PLENTICORE | SunSpec, am Gerät prüfen |
+| `siemens_logo8` | Siemens LOGO! 8 | Adressschema + I/Q; VM-Belegung TODO |
+| `kostal_ksem` | KOSTAL Smart Energy Meter | interne Register + Energiefluss, nur lesbar |
+| `weider_wp` | Weider Wärmepumpe (WT08) | nur lesbar; Adresszählung am Gerät prüfen |
+| `smartfox` | Smartfox Pro 2 | Herstellerliste v22e, am Gerät geprüft; 3 Punkte schreibbar |
+
+Geräteprofile liegen in `profiles/`. Vorlage: `profiles/_template.yaml`.
+Eigene Profile in `/config/profiles/` überschreiben mitgelieferte mit gleicher `id`.
+Unbekannte Register-Adressen als `TODO` eintragen – sie werden übersprungen.
+
+Fehlt ein Gerät? Auf der Seite **Import** lässt sich aus der Registerliste des Herstellers
+ein eigenes Profil erzeugen. Geprüfte Profile sind als Beitrag willkommen.
+
+## Web-UI
+
+Läuft mit dem Gateway auf `http://127.0.0.1:8080/` (Port: `WEB_PORT`).
+
+- **Übersicht:** Geräte, Status, Fehler, wartende Freigaben, Schreibschutz; Geräte
+  bearbeiten und löschen (wirkt sofort)
+- **Gerät:** Live-Werte, Eingabefelder für schreibbare Punkte; Register (Punkte) bearbeiten
+- **Register-Explorer:** beliebige Register lesen (nur lesend), alle Decodierungen
+  nebeneinander, per Klick einen Profil-Punkt als YAML erzeugen
+- **Import:** Registerliste (Excel/CSV) hochladen → Profil; Gerät nur mit IP eintragen
+- **Scanner:** Subnetz (privat, höchstens /24) nach Modbus-Geräten durchsuchen,
+  Unit-IDs prüfen, SunSpec erkennen, Profilvorschlag und `devices.yaml`-Eintrag
+- **Audit-Log:** alle Schreibversuche
+
+Ohne `WEB_PASSWORD` nur vom selben Rechner erreichbar. Für Zugriff aus dem LAN
+`WEB_PASSWORD` in der `.env` setzen.
+
+## MQTT-Topics
+
+```
+modbridge/bridge/status            online|offline (LWT, retained)
+modbridge/bridge/write_lock        ON|OFF
+modbridge/<gerät>/availability     online|offline (retained)
+modbridge/<gerät>/<punkt>          Wert (retained; bool = ON/OFF, Auswahl = Text)
+modbridge/<gerät>/diag             JSON: connected, polls, errors, latency_ms, …
+modbridge/<gerät>/<punkt>/set      Schreibbefehl (z. B. 21.5, Heizen, ON)
+modbridge/<gerät>/<punkt>/result   JSON: {ok, value, error, ts}
+modbridge/bridge/write_lock/set    ON/OFF = Schreibschutz an/aus
+```
+
+## Schreiben
+
+Jeder Befehl läuft durch den Write-Guard: Schreibschutz → `write_enabled` des Geräts →
+`access: rw` → erlaubter Wert/Bereich → Rate-Limit → Schreiben → Read-back.
+Ergebnis auf `.../result` und im Audit-Log (`<config>/audit.log`).
+
+- **Dry-Run** (Standard): alles wird geprüft, aber nichts geschrieben. Echt schreiben
+  nur mit `DRY_RUN=0` in der `.env` **und** `write_enabled: true` am Gerät.
+- **Schreibschutz:** in HA Schalter „Schreibschutz" am Gerät „modbridge". Bleibt über
+  Neustarts erhalten (`<config>/state.json`).
+- **Watchdog:** optional pro Gerät in `devices.yaml`, siehe Beispiel dort.
+
+Bits eines Bitfelds erscheinen als eigene Punkte (`modbridge/<gerät>/<bit_id>`).
+
+## Modbus-Proxy (nur lesend)
+
+Mit `proxy_port: <Port>` an einem Gerät in `devices.yaml` öffnet modbridge einen
+Modbus-TCP-Server, über den andere Programme die abgefragten Register mitlesen (Unit-ID
+und Adressen wie am Gerät). Schreiben und nicht abgefragte Register werden abgelehnt,
+veraltete Werte nicht ausgeliefert. Standardmäßig aus. Bind-Adresse: `PROXY_HOST`
+(Standard `0.0.0.0`). Details: `addon/modbridge/DOCS.md`.
+
+## Entwicklung
+
+Python 3.12. Entwicklung und Tests laufen ausschließlich gegen den eingebauten Simulator –
+nie gegen echte Geräte.
+
+### Einrichten (Windows, PowerShell)
+
+```powershell
+uv venv --python 3.12 .venv
+.venv\Scripts\activate
+uv pip install -e ".[dev]"
+```
+
+### Tests & Linting
+
+```powershell
+pytest                          # alle Tests
+pytest --cov=modbridge          # mit Abdeckung
+ruff check .                    # Linting
+ruff format .                   # Formatierung
+```
+
+### Simulator
+
+```powershell
+python -m modbridge.simulator --profile demo_heatpump
+# Optionen: --port 5020  --host 127.0.0.1  --unit-id 1  --seed 42  --profile-dir <ordner>
+```
+
+Stellt das Demo-Profil als Modbus-TCP-Server auf Port 5020 bereit. Messwerte ändern
+sich langsam, Schreibzugriffe auf `rw`-Punkte werden innerhalb von `allowed`/`min`/`max`
+angenommen, alles andere mit einer Modbus-Exception abgelehnt.
+
+SunSpec-Gerät simulieren (z. B. zum Testen des Kostal-Profils):
+
+```powershell
+python -m modbridge.simulator --sunspec 1,103,203,802 --port 5021 --unit-id 71
+```
+
+### Gateway starten (lokal)
+
+```powershell
+copy .env.example .env                  # darin MQTT_HOST=127.0.0.1 (bzw. deinen Broker) setzen
+copy config\devices.example.yaml config\devices.yaml
+python -m modbridge.simulator --profile demo_heatpump    # Fenster 1
+python -m modbridge.main                                 # Fenster 2, Ende mit Strg+C
+python -m modbridge.main --check                         # nur Konfiguration prüfen
+```
+
+`.env` wird beim Start aus dem aktuellen Ordner gelesen; bereits gesetzte
+Umgebungsvariablen haben Vorrang.
+
+### App-Ordner für Home Assistant
+
+```powershell
+python tools/build_app.py        # Code + Profile nach addon\modbridge\app kopieren
+```
+
+`addon/modbridge/app` ist eine erzeugte Kopie von `src/` und `profiles/` (Home Assistant
+baut das Image aus dem Ordner `addon/modbridge`). Nach jeder Änderung neu erzeugen und
+mit einchecken. Zum Testen ohne GitHub kann der Ordner `addon\modbridge` auch als lokale
+App auf die HA-Freigabe `addons` kopiert werden.
+
+### Docker
+
+```bash
+cp .env.example .env
+cp config/devices.example.yaml config/devices.yaml
+docker compose --profile dev up --build
+```
+
+Startet Simulator (`127.0.0.1:5020`), Mosquitto (`127.0.0.1:1883`, anonym, nur Dev)
+und modbridge.
+
+## Lizenz
+
+[MIT](LICENSE). Die enthaltenen SunSpec-Modelldefinitionen stehen unter eigener Lizenz,
+siehe `src/modbridge/modbus/sunspec_models/LICENSE`.

@@ -1,0 +1,268 @@
+# ============================================================================
+#  DEMO-PROFIL – KEIN ECHTES GERÄT!
+#  Alle Adressen sind frei erfunden und nur für den eingebauten Simulator
+#  gedacht. Niemals gegen eine echte Anlage verwenden.
+#
+#  Start:  python -m modbridge.simulator --profile demo_heatpump
+# ============================================================================
+profile:
+  id: demo_heatpump
+  manufacturer: modbridge (Demo)
+  model: Demo-Wärmepumpe (Simulator)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: little      # absichtlich CDAB, damit die Word-Order mitgetestet wird
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Messwerte (Input-Register) ---------------------------------------
+    - id: aussen_temp
+      name: Außentemperatur
+      register: input
+      address: 0
+      type: int16
+      scale: 0.1
+      unit: "°C"
+      device_class: temperature
+      state_class: measurement
+      poll: normal
+      precision: 1
+
+    - id: vorlauf_temp
+      name: Vorlauftemperatur
+      register: input
+      address: 1
+      type: int16
+      scale: 0.1
+      unit: "°C"
+      device_class: temperature
+      state_class: measurement
+      poll: fast
+      precision: 1
+
+    - id: ruecklauf_temp
+      name: Rücklauftemperatur
+      register: input
+      address: 2
+      type: int16
+      scale: 0.1
+      unit: "°C"
+      device_class: temperature
+      state_class: measurement
+      poll: fast
+      precision: 1
+
+    - id: warmwasser_temp
+      name: Warmwassertemperatur
+      register: input
+      address: 3
+      type: int16
+      scale: 0.1
+      unit: "°C"
+      device_class: temperature
+      state_class: measurement
+      poll: normal
+      precision: 1
+
+    - id: hochdruck
+      name: Hochdruck
+      register: input
+      address: 5
+      type: uint16
+      scale: 0.01
+      unit: bar
+      device_class: pressure
+      state_class: measurement
+      poll: normal
+      precision: 2
+
+    - id: el_leistung
+      name: Elektrische Leistung
+      register: input
+      address: 10
+      type: uint16
+      unit: W
+      device_class: power
+      state_class: measurement
+      poll: fast
+
+    - id: th_leistung
+      name: Thermische Leistung
+      register: input
+      address: 12
+      type: float32
+      unit: kW
+      device_class: power
+      state_class: measurement
+      poll: fast
+      precision: 2
+
+    - id: betriebsstunden
+      name: Betriebsstunden Verdichter
+      register: input
+      address: 14
+      type: uint32
+      unit: h
+      device_class: duration
+      state_class: total_increasing
+      poll: slow
+
+    - id: energie_el
+      name: Elektrische Energie gesamt
+      register: input
+      address: 16
+      type: uint64
+      scale: 0.001
+      unit: kWh
+      device_class: energy
+      state_class: total_increasing
+      poll: slow
+      precision: 3
+
+    - id: betriebszustand
+      name: Betriebszustand
+      register: input
+      address: 30
+      type: uint16
+      options: {0: Standby, 1: Heizen, 2: Warmwasser, 3: Abtauen, 4: Störung}
+      poll: normal
+
+    - id: stoerung_bits
+      name: Störmeldungen
+      register: input
+      address: 31
+      type: bitfield
+      poll: normal
+      bits:
+        0: {id: hd_stoerung, name: Hochdruckstörung, device_class: problem}
+        1: {id: nd_stoerung, name: Niederdruckstörung, device_class: problem}
+        2: {id: fuehler_stoerung, name: Fühlerstörung, device_class: problem}
+        3: {id: durchfluss_ok, name: Durchfluss in Ordnung, invert: true}
+
+    - id: seriennummer
+      name: Seriennummer
+      register: input
+      address: 40
+      type: string
+      length: 6
+      poll: slow
+
+    # Beispiel für eine noch unbekannte Adresse: wird geladen, aber übersprungen.
+    - id: verdichter_drehzahl
+      name: Verdichterdrehzahl
+      register: input
+      address: TODO
+      type: uint16
+      unit: rpm
+
+    # --- Einstellungen (Holding-Register) ---------------------------------
+    - id: betriebsart
+      name: Betriebsart
+      register: holding
+      address: 100
+      type: uint16
+      access: rw
+      options: {0: Aus, 1: Automatik, 2: Heizen, 3: Nur Warmwasser}
+      write:
+        allowed: [0, 1, 2, 3]
+        rate_limit: 30s
+        readback: true
+
+    - id: heiz_sollwert
+      name: Heizungs-Sollwert
+      register: holding
+      address: 101
+      type: int16
+      scale: 0.1
+      unit: "°C"
+      device_class: temperature
+      access: rw
+      precision: 1
+      write:
+        min: 20
+        max: 55
+        rate_limit: 30s
+
+    - id: ww_sollwert
+      name: Warmwasser-Sollwert
+      register: holding
+      address: 102
+      type: int16
+      scale: 0.1
+      unit: "°C"
+      device_class: temperature
+      access: rw
+      precision: 1
+      write:
+        min: 40
+        max: 60
+        rate_limit: 30s
+
+    - id: heizkurve
+      name: Heizkurve Steilheit
+      register: holding
+      address: 103
+      type: uint16
+      scale: 0.1
+      access: rw
+      precision: 1
+      write:
+        min: 0.2
+        max: 3.0
+
+    - id: evu_sperre
+      name: EVU-Sperre
+      register: holding
+      address: 110
+      type: bool
+      access: rw
+      write:
+        confirm: true
+
+    - id: firmware
+      name: Firmware-Version
+      register: holding
+      address: 120
+      type: uint32
+      poll: slow
+
+    # Ziel für den Watchdog (siehe devices.example.yaml): Zähler, den die
+    # Gerätelogik überwacht. In HA nur als Sensor sichtbar.
+    - id: watchdog_zaehler
+      name: Watchdog-Zähler
+      register: holding
+      address: 130
+      type: uint16
+      access: rw
+      ha_component: sensor
+      poll: slow
+      write:
+        min: 0
+        max: 9999
+        readback: false
+
+    # --- Bits (Coils / Discrete Inputs) -----------------------------------
+    - id: ww_boost
+      name: Warmwasser-Boost
+      register: coil
+      address: 0
+      type: bool
+      access: rw
+
+    - id: verdichter_laeuft
+      name: Verdichter läuft
+      register: discrete_input
+      address: 0
+      type: bool
+      device_class: running
+
+    - id: abtauung_aktiv
+      name: Abtauung aktiv
+      register: discrete_input
+      address: 1
+      type: bool

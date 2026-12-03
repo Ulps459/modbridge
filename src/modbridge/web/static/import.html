@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Registerliste importieren</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main>
+    <h1>Registerliste importieren</h1>
+    <div class="banner info">
+      Excel (.xlsx) oder CSV des Herstellers hochladen, Spalten zuordnen, Vorschau prüfen,
+      als Profil speichern und das Gerät mit seiner IP eintragen. Schreiben bleibt aus,
+      bis du es bewusst freischaltest.
+    </div>
+
+    <h2>1. Datei</h2>
+    <div class="card">
+      <form class="grid" id="upload-form">
+        <label>Registerliste <input type="file" id="file" accept=".xlsx,.csv,.txt" required></label>
+        <button class="primary" type="submit">Hochladen</button>
+      </form>
+      <div class="muted" id="upload-msg">Höchstens 5 MB. Formeln und Makros werden nie ausgeführt.</div>
+    </div>
+
+    <section id="step-map" hidden>
+      <h2>2. Spalten und Einstellungen</h2>
+      <div class="card">
+        <form class="grid" id="sheet-form">
+          <label>Tabellenblatt <select id="sheet"></select></label>
+          <label>Kopfzeile (Zeilen-Nr.) <input id="header-row" type="number" min="1" value="1"></label>
+        </form>
+        <h3>Spalten</h3>
+        <form class="grid" id="mapping"></form>
+        <h3>Gerät</h3>
+        <form class="grid" id="settings">
+          <label>Hersteller <input id="manufacturer" required size="16"></label>
+          <label>Modell <input id="model" required size="16"></label>
+          <label>Profil-ID <input id="profile-id" required pattern="[a-z0-9_]+" size="18"></label>
+          <label>Port <input id="port" type="number" value="502" min="1" max="65535"></label>
+          <label>Unit-ID <input id="unit" type="number" value="1" min="0" max="255"></label>
+          <label>Adressen zählen ab
+            <select id="address-base"><option value="0">0 (Protokolladresse)</option><option value="1">1 (Doku-Zählung)</option></select>
+          </label>
+          <label title="z. B. 40001 = Holding 1, 30001 = Input 1"><span>4xxxx/3xxxx-Schreibweise</span>
+            <select id="strip-prefix"><option value="0">nein</option><option value="1">ja – Präfix ergibt den Registertyp</option></select>
+          </label>
+          <label>Byte-Order <select id="byte-order"><option value="big">big (AB)</option><option value="little">little (BA)</option></select></label>
+          <label>Word-Order (32/64 Bit) <select id="word-order"><option value="big">big (ABCD)</option><option value="little">little (CDAB)</option></select></label>
+          <label>Registertyp, falls keine Spalte
+            <select id="default-register">
+              <option value="holding">Holding</option><option value="input">Input</option>
+              <option value="coil">Coil</option><option value="discrete_input">Discrete Input</option>
+            </select>
+          </label>
+          <label>Datentyp, falls leer
+            <select id="default-type">
+              <option>uint16</option><option>int16</option><option>uint32</option><option>int32</option>
+              <option>float32</option><option>uint64</option><option>int64</option>
+            </select>
+          </label>
+          <label>Abfrage <select id="poll"><option>fast</option><option selected>normal</option><option>slow</option></select></label>
+          <button class="primary" type="submit">Vorschau</button>
+        </form>
+        <p class="muted">Zählbeginn, Präfix und Byte-/Word-Order stehen meist in der Herstellerdoku –
+          im Zweifel erst nur lesend testen und mit dem Register-Explorer vergleichen.</p>
+        <h3>Datei (erste Zeilen)</h3>
+        <div class="panel" id="raw"></div>
+      </div>
+    </section>
+
+    <section id="step-preview" hidden>
+      <h2>3. Vorschau</h2>
+      <div id="preview-summary"></div>
+      <div class="panel" id="preview"></div>
+      <details style="margin-top:1rem"><summary>Profil als YAML</summary><pre class="snippet" id="yaml"></pre></details>
+      <div class="write" style="margin-top:1rem">
+        <label class="write" id="overwrite-wrap" hidden><input type="checkbox" id="overwrite"> vorhandenes Profil überschreiben</label>
+        <button class="primary" id="save">Profil speichern</button>
+      </div>
+    </section>
+
+    <section id="step-device" hidden>
+      <h2>4. Gerät</h2>
+      <div class="card" id="device-form"></div>
+    </section>
+
+    <h2>Profile teilen</h2>
+    <div class="card">
+      <p class="muted">Ein Profil beschreibt die Register eines Gerätetyps – ohne IP-Adressen oder
+        Zugangsdaten. Herunterladen und weitergeben, oder eine erhaltene Profildatei übernehmen.</p>
+      <div class="panel" id="profile-list"></div>
+      <form class="grid" id="profile-upload">
+        <label>Profildatei (.yaml) <input type="file" id="profile-file" accept=".yaml,.yml" required></label>
+        <label class="write"><input type="checkbox" id="profile-overwrite"> vorhandenes Profil ersetzen</label>
+        <button type="submit">Profil übernehmen</button>
+      </form>
+    </div>
+  </main>
+  <script src="static/app.js"></script>
+  <script src="static/import.js"></script>
+</body>
+</html>

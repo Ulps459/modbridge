@@ -1,0 +1,36 @@
+# Beispiel-Laufzeitkonfiguration für modbridge.
+# Kopieren nach config/devices.yaml (bzw. /config/devices.yaml im Container).
+# ${VAR} wird aus der Umgebung/.env ersetzt, ${VAR:-standard} mit Standardwert.
+
+mqtt:
+  host: ${MQTT_HOST}            # im Add-on automatisch: core-mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  base_topic: modbridge
+  discovery_prefix: homeassistant
+
+poll_classes:                   # Standard-Intervalle, pro Gerät überschreibbar
+  fast: 2s
+  normal: 10s
+  slow: 60s
+
+write_lock: false               # globaler Schreibschutz
+
+devices:
+  # Demo-Gerät: zeigt auf den Simulator, KEIN echtes Gerät.
+  - id: demo_wp
+    name: Demo-Wärmepumpe (Simulator)
+    profile: demo_heatpump
+    host: ${SIM_HOST:-127.0.0.1}
+    port: 5020
+    unit_id: 1
+    enabled: true
+    write_enabled: false        # pro Gerät; Standard IMMER false
+    timeout: 3s
+    # Optional: Watchdog/Heartbeat – schreibt zyklisch auf einen rw-Punkt.
+    # Pausiert bei Schreibschutz, Dry-Run oder write_enabled: false.
+    # watchdog:
+    #   point: watchdog_zaehler
+    #   mode: counter             # counter | toggle
+    #   interval: 10s

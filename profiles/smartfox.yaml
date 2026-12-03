@@ -1,0 +1,804 @@
+# ============================================================================
+#  SMARTFOX Pro 2
+#
+#  Quelle: Herstellerliste „Modbus-Register SMARTFOX Pro / Pro 2", v22e,
+#  Blatt „Register EM2 00.01.03.10". Am Gerät geprüft (Pro 2, 2026-12-03):
+#  - Listenadressen zählen ab 1 (address_base: 1), ohne 4xxxx-Abzug,
+#    Big-Endian, Unit 1.
+#  - Geschrieben wird nur mit Funktionscode 16 (write_function: fc16).
+#  - Schreibbar freigegeben sind nur die drei am Gerät geprüften Punkte
+#    control_via_modbus, control_analogout_u und control_analogout_i.
+#    Alle anderen R/W-Register der Liste sind hier nur lesbar; zum Schreiben
+#    im eigenen Profil „access: rw" mit Min/Max ergänzen.
+#  - Nicht enthalten: MAC-Adressen (uint8[6]), „Wifi rssi" (int8),
+#    „heatpump 1 therm.energy" (double) – Datentypen nicht unterstützt –
+#    und „battery 2 power" (Liste 41150): das geprüfte Gerät antwortet
+#    darauf fehlerhaft.
+#  - uint8-Register der Liste sind als uint16 übernommen (ein Register).
+# ============================================================================
+profile:
+  id: smartfox
+  manufacturer: DAfi (Smartfox)
+  model: Smartfox Pro 2
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 1
+    byte_order: big
+    word_order: big
+    write_function: fc16
+  points:
+  - name: SW-Version
+    register: holding
+    address: 40010
+    type: uint32
+    poll: normal
+    id: sw_version
+  - name: Wlan-Modul SW-Version
+    register: holding
+    address: 40012
+    type: uint32
+    poll: normal
+    id: wlan_modul_sw_version
+  - name: Modbus Protocol Version
+    register: holding
+    address: 40017
+    type: uint16
+    poll: normal
+    id: modbus_protocol_version
+  - name: Control via Modbus
+    register: holding
+    address: 40400
+    type: uint16
+    poll: normal
+    id: control_via_modbus
+    access: rw
+    write:
+      min: 0
+      max: 1
+      readback: true
+  - name: Control Analogout U
+    register: holding
+    address: 40401
+    type: uint16
+    poll: normal
+    scale: 0.1
+    unit: '%'
+    id: control_analogout_u
+    access: rw
+    write:
+      min: 0
+      max: 100
+      readback: true
+  - name: Control Analogout I
+    register: holding
+    address: 40402
+    type: uint16
+    poll: normal
+    scale: 0.1
+    unit: '%'
+    id: control_analogout_i
+    access: rw
+    write:
+      min: 0
+      max: 100
+      readback: true
+  - name: Control Relay 1
+    register: holding
+    address: 40403
+    type: uint16
+    poll: normal
+    id: control_relay_1
+  - name: Control Relay 2
+    register: holding
+    address: 40404
+    type: uint16
+    poll: normal
+    id: control_relay_2
+  - name: Control Relay 3
+    register: holding
+    address: 40405
+    type: uint16
+    poll: normal
+    id: control_relay_3
+  - name: Control Relay 4
+    register: holding
+    address: 40406
+    type: uint16
+    poll: normal
+    id: control_relay_4
+  - name: Energy from grid
+    register: holding
+    address: 41000
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: energy_from_grid
+  - name: Energy into grid
+    register: holding
+    address: 41004
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: energy_into_grid
+  - name: Energy Smartfox
+    register: holding
+    address: 41008
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: energy_smartfox
+  - name: Day Energy from grid
+    register: holding
+    address: 41012
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: day_energy_from_grid
+  - name: Day Energy into grid
+    register: holding
+    address: 41014
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: day_energy_into_grid
+  - name: Day Energy Smartfox
+    register: holding
+    address: 41016
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: day_energy_smartfox
+  - name: Power total
+    register: holding
+    address: 41018
+    type: int32
+    poll: normal
+    unit: W
+    id: power_total
+  - name: Power L1
+    register: holding
+    address: 41020
+    type: int32
+    poll: normal
+    unit: W
+    id: power_l1
+  - name: Power L2
+    register: holding
+    address: 41022
+    type: int32
+    poll: normal
+    unit: W
+    id: power_l2
+  - name: Power L3
+    register: holding
+    address: 41024
+    type: int32
+    poll: normal
+    unit: W
+    id: power_l3
+  - name: Voltage L1
+    register: holding
+    address: 41026
+    type: uint16
+    poll: normal
+    scale: 0.1
+    unit: V
+    id: voltage_l1
+  - name: Voltage L2
+    register: holding
+    address: 41027
+    type: uint16
+    poll: normal
+    scale: 0.1
+    unit: V
+    id: voltage_l2
+  - name: Voltage L3
+    register: holding
+    address: 41028
+    type: uint16
+    poll: normal
+    scale: 0.1
+    unit: V
+    id: voltage_l3
+  - name: Current L1
+    register: holding
+    address: 41029
+    type: uint32
+    poll: normal
+    unit: mA
+    id: current_l1
+  - name: Current L2
+    register: holding
+    address: 41031
+    type: uint32
+    poll: normal
+    unit: mA
+    id: current_l2
+  - name: Current L3
+    register: holding
+    address: 41033
+    type: uint32
+    poll: normal
+    unit: mA
+    id: current_l3
+  - name: Powerfactor L1
+    register: holding
+    address: 41035
+    type: int16
+    poll: normal
+    scale: 0.0001
+    id: powerfactor_l1
+  - name: Powerfactor L2
+    register: holding
+    address: 41036
+    type: int16
+    poll: normal
+    scale: 0.0001
+    id: powerfactor_l2
+  - name: Powerfactor L3
+    register: holding
+    address: 41037
+    type: int16
+    poll: normal
+    scale: 0.0001
+    id: powerfactor_l3
+  - name: Frequency
+    register: holding
+    address: 41038
+    type: uint16
+    poll: normal
+    scale: 0.01
+    id: frequency
+  - name: PT1000
+    register: holding
+    address: 41039
+    type: int16
+    poll: normal
+    scale: 0.1
+    unit: °C
+    id: pt1000
+  - name: S0 input
+    register: holding
+    address: 41040
+    type: uint32
+    poll: normal
+    id: s0_input
+  - name: Power Smartfox
+    register: holding
+    address: 41042
+    type: uint32
+    poll: normal
+    unit: W
+    id: power_smartfox
+  - name: Steuerspannung 24V
+    register: holding
+    address: 41044
+    type: uint16
+    poll: normal
+    scale: 0.01
+    unit: V
+    id: steuerspannung_24v
+  - name: Aout Output %
+    register: holding
+    address: 41047
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: aout_output
+  - name: SD-Card size
+    register: holding
+    address: 41048
+    type: uint16
+    poll: normal
+    id: sd_card_size
+  - name: frequency converter 1 power
+    register: holding
+    address: 41400
+    type: uint32
+    poll: normal
+    unit: W
+    id: frequency_converter_1_power
+  - name: frequency converter 1 energy
+    register: holding
+    address: 41402
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: frequency_converter_1_energy
+  - name: frequency converter 2 power
+    register: holding
+    address: 41406
+    type: uint32
+    poll: normal
+    unit: W
+    id: frequency_converter_2_power
+  - name: frequency converter 2 energy
+    register: holding
+    address: 41408
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: frequency_converter_2_energy
+  - name: frequency converter 3 power
+    register: holding
+    address: 41412
+    type: uint32
+    poll: normal
+    unit: W
+    id: frequency_converter_3_power
+  - name: frequency converter 3 energy
+    register: holding
+    address: 41414
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: frequency_converter_3_energy
+  - name: frequency converter 4 power
+    register: holding
+    address: 41418
+    type: uint32
+    poll: normal
+    unit: W
+    id: frequency_converter_4_power
+  - name: frequency converter 4 energy
+    register: holding
+    address: 41420
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: frequency_converter_4_energy
+  - name: frequency converter 5 power
+    register: holding
+    address: 41424
+    type: uint32
+    poll: normal
+    unit: W
+    id: frequency_converter_5_power
+  - name: frequency converter 5 energy
+    register: holding
+    address: 41426
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: frequency_converter_5_energy
+  - name: battery 1 SOC
+    register: holding
+    address: 41430
+    type: int16
+    poll: normal
+    unit: '%'
+    id: battery_1_soc
+  - name: battery 1 power
+    register: holding
+    address: 41431
+    type: uint32
+    poll: normal
+    unit: W
+    id: battery_1_power
+  - name: battery 2 SOC
+    register: holding
+    address: 41440
+    type: int16
+    poll: normal
+    unit: '%'
+    id: battery_2_soc
+  - name: battery 3 SOC
+    register: holding
+    address: 41450
+    type: int16
+    poll: normal
+    unit: '%'
+    id: battery_3_soc
+  - name: battery 3 power
+    register: holding
+    address: 41451
+    type: uint32
+    poll: normal
+    unit: W
+    id: battery_3_power
+  - name: heatpump 1 power
+    register: holding
+    address: 41500
+    type: float32
+    poll: normal
+    unit: KW
+    id: heatpump_1_power
+  - name: heatpump 1 energy
+    register: holding
+    address: 41502
+    type: float32
+    poll: normal
+    unit: KWh
+    id: heatpump_1_energy
+  - name: heatpump 1 therm.power
+    register: holding
+    address: 41504
+    type: float32
+    poll: normal
+    unit: KW
+    id: heatpump_1_therm_power
+  - name: heatpump 1 temp. buffer hot
+    register: holding
+    address: 41508
+    type: float32
+    poll: normal
+    unit: °C
+    id: heatpump_1_temp_buffer_hot
+  - name: heatpump 1 temp. Buffer cold
+    register: holding
+    address: 41510
+    type: float32
+    poll: normal
+    unit: °C
+    id: heatpump_1_temp_buffer_cold
+  - name: heatpump 1 temp. warmwater
+    register: holding
+    address: 41512
+    type: float32
+    poll: normal
+    unit: °C
+    id: heatpump_1_temp_warmwater
+  - name: heatpump 1 temp. outdoor
+    register: holding
+    address: 41514
+    type: float32
+    poll: normal
+    unit: °C
+    id: heatpump_1_temp_outdoor
+  - name: car charge 1 energy total
+    register: holding
+    address: 41600
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: car_charge_1_energy_total
+  - name: car charge 1 energy pres
+    register: holding
+    address: 41604
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: car_charge_1_energy_pres
+  - name: car charge 1 power
+    register: holding
+    address: 41606
+    type: uint32
+    poll: normal
+    unit: W
+    id: car_charge_1_power
+  - name: car charge 1 charge mode
+    register: holding
+    address: 41608
+    type: uint16
+    poll: normal
+    id: car_charge_1_charge_mode
+  - name: car charge 1 man. charging value
+    register: holding
+    address: 41609
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: car_charge_1_man_charging_value
+  - name: car charge 2 energy total
+    register: holding
+    address: 41610
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: car_charge_2_energy_total
+  - name: car charge 2 energy pres
+    register: holding
+    address: 41614
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: car_charge_2_energy_pres
+  - name: car charge 2 power
+    register: holding
+    address: 41616
+    type: uint32
+    poll: normal
+    unit: W
+    id: car_charge_2_power
+  - name: car charge 2 charge mode
+    register: holding
+    address: 41618
+    type: uint16
+    poll: normal
+    id: car_charge_2_charge_mode
+  - name: car charge 2 man. charging value
+    register: holding
+    address: 41619
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: car_charge_2_man_charging_value
+  - name: car charge 3 energy total
+    register: holding
+    address: 41620
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: car_charge_3_energy_total
+  - name: car charge 3 energy pres
+    register: holding
+    address: 41624
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: car_charge_3_energy_pres
+  - name: car charge 3 power
+    register: holding
+    address: 41626
+    type: uint32
+    poll: normal
+    unit: W
+    id: car_charge_3_power
+  - name: car charge 3 charge mode
+    register: holding
+    address: 41628
+    type: uint16
+    poll: normal
+    id: car_charge_3_charge_mode
+  - name: car charge 3 man. charging value
+    register: holding
+    address: 41629
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: car_charge_3_man_charging_value
+  - name: car charge 4 energy total
+    register: holding
+    address: 41630
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: car_charge_4_energy_total
+  - name: car charge 4 energy pres
+    register: holding
+    address: 41634
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: car_charge_4_energy_pres
+  - name: car charge 4 power
+    register: holding
+    address: 41636
+    type: uint32
+    poll: normal
+    unit: W
+    id: car_charge_4_power
+  - name: car charge 4 charge mode
+    register: holding
+    address: 41638
+    type: uint16
+    poll: normal
+    id: car_charge_4_charge_mode
+  - name: car charge 4 man. charging value
+    register: holding
+    address: 41639
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: car_charge_4_man_charging_value
+  - name: car charge 5 energy total
+    register: holding
+    address: 41640
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: car_charge_5_energy_total
+  - name: car charge 5 energy pres
+    register: holding
+    address: 41644
+    type: uint32
+    poll: normal
+    unit: Wh
+    id: car_charge_5_energy_pres
+  - name: car charge 5 power
+    register: holding
+    address: 41646
+    type: uint32
+    poll: normal
+    unit: W
+    id: car_charge_5_power
+  - name: car charge 5 charge mode
+    register: holding
+    address: 41648
+    type: uint16
+    poll: normal
+    id: car_charge_5_charge_mode
+  - name: car charge 5 man. charging value
+    register: holding
+    address: 41649
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: car_charge_5_man_charging_value
+  - name: ext. Meter S0 counter 1
+    register: holding
+    address: 41700
+    type: uint32
+    poll: normal
+    id: ext_meter_s0_counter_1
+  - name: ext. Meter S0 counter 2
+    register: holding
+    address: 41702
+    type: uint32
+    poll: normal
+    id: ext_meter_s0_counter_2
+  - name: ext. Meter S0 counter 3
+    register: holding
+    address: 41704
+    type: uint32
+    poll: normal
+    id: ext_meter_s0_counter_3
+  - name: ext. Meter S0 counter 4
+    register: holding
+    address: 41706
+    type: uint32
+    poll: normal
+    id: ext_meter_s0_counter_4
+  - name: ext. Meter S0 counter 5
+    register: holding
+    address: 41708
+    type: uint32
+    poll: normal
+    id: ext_meter_s0_counter_5
+  - name: ext.Meter 1 power
+    register: holding
+    address: 41710
+    type: int32
+    poll: normal
+    unit: W
+    id: ext_meter_1_power
+  - name: ext.Meter 1 energy for
+    register: holding
+    address: 41712
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_1_energy_for
+  - name: ext.Meter 2 power
+    register: holding
+    address: 41716
+    type: int32
+    poll: normal
+    unit: W
+    id: ext_meter_2_power
+  - name: ext.Meter 2 energy for
+    register: holding
+    address: 41718
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_2_energy_for
+  - name: ext.Meter 3 power
+    register: holding
+    address: 41722
+    type: int32
+    poll: normal
+    unit: W
+    id: ext_meter_3_power
+  - name: ext.Meter 3 energy for
+    register: holding
+    address: 41724
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_3_energy_for
+  - name: ext.Meter 4 power
+    register: holding
+    address: 41728
+    type: int32
+    poll: normal
+    unit: W
+    id: ext_meter_4_power
+  - name: ext.Meter 4 energy for
+    register: holding
+    address: 41730
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_4_energy_for
+  - name: ext.Meter 5 power
+    register: holding
+    address: 41734
+    type: int32
+    poll: normal
+    unit: W
+    id: ext_meter_5_power
+  - name: ext.Meter 5 energy for
+    register: holding
+    address: 41736
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_5_energy_for
+  - name: ext.Meter 1 energy rev
+    register: holding
+    address: 41740
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_1_energy_rev
+  - name: ext.Meter 2 energy rev
+    register: holding
+    address: 41744
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_2_energy_rev
+  - name: ext.Meter 3 energy rev
+    register: holding
+    address: 41748
+    type: int32
+    poll: normal
+    unit: W
+    id: ext_meter_3_energy_rev
+  - name: ext.Meter 4 energy rev
+    register: holding
+    address: 41752
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_4_energy_rev
+  - name: ext.Meter 5 energy rev
+    register: holding
+    address: 41756
+    type: uint64
+    poll: normal
+    unit: Wh
+    id: ext_meter_5_energy_rev
+  - name: Aout Mode
+    register: holding
+    address: 42207
+    type: uint16
+    poll: normal
+    id: aout_mode
+  - name: Aout Output man.
+    register: holding
+    address: 42208
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: aout_output_man
+  - name: relay 1 mode
+    register: holding
+    address: 42250
+    type: uint16
+    poll: normal
+    id: relay_1_mode
+  - name: relay 2 mode
+    register: holding
+    address: 42280
+    type: uint16
+    poll: normal
+    id: relay_2_mode
+  - name: relay 3 mode
+    register: holding
+    address: 42310
+    type: uint16
+    poll: normal
+    id: relay_3_mode
+  - name: relay 4 mode
+    register: holding
+    address: 42340
+    type: uint16
+    poll: normal
+    id: relay_4_mode
+  - name: Verbrauchsregler Mode
+    register: holding
+    address: 42561
+    type: uint16
+    poll: normal
+    id: verbrauchsregler_mode
+  - name: Verbrauchsregler Output man.
+    register: holding
+    address: 42562
+    type: uint16
+    poll: normal
+    unit: '%'
+    id: verbrauchsregler_output_man

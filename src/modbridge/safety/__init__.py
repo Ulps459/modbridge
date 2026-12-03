@@ -1,0 +1,1 @@
+"""Write safety layer."""

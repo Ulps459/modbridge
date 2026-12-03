@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Gerät</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main>
+    <p><a href="./">← Übersicht</a></p>
+    <h1 id="title">Gerät</h1>
+    <div id="banners"></div>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Punkt</th>
+            <th class="num">Wert</th>
+            <th>Register</th>
+            <th>Typ</th>
+            <th>Zugriff</th>
+            <th>Schreiben</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="points"><tr><td colspan="7" class="empty">Lade …</td></tr></tbody>
+      </table>
+    </div>
+    <p><button id="add-point">Punkt hinzufügen</button>
+      <span class="muted" id="profile-note"></span>
+      <a id="profile-export" hidden>Profil herunterladen</a></p>
+  </main>
+  <script src="static/app.js"></script>
+  <script src="static/device.js"></script>
+</body>
+</html>

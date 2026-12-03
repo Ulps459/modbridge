@@ -1,0 +1,63 @@
+# ============================================================================
+#  SIEMENS LOGO! 8 – Modbus-TCP-Server
+#
+#  Adressschema laut Siemens „LOGO!Soft Comfort V8.4 Online Help“ (06/2023),
+#  Kap. 2.8.1.20 „File -> Properties - Modbus address space“, S. 65
+#  (Adressen zählen ab 1 → address_base: 1):
+#
+#    LOGO!        Modbus            Adresse      Zugriff
+#    I  1–24      Discrete Input    1–24         R
+#    Q  1–20      Coil              8193–8212    R/W
+#    M  1–64      Coil              8257–8320    R/W
+#    V  0.0–850.7 Coil              1–6808       R/W
+#    AI 1–8       Input Register    1–8          R
+#    VW 0–850     Holding Register  1–425        R/W
+#    AQ 1–8       Holding Register  513–520      R/W
+#    AM 1–64      Holding Register  529–592      R/W
+#
+#  TODO (vom Nutzer): welche VW/V/M-Adressen das LOGO-Programm (bzw. heute
+#  Node-RED) nutzt, mit Bedeutung, Datentyp, Skalierung und r/rw.
+#  Die genaue Zuordnung VW-Byteadresse → Holding-Register (die Tabelle nennt
+#  VW 0–850, aber nur HR 1–425) am Gerät prüfen – nicht raten.
+#  Unit-ID: TODO am Gerät prüfen.
+#
+#  Q- und M-Bits werden hier nur gelesen: Ausgänge steuert das LOGO-Programm.
+#  Umzug von Node-RED: erst parallel nur lesend betreiben und vergleichen.
+# ============================================================================
+profile:
+  id: siemens_logo8
+  manufacturer: Siemens
+  model: LOGO! 8
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1          # TODO: am Gerät prüfen
+    address_base: 1     # Siemens-Tabelle zählt ab 1
+    byte_order: big
+    word_order: big     # TODO: für 32-Bit-Werte am Gerät prüfen
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Digitaleingänge I1–I8 (Grundgerät; je nach Variante/Erweiterung anpassen)
+    - {id: i1, name: Eingang I1, register: discrete_input, address: 1, type: bool, poll: fast}
+    - {id: i2, name: Eingang I2, register: discrete_input, address: 2, type: bool, poll: fast}
+    - {id: i3, name: Eingang I3, register: discrete_input, address: 3, type: bool, poll: fast}
+    - {id: i4, name: Eingang I4, register: discrete_input, address: 4, type: bool, poll: fast}
+    - {id: i5, name: Eingang I5, register: discrete_input, address: 5, type: bool, poll: fast}
+    - {id: i6, name: Eingang I6, register: discrete_input, address: 6, type: bool, poll: fast}
+    - {id: i7, name: Eingang I7, register: discrete_input, address: 7, type: bool, poll: fast}
+    - {id: i8, name: Eingang I8, register: discrete_input, address: 8, type: bool, poll: fast}
+
+    # --- Digitalausgänge Q1–Q4 (Grundgerät), nur lesen
+    - {id: q1, name: Ausgang Q1, register: coil, address: 8193, type: bool, poll: fast}
+    - {id: q2, name: Ausgang Q2, register: coil, address: 8194, type: bool, poll: fast}
+    - {id: q3, name: Ausgang Q3, register: coil, address: 8195, type: bool, poll: fast}
+    - {id: q4, name: Ausgang Q4, register: coil, address: 8196, type: bool, poll: fast}
+
+    # --- Variablenspeicher (Beispiel – Adresse und Bedeutung vom Nutzer)
+    - id: vm_beispiel
+      name: VM-Wort (TODO)
+      register: holding
+      address: TODO
+      type: int16

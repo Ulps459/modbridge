@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Audit-Log</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main>
+    <h1>Audit-Log</h1>
+    <form class="grid" id="filter">
+      <label>Gerät <input id="device" size="12"></label>
+      <label>Punkt <input id="point" size="14"></label>
+      <label>Anzahl
+        <select id="limit"><option>50</option><option selected>200</option><option>1000</option></select>
+      </label>
+      <button class="primary" type="submit">Filtern</button>
+    </form>
+    <div class="panel" id="log"><div class="empty">Lade …</div></div>
+  </main>
+  <script src="static/app.js"></script>
+  <script src="static/audit.js"></script>
+</body>
+</html>

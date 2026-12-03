@@ -1,0 +1,147 @@
+"""Tests for HA discovery payloads and payload formatting."""
+
+import pytest
+
+from modbridge.config import DeviceConfig
+from modbridge.mqtt.discovery import device_discovery
+from modbridge.mqtt.publisher import format_value
+from modbridge.mqtt.topics import Topics
+from modbridge.profiles.model import Point
+
+DEVICE = DeviceConfig(id="wp", name="Wärmepumpe", profile="demo_heatpump", host="sim")
+T = Topics("modbridge")
+
+
+@pytest.fixture
+def configs(demo_profile):
+    return dict(device_discovery(T, "homeassistant", DEVICE, demo_profile))
+
+
+def cfg(configs, component, object_id):
+    return configs[f"homeassistant/{component}/modbridge_wp/{object_id}/config"]
+
+
+def test_topics_and_count(configs, demo_profile):
+    bits = 4  # stoerung_bits expands to 4 binary_sensors
+    expected = len(demo_profile.active_points) - 1 + bits + 3  # + 3 diagnostics
+    assert len(configs) == expected
+    assert all(t.startswith("homeassistant/") and t.endswith("/config") for t in configs)
+
+
+def test_common_fields(configs):
+    c = cfg(configs, "sensor", "vorlauf_temp")
+    assert c["unique_id"] == "modbridge_wp_vorlauf_temp"
+    assert c["state_topic"] == "modbridge/wp/vorlauf_temp"
+    assert c["device"] == {
+        "identifiers": ["modbridge_wp"],
+        "name": "Wärmepumpe",
+        "manufacturer": "modbridge (Demo)",
+        "model": "Demo-Wärmepumpe (Simulator)",
+    }
+    assert c["availability"] == [
+        {"topic": "modbridge/bridge/status"},
+        {"topic": "modbridge/wp/availability"},
+    ]
+    assert c["availability_mode"] == "all"
+    assert c["origin"]["name"] == "modbridge"
+
+
+def test_sensor(configs):
+    c = cfg(configs, "sensor", "vorlauf_temp")
+    assert c["unit_of_measurement"] == "°C"
+    assert c["device_class"] == "temperature"
+    assert c["state_class"] == "measurement"
+    assert c["suggested_display_precision"] == 1
+    assert "command_topic" not in c
+
+
+def test_enum_sensor(configs):
+    c = cfg(configs, "sensor", "betriebszustand")
+    assert c["device_class"] == "enum"
+    assert c["options"] == ["Standby", "Heizen", "Warmwasser", "Abtauen", "Störung"]
+    assert "unit_of_measurement" not in c and "state_class" not in c
+
+
+def test_select(configs):
+    c = cfg(configs, "select", "betriebsart")
+    assert c["options"] == ["Aus", "Automatik", "Heizen", "Nur Warmwasser"]
+    assert c["command_topic"] == "modbridge/wp/betriebsart/set"
+
+
+def test_number(configs):
+    c = cfg(configs, "number", "heiz_sollwert")
+    assert (c["min"], c["max"], c["step"]) == (20, 55, 0.1)
+    assert c["mode"] == "box"
+    assert c["unit_of_measurement"] == "°C"
+    assert c["command_topic"] == "modbridge/wp/heiz_sollwert/set"
+
+
+def test_switches(configs):
+    coil = cfg(configs, "switch", "ww_boost")
+    reg = cfg(configs, "switch", "evu_sperre")
+    for c in (coil, reg):
+        assert c["payload_on"] == "ON" and c["state_off"] == "OFF"
+        assert c["command_topic"].endswith("/set")
+
+
+def test_binary_sensor(configs):
+    c = cfg(configs, "binary_sensor", "verdichter_laeuft")
+    assert c["device_class"] == "running"
+    assert c["payload_on"] == "ON"
+
+
+def test_bitfield_bits(configs):
+    c = cfg(configs, "binary_sensor", "hd_stoerung")
+    assert c["state_topic"] == "modbridge/wp/hd_stoerung"
+    assert c["device_class"] == "problem"
+    assert "homeassistant/sensor/modbridge_wp/stoerung_bits/config" not in configs
+
+
+def test_string_sensor(configs):
+    c = cfg(configs, "sensor", "seriennummer")
+    assert "unit_of_measurement" not in c
+
+
+def test_diagnostics(configs):
+    conn = cfg(configs, "binary_sensor", "diag_connected")
+    assert conn["entity_category"] == "diagnostic"
+    assert conn["device_class"] == "connectivity"
+    assert conn["state_topic"] == "modbridge/wp/diag"
+    assert conn["availability"] == [{"topic": "modbridge/bridge/status"}]
+    assert "value_json.connected" in conn["value_template"]
+    lat = cfg(configs, "sensor", "diag_latency")
+    assert lat["unit_of_measurement"] == "ms"
+    assert cfg(configs, "sensor", "diag_errors")["state_class"] == "total_increasing"
+
+
+def test_todo_point_not_discovered(configs):
+    assert not any("verdichter_drehzahl" in t for t in configs)
+
+
+def test_unique_ids_unique(configs):
+    ids = [c["unique_id"] for c in configs.values()]
+    assert len(ids) == len(set(ids))
+
+
+def p(**kw):
+    base = {"id": "x", "name": "X", "register": "holding", "address": 0, "type": "uint16"}
+    return Point.model_validate({**base, **kw})
+
+
+@pytest.mark.parametrize(
+    ("point", "value", "payload"),
+    [
+        (p(), 42, "42"),
+        (p(type="bool"), True, "ON"),
+        (p(type="bool"), False, "OFF"),
+        (p(scale=0.1, precision=1), 21.0, "21.0"),
+        (p(scale=0.1), 21.5, "21.5"),
+        (p(type="float32", precision=2), 4.3184, "4.32"),
+        (p(options={0: "Aus", 1: "An"}), 1, "An"),
+        (p(options={0: "Aus"}), 7, "7"),
+        (p(type="string", length=2), "AB", "AB"),
+        (p(type="float32"), None, "None"),
+    ],
+)
+def test_format_value(point, value, payload):
+    assert format_value(point, value) == payload

@@ -1,0 +1,109 @@
+# ============================================================================
+#  KOSTAL PLENTICORE / PIKO IQ – über SunSpec
+#
+#  Quelle: KOSTAL „Interface description MODBUS (TCP) & SunSpec“,
+#          DOC02308910-0016 (10/2025):
+#    - Kap. 3.1:  TCP-Port 1502, Unit-ID 71 (Unit-ID änderbar)
+#    - Kap. 2.1.2: Standard am WR ist „little-endian (CDAB)“. Für SunSpec unter
+#                 Einstellungen > Modbus/Sunspec (TCP) „big-endian (ABCD) Sunspec“
+#                 einstellen!
+#    - Kap. 4.2:  SunSpec-Modelle 1, 103, 113, 120, 123, 160, 203, 802
+#                 (203 und 802 je nach Gerät/Firmware)
+#
+#  Vor Inbetriebnahme am Gerät prüfen: Modbus am WR aktiviert, Port/Unit-ID,
+#  Byte-Order-Einstellung. modbridge erkennt die Modelle automatisch; Punkte,
+#  deren Modell im Gerät fehlt, werden beim Start gemeldet und übersprungen.
+#  SunSpec-Punkte sind nur lesbar.
+# ============================================================================
+profile:
+  id: kostal_plenticore
+  manufacturer: KOSTAL
+  model: PLENTICORE (SunSpec)
+  version: 1
+  defaults:
+    port: 1502
+    unit_id: 71
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Model 1: Common -------------------------------------------------
+    - {id: hersteller, name: Hersteller, register: holding, sunspec_model: 1, field: Mn, poll: slow}
+    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow}
+    - {id: firmware, name: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow}
+    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow}
+
+    # --- Model 103: Three Phase Inverter ----------------------------------
+    - id: ac_leistung
+      name: AC-Leistung
+      register: holding
+      sunspec_model: 103
+      field: W
+      device_class: power
+      state_class: measurement
+      poll: fast
+      precision: 0
+
+    - {id: ac_strom, name: AC-Strom, register: holding, sunspec_model: 103, field: A,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: spannung_l1, name: Spannung L1, register: holding, sunspec_model: 103, field: PhVphA,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2, name: Spannung L2, register: holding, sunspec_model: 103, field: PhVphB,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3, name: Spannung L3, register: holding, sunspec_model: 103, field: PhVphC,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: frequenz, name: Netzfrequenz, register: holding, sunspec_model: 103, field: Hz,
+       device_class: frequency, state_class: measurement, precision: 2}
+    - {id: scheinleistung, name: Scheinleistung, register: holding, sunspec_model: 103, field: VA,
+       device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: blindleistung, name: Blindleistung, register: holding, sunspec_model: 103, field: VAr,
+       device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor, name: Leistungsfaktor, register: holding, sunspec_model: 103, field: PF,
+       state_class: measurement, precision: 2}
+
+    - id: energie_gesamt
+      name: Erzeugte Energie gesamt
+      register: holding
+      sunspec_model: 103
+      field: WH
+      device_class: energy
+      state_class: total_increasing
+      poll: slow
+
+    - {id: dc_leistung, name: DC-Leistung, register: holding, sunspec_model: 103, field: DCW,
+       device_class: power, state_class: measurement, precision: 0}
+    - {id: temperatur, name: Temperatur Gehäuse, register: holding, sunspec_model: 103,
+       field: TmpCab, device_class: temperature, state_class: measurement, precision: 1}
+
+    - id: betriebszustand
+      name: Betriebszustand
+      register: holding
+      sunspec_model: 103
+      field: St
+      options: {1: Aus, 2: Schlafmodus, 3: Startet, 4: Einspeisung (MPPT), 5: Gedrosselt,
+                6: Fährt herunter, 7: Fehler, 8: Standby}
+
+    # --- Model 203: Wye-Connect Three Phase Meter -------------------------
+    # Vorzeichen (Bezug/Einspeisung) am Gerät prüfen.
+    - {id: netz_leistung, name: Netz-Wirkleistung, register: holding, sunspec_model: 203,
+       field: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: netz_bezug_gesamt, name: Netzbezug gesamt, register: holding, sunspec_model: 203,
+       field: TotWhImp, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: netz_einspeisung_gesamt, name: Netzeinspeisung gesamt, register: holding,
+       sunspec_model: 203, field: TotWhExp, device_class: energy,
+       state_class: total_increasing, poll: slow}
+
+    # --- Model 802: Battery -----------------------------------------------
+    - {id: batterie_soc, name: Batterie-Ladezustand, register: holding, sunspec_model: 802,
+       field: SoC, unit: "%", device_class: battery, state_class: measurement, precision: 0}
+    - {id: batterie_soh, name: Batterie-Gesundheit, register: holding, sunspec_model: 802,
+       field: SoH, unit: "%", state_class: measurement, poll: slow, precision: 0}
+    - id: batterie_status
+      name: Batterie-Status
+      register: holding
+      sunspec_model: 802
+      field: ChaSt
+      options: {1: Aus, 2: Leer, 3: Entlädt, 4: Lädt, 5: Voll, 6: Halten, 7: Test}

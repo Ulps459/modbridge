@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Übersicht</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main>
+    <h1>Übersicht</h1>
+    <div id="banners"></div>
+    <div class="cards" id="devices"><div class="empty">Lade …</div></div>
+
+    <h2>Wartende Freigaben</h2>
+    <div class="panel" id="pending"><div class="empty">Keine.</div></div>
+
+    <h2>Gerät hinzufügen</h2>
+    <div class="card"><div id="add-device"></div>
+      <p class="muted">Profil fehlt? Unter <a href="import">Import</a> eine Registerliste hochladen
+        oder unter <a href="scanner">Scanner</a> das Netz durchsuchen.</p></div>
+
+    <h2>Schreibschutz</h2>
+    <div class="card" id="lock-card">
+      <p class="muted" style="margin-top:0">
+        Bei aktivem Schreibschutz wird nichts auf Geräte geschrieben – auch der Watchdog pausiert.
+        Der Zustand bleibt über Neustarts erhalten.
+      </p>
+      <button id="lock-btn">…</button>
+    </div>
+  </main>
+  <script src="static/app.js"></script>
+  <script src="static/overview.js"></script>
+</body>
+</html>

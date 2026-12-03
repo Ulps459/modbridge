@@ -1,0 +1,534 @@
+"""Web API for importing register lists and adding devices.
+
+    GET  api/profiles          profiles (bundled + own), for selection lists
+    POST api/import/upload     {filename, data: base64}  -> token, sheets, first sheet
+    POST api/import/sheet      {token, sheet}            -> header guess, mapping, rows
+    POST api/import/preview    {token, sheet, settings}  -> row results + YAML
+    POST api/import/save       {..., overwrite}          -> /config/profiles/<id>.yaml
+    POST api/devices/add       {id, name, profile, host, port?, unit_id?}
+    POST api/devices/update    {id, name?, profile?, host?, port?, unit_id?, enabled?}
+    POST api/devices/remove    {id}
+    GET  api/profiles/<id>     profile as written in its file (points as plain data)
+    POST api/profiles/<id>/points  {point_id?, point?}  add, change or delete one point
+    GET  api/profiles/<id>/export  the profile file as download (for sharing)
+    POST api/profiles/upload   {filename, data: base64, overwrite?}  take over a profile file
+
+Uploaded tables are kept in memory for a short time (MAX_UPLOADS, UPLOAD_TTL).
+New devices are never write-enabled. Added, changed and removed devices take effect
+right away (state.sync_device / state.remove_device); without these callbacks (tests)
+a restart is needed.
+
+Changed points are saved to /config/profiles/<id>.yaml. For a bundled profile this
+creates an own copy that overrides it. All devices using the profile are reloaded.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import logging
+import os
+import secrets
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import yaml
+from fastapi import APIRouter, HTTPException, Response
+from pydantic import BaseModel, Field, ValidationError
+
+from modbridge import importer
+from modbridge.common import format_validation_error
+from modbridge.config import (
+    SLUG_PATTERN,
+    ConfigError,
+    append_device,
+    load_config,
+    remove_device,
+    set_write_enabled,
+    update_device,
+)
+from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, load_profiles
+from modbridge.profiles.model import ProfileFile
+
+if TYPE_CHECKING:
+    from modbridge.web.app import WebState
+
+log = logging.getLogger(__name__)
+
+MAX_UPLOADS = 5
+UPLOAD_TTL = 3600.0
+PREVIEW_ROWS = 40
+MAX_B64 = importer.MAX_FILE_BYTES * 4 // 3 + 16
+MAX_PROFILE_BYTES = 1_000_000
+
+
+@dataclass
+class _Upload:
+    filename: str
+    sheets: dict[str, list[list[str]]]
+    created: float = field(default_factory=time.monotonic)
+
+
+class UploadBody(BaseModel):
+    filename: str = Field(min_length=1, max_length=200)
+    data: str = Field(min_length=1, max_length=MAX_B64)
+
+
+class SheetBody(BaseModel):
+    token: str
+    sheet: str
+
+
+class PreviewBody(SheetBody):
+    settings: importer.ImportSettings
+
+
+class SaveBody(PreviewBody):
+    overwrite: bool = False
+
+
+class AddDeviceBody(BaseModel):
+    id: str = Field(pattern=SLUG_PATTERN, min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=80)
+    profile: str = Field(min_length=1, max_length=60)
+    host: str = Field(min_length=1, max_length=253)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    unit_id: int | None = Field(default=None, ge=0, le=255)
+
+
+class UpdateDeviceBody(BaseModel):
+    """Fields left out (or null) stay as they are."""
+
+    id: str = Field(pattern=SLUG_PATTERN, min_length=1, max_length=40)
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    profile: str | None = Field(default=None, min_length=1, max_length=60)
+    host: str | None = Field(default=None, min_length=1, max_length=253)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    unit_id: int | None = Field(default=None, ge=0, le=255)
+    enabled: bool | None = None
+
+
+class WriteEnabledBody(BaseModel):
+    """Enabling needs `confirm` - the web UI sets it only after the warning was accepted."""
+
+    id: str = Field(pattern=SLUG_PATTERN, min_length=1, max_length=40)
+    enabled: bool
+    confirm: bool = False
+
+
+class PointBody(BaseModel):
+    """point_id null = new point; point null = delete point_id.
+
+    `point` holds the fields to set; a field with value null is removed (back to its
+    default). Fields not mentioned keep their value (e.g. bits, options).
+    """
+
+    point_id: str | None = Field(default=None, pattern=SLUG_PATTERN, max_length=60)
+    point: dict[str, Any] | None = None
+
+
+class ProfileUploadBody(BaseModel):
+    filename: str = Field(default="", max_length=200)
+    data: str = Field(max_length=MAX_PROFILE_BYTES * 4 // 3 + 16)
+    overwrite: bool = False
+
+
+class RemoveDeviceBody(BaseModel):
+    id: str = Field(pattern=SLUG_PATTERN, min_length=1, max_length=40)
+
+
+def _sheet_info(rows: list[list[str]]) -> dict[str, Any]:
+    header = importer.detect_header(rows)
+    width = max((len(r) for r in rows[: header + PREVIEW_ROWS]), default=0)
+    return {
+        "header_row": header,
+        "mapping": importer.suggest_mapping(rows[header] if rows else []),
+        "rows": [r + [""] * (width - len(r)) for r in rows[: header + PREVIEW_ROWS]],
+        "total_rows": len(rows),
+        "width": width,
+    }
+
+
+def create_router(state: WebState) -> APIRouter:
+    router = APIRouter()
+    uploads: dict[str, _Upload] = {}
+
+    def library():
+        dirs = [BUNDLED_PROFILE_DIR]
+        if state.config_dir is not None:
+            dirs.append(state.config_dir / "profiles")
+        return load_profiles(dirs)
+
+    def get_upload(token: str) -> _Upload:
+        up = uploads.get(token)
+        if up is None or time.monotonic() - up.created > UPLOAD_TTL:
+            uploads.pop(token, None)
+            raise HTTPException(410, "Upload abgelaufen – Datei bitte erneut hochladen")
+        return up
+
+    def get_rows(body: SheetBody) -> tuple[_Upload, list[list[str]]]:
+        up = get_upload(body.token)
+        if body.sheet not in up.sheets:
+            raise HTTPException(422, f"Tabellenblatt {body.sheet!r} nicht gefunden")
+        return up, up.sheets[body.sheet]
+
+    def need_config_dir() -> Path:
+        if state.config_dir is None:
+            raise HTTPException(409, "Kein Konfigurationsordner – Speichern nicht möglich")
+        return state.config_dir
+
+    @router.get("/api/profiles")
+    def profiles() -> list[dict]:
+        lib = library()
+        own = (state.config_dir / "profiles").resolve() if state.config_dir else None
+        result = []
+        for pid, prof in sorted(lib.profiles.items()):
+            source = lib.sources.get(pid)
+            result.append(
+                {
+                    "id": pid,
+                    "manufacturer": prof.manufacturer,
+                    "model": prof.model,
+                    "port": prof.defaults.port,
+                    "unit_id": prof.defaults.unit_id,
+                    "points": sum(1 for p in prof.points if not p.is_todo),
+                    "todo": len(prof.todo_points),
+                    "own": bool(own and source and source.resolve().parent == own),
+                }
+            )
+        return result
+
+    @router.post("/api/import/upload")
+    def upload(body: UploadBody) -> dict:
+        try:
+            data = base64.b64decode(body.data, validate=True)
+        except (binascii.Error, ValueError) as err:
+            raise HTTPException(422, "Datei nicht lesbar (Übertragung)") from err
+        try:
+            sheets = importer.read_table(body.filename, data)
+        except importer.ImportProblem as err:
+            raise HTTPException(422, str(err)) from err
+        # keep only the newest uploads
+        for tok in sorted(uploads, key=lambda t: uploads[t].created)[
+            : max(0, len(uploads) - MAX_UPLOADS + 1)
+        ]:
+            del uploads[tok]
+        token = secrets.token_urlsafe(16)
+        uploads[token] = _Upload(Path(body.filename).name, sheets)
+        first = next(iter(sheets))
+        log.info("Import: %s hochgeladen (%d Tabellenblatt/-blätter)", body.filename, len(sheets))
+        return {
+            "token": token,
+            "filename": Path(body.filename).name,
+            "sheets": list(sheets),
+            "sheet": first,
+            "fields": importer.FIELD_LABELS,
+            **_sheet_info(sheets[first]),
+        }
+
+    @router.post("/api/import/sheet")
+    def sheet(body: SheetBody) -> dict:
+        _, rows = get_rows(body)
+        return {"sheet": body.sheet, **_sheet_info(rows)}
+
+    def run(body: PreviewBody) -> tuple[_Upload, importer.ImportResult]:
+        up, rows = get_rows(body)
+        if body.settings.header_row >= len(rows):
+            raise HTTPException(422, "Kopfzeile liegt hinter dem Tabellenende")
+        return up, importer.build_profile(rows, body.settings)
+
+    @router.post("/api/import/preview")
+    def preview(body: PreviewBody) -> dict:
+        up, res = run(body)
+        exists = bool(
+            state.config_dir
+            and (state.config_dir / "profiles" / f"{body.settings.profile_id}.yaml").exists()
+        )
+        return {
+            "counts": res.counts,
+            "errors": res.errors,
+            "rows": [
+                {"row": r.row, "status": r.status, "messages": r.messages, "point": r.point}
+                for r in res.rows
+            ],
+            "yaml": importer.profile_yaml(res.profile, up.filename) if res.profile else None,
+            "exists": exists,
+            "bundled": body.settings.profile_id
+            in {p.stem for p in BUNDLED_PROFILE_DIR.glob("*.yaml")},
+        }
+
+    @router.post("/api/import/save")
+    async def save(body: SaveBody) -> dict:
+        cdir = need_config_dir()
+        up, res = run(body)
+        if res.profile is None:
+            raise HTTPException(422, "; ".join(res.errors) or "Kein gültiges Profil")
+        try:
+            path = importer.save_profile(
+                res.profile, up.filename, cdir / "profiles", body.overwrite
+            )
+        except importer.ImportProblem as err:
+            raise HTTPException(409, str(err)) from err
+        log.info("Import: Profil %s gespeichert (%d Punkte)", path.name, len(res.profile["points"]))
+        # devices that already use this profile get it right away
+        devices = users_of(res.profile["id"])
+        problems = {}
+        if state.sync_device is not None:
+            for device_id in devices:
+                if problem := await state.sync_device(device_id):
+                    problems[device_id] = problem
+        return {
+            "ok": True,
+            "profile": res.profile["id"],
+            "file": str(path.name),
+            "points": len(res.profile["points"]),
+            "devices": devices,
+            "problems": problems,
+        }
+
+    @router.post("/api/devices/add")
+    async def add_device(body: AddDeviceBody) -> dict:
+        cdir = need_config_dir()
+        if library().get(body.profile) is None:
+            raise HTTPException(422, f"Profil {body.profile!r} nicht gefunden")
+        entry: dict[str, Any] = {
+            "id": body.id,
+            "name": body.name,
+            "profile": body.profile,
+            "host": body.host,
+        }
+        if body.port is not None:
+            entry["port"] = body.port
+        if body.unit_id is not None:
+            entry["unit_id"] = body.unit_id
+        try:
+            append_device(cdir / "devices.yaml", entry)
+        except ConfigError as err:
+            raise HTTPException(422, str(err)) from err
+        except FileNotFoundError as err:
+            raise HTTPException(409, "devices.yaml fehlt im Konfigurationsordner") from err
+        except ValidationError as err:  # pragma: no cover - defensive
+            raise HTTPException(422, format_validation_error(err)) from err
+        log.info("Gerät %r (%s, %s) in devices.yaml eingetragen", body.id, body.profile, body.host)
+        return await applied(body.id)
+
+    async def applied(device_id: str) -> dict:
+        """Make a change of devices.yaml effective for one device."""
+        if state.sync_device is None:
+            return {"ok": True, "restart_needed": True}
+        problem = await state.sync_device(device_id)
+        return {"ok": True, "restart_needed": False, "problem": problem}
+
+    @router.post("/api/devices/update")
+    async def update_device_route(body: UpdateDeviceBody) -> dict:
+        cdir = need_config_dir()
+        changes = body.model_dump(exclude={"id"}, exclude_none=True)
+        if not changes:
+            raise HTTPException(422, "Keine Änderung angegeben")
+        if "profile" in changes and library().get(changes["profile"]) is None:
+            raise HTTPException(422, f"Profil {changes['profile']!r} nicht gefunden")
+        try:
+            update_device(cdir / "devices.yaml", body.id, changes)
+        except ConfigError as err:
+            raise HTTPException(422, str(err)) from err
+        except FileNotFoundError as err:
+            raise HTTPException(409, "devices.yaml fehlt im Konfigurationsordner") from err
+        log.info("Gerät %r geändert: %s", body.id, ", ".join(sorted(changes)))
+        return await applied(body.id)
+
+    @router.post("/api/devices/write_enabled")
+    async def write_enabled_route(body: WriteEnabledBody) -> dict:
+        cdir = need_config_dir()
+        if body.enabled and not body.confirm:
+            raise HTTPException(422, "Schreiben freigeben nur mit Bestätigung der Warnung")
+        try:
+            set_write_enabled(cdir / "devices.yaml", body.id, body.enabled)
+        except ConfigError as err:
+            raise HTTPException(422, str(err)) from err
+        except FileNotFoundError as err:
+            raise HTTPException(409, "devices.yaml fehlt im Konfigurationsordner") from err
+        if body.enabled:
+            log.warning("Schreiben für Gerät %r in der Web-Oberfläche FREIGEGEBEN", body.id)
+        else:
+            log.info("Schreiben für Gerät %r gesperrt (nur lesen)", body.id)
+        return await applied(body.id)
+
+    @router.post("/api/devices/remove")
+    async def remove_device_route(body: RemoveDeviceBody) -> dict:
+        cdir = need_config_dir()
+        try:
+            remove_device(cdir / "devices.yaml", body.id)
+        except ConfigError as err:
+            raise HTTPException(422, str(err)) from err
+        except FileNotFoundError as err:
+            raise HTTPException(409, "devices.yaml fehlt im Konfigurationsordner") from err
+        was_active = body.id in state.devices
+        if was_active:
+            if state.remove_device is not None:
+                await state.remove_device(body.id)
+            else:
+                state.devices.pop(body.id, None)
+        log.info("Gerät %r aus devices.yaml entfernt", body.id)
+        return {"ok": True, "was_active": was_active}
+
+    # --- editing the points of a profile ---
+
+    def raw_profile(profile_id: str) -> tuple[dict[str, Any], bool]:
+        """Profile as written in its file, and whether that file is an own one."""
+        lib = library()
+        source = lib.sources.get(profile_id)
+        if source is None:
+            raise HTTPException(404, f"Profil {profile_id!r} nicht gefunden")
+        data = yaml.safe_load(source.read_text(encoding="utf-8"))
+        own_dir = (state.config_dir / "profiles").resolve() if state.config_dir else None
+        return data["profile"], bool(own_dir and source.resolve().parent == own_dir)
+
+    def users_of(profile_id: str) -> list[str]:
+        """Ids of all configured devices that use the profile."""
+        ids = {i for i, ctx in state.devices.items() if ctx.profile.id == profile_id}
+        if state.config_dir is not None:
+            try:
+                cfg = load_config(state.config_dir / "devices.yaml")
+            except (ConfigError, OSError):
+                cfg = None
+            if cfg is not None:
+                ids |= {d.id for d in cfg.devices if d.profile == profile_id}
+        return sorted(ids)
+
+    @router.get("/api/profiles/{profile_id}")
+    def profile_detail(profile_id: str) -> dict:
+        profile, own = raw_profile(profile_id)
+        return {"profile": profile, "own": own, "devices": users_of(profile_id)}
+
+    # --- sharing profiles: download and take over a profile file ---
+
+    @router.get("/api/profiles/{profile_id}/export")
+    def export_profile(profile_id: str) -> Response:
+        """The profile file as it is (with comments). Profiles hold no addresses or secrets."""
+        source = library().sources.get(profile_id)
+        if source is None:
+            raise HTTPException(404, f"Profil {profile_id!r} nicht gefunden")
+        return Response(
+            source.read_bytes(),
+            media_type="application/yaml; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{profile_id}.yaml"'},
+        )
+
+    @router.post("/api/profiles/upload")
+    async def upload_profile(body: ProfileUploadBody) -> dict:
+        cdir = need_config_dir()
+        try:
+            raw = base64.b64decode(body.data, validate=True)
+            text = raw.decode("utf-8-sig")
+        except (binascii.Error, ValueError) as err:
+            raise HTTPException(422, "Datei nicht lesbar (erwartet: Profil als YAML-Text)") from err
+        if len(raw) > MAX_PROFILE_BYTES:
+            raise HTTPException(413, "Datei zu groß (höchstens 1 MB)")
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError as err:
+            raise HTTPException(422, f"Kein gültiges YAML: {err}") from err
+        if not isinstance(data, dict) or "profile" not in data:
+            raise HTTPException(
+                422, "Das ist keine Profildatei (oberster Eintrag „profile:“ fehlt)"
+            )
+        try:
+            profile = ProfileFile.model_validate(data).profile
+        except ValidationError as err:
+            raise HTTPException(422, "Ungültig:\n" + format_validation_error(err)) from err
+
+        target = cdir / "profiles" / f"{profile.id}.yaml"  # id is a validated slug
+        if not body.overwrite:
+            if target.exists():
+                raise HTTPException(409, f"Profil {profile.id!r} existiert bereits")
+            if profile.id in library().profiles:
+                raise HTTPException(409, f"Profil {profile.id!r} wird mitgeliefert")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            backup = target.with_name(target.name + ".bak")
+            backup.write_bytes(target.read_bytes())
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp, target)
+        log.info("Profil %r aus Datei %r übernommen", profile.id, body.filename)
+
+        problems = {}
+        if state.sync_device is not None:
+            for device_id in users_of(profile.id):
+                if problem := await state.sync_device(device_id):
+                    problems[device_id] = problem
+        return {
+            "ok": True,
+            "profile": profile.id,
+            "manufacturer": profile.manufacturer,
+            "model": profile.model,
+            "points": sum(1 for p in profile.points if not p.is_todo),
+            "writable": sum(1 for p in profile.points if p.access == "rw"),
+            "devices": users_of(profile.id),
+            "problems": problems,
+        }
+
+    @router.post("/api/profiles/{profile_id}/points")
+    async def edit_point(profile_id: str, body: PointBody) -> dict:
+        cdir = need_config_dir()
+        profile, own = raw_profile(profile_id)
+        points: list[dict[str, Any]] = list(profile.get("points") or [])
+        index = next((i for i, p in enumerate(points) if p.get("id") == body.point_id), None)
+        if body.point_id is not None and index is None:
+            raise HTTPException(404, f"Punkt {body.point_id!r} nicht im Profil")
+        if body.point is None:
+            if index is None:
+                raise HTTPException(422, "Weder Punkt noch Änderung angegeben")
+            del points[index]
+            action = f"Punkt {body.point_id!r} gelöscht"
+        else:
+            if index is not None and body.point.get("id", body.point_id) != body.point_id:
+                # MQTT topic and HA entity hang on the id
+                raise HTTPException(422, "Die ID eines Punkts lässt sich nicht ändern")
+            old_point = points[index] if index is not None else {}
+            merged = {**old_point, **body.point}
+            if isinstance(old_point.get("write"), dict) and isinstance(merged.get("write"), dict):
+                merged["write"] = {**old_point["write"], **merged["write"]}  # keep allowed etc.
+            if isinstance(merged.get("write"), dict):
+                merged["write"] = {k: v for k, v in merged["write"].items() if v is not None}
+            merged = {k: v for k, v in merged.items() if v is not None and v != {}}
+            if index is None:
+                points.append(merged)
+                action = f"Punkt {merged.get('id')!r} hinzugefügt"
+            else:
+                points[index] = merged
+                action = f"Punkt {body.point_id!r} geändert"
+        profile = {**profile, "points": points}
+        try:
+            ProfileFile.model_validate({"profile": profile})
+        except ValidationError as err:
+            raise HTTPException(422, "Ungültig:\n" + format_validation_error(err)) from err
+
+        target = cdir / "profiles" / f"{profile_id}.yaml"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            backup = target.with_name(target.name + ".bak")
+            backup.write_text(target.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+        text = "# Im modbridge-Web-UI bearbeitet. Vorige Fassung: gleiche Datei mit .bak\n"
+        text += yaml.safe_dump({"profile": profile}, allow_unicode=True, sort_keys=False, width=100)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp, target)
+        log.info("Profil %r: %s (%s)", profile_id, action, target.name)
+
+        problems = {}
+        if state.sync_device is not None:
+            for device_id in users_of(profile_id):
+                if problem := await state.sync_device(device_id):
+                    problems[device_id] = problem
+        return {
+            "ok": True,
+            "copied_from_bundled": not own,
+            "devices": users_of(profile_id),
+            "problems": problems,
+            "restart_needed": state.sync_device is None,
+        }
+
+    return router

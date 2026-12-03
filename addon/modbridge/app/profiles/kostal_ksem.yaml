@@ -1,0 +1,102 @@
+# ============================================================================
+#  KOSTAL SMART ENERGY METER (KSEM G1/G2) – interne Register
+#
+#  Quelle: KOSTAL „KSEM G1/G2 Interface Beschreibung MODBUS“,
+#          DOC02506045-0007 (11/2024), gültig für SW 2.6.0
+#    - Kap. 1.3.2: Modbus-TCP-Slave Port 502 (am KSEM unter Modbus-Einstellungen
+#                  „Aktiviere TCP Slave“ einschalten). TLS (Port 802) wird von
+#                  modbridge nicht unterstützt → TLS aus lassen.
+#    - Kap. 2.2:   Mehrregister-Werte: höherwertiges Wort zuerst, Big Endian (ABCD).
+#    - Kap. 2.2:   Nicht belegte Register → Exception 0x02. Deshalb
+#                  gap_tolerance 0: es werden nur dokumentierte Register gelesen.
+#    - Kap. 3.2/3.3: Momentanwerte 0–147, Energiezähler 512–791 (FC 03).
+#    - Kap. 3.6.1: Energiefluss-Block ab 40960 (nur mit KOSTAL Energiefluss/
+#                  Solar-App; Vorzeichen von Netz- und Batterieleistung ist in
+#                  der Doku nicht beschrieben → am Gerät prüfen).
+#  Die Adressen im Dokument sind ausdrücklich Registeradressen (0-basiert).
+#
+#  Unit-ID steht nicht in der Doku. 1 ist eingetragen – im Scanner
+#  (Unit-ID-Probe) prüfen und ggf. in devices.yaml mit `unit_id:` überschreiben.
+#
+#  Wallbox-Register (41160 ff.) sind bewusst nicht enthalten: Schreiben geht
+#  laut Doku nur über TLS/Port 802.
+#  Alle Punkte sind nur lesbar.
+# ============================================================================
+profile:
+  id: kostal_ksem
+  manufacturer: KOSTAL
+  model: Smart Energy Meter (KSEM G1/G2)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1            # nicht dokumentiert – im Scanner prüfen
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0      # Lücken nie mitlesen (Exception 0x02)
+
+  points:
+    # --- Summenwerte (Kap. 3.2) -------------------------------------------
+    - {id: netz_bezug, name: Netzbezug, register: holding, address: 0, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: netz_einspeisung, name: Netzeinspeisung, register: holding, address: 2, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: blindleistung_bezug, name: Blindleistung Bezug, register: holding, address: 4, type: uint32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: blindleistung_lieferung, name: Blindleistung Lieferung, register: holding, address: 6, type: uint32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: scheinleistung_bezug, name: Scheinleistung Bezug, register: holding, address: 16, type: uint32, scale: 0.1, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: scheinleistung_lieferung, name: Scheinleistung Lieferung, register: holding, address: 18, type: uint32, scale: 0.1, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor, name: Leistungsfaktor, register: holding, address: 24, type: int32, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}
+    - {id: frequenz, name: Netzfrequenz, register: holding, address: 26, type: uint32, scale: 0.001, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+
+    # --- Phase L1 ---------------------------------------------------------
+    - {id: l1_bezug, name: L1 Bezug, register: holding, address: 40, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: l1_einspeisung, name: L1 Einspeisung, register: holding, address: 42, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: l1_strom, name: L1 Strom, register: holding, address: 60, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: l1_spannung, name: L1 Spannung, register: holding, address: 62, type: uint32, scale: 0.001, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: l1_leistungsfaktor, name: L1 Leistungsfaktor, register: holding, address: 64, type: int32, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}
+
+    # --- Phase L2 ---------------------------------------------------------
+    - {id: l2_bezug, name: L2 Bezug, register: holding, address: 80, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: l2_einspeisung, name: L2 Einspeisung, register: holding, address: 82, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: l2_strom, name: L2 Strom, register: holding, address: 100, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: l2_spannung, name: L2 Spannung, register: holding, address: 102, type: uint32, scale: 0.001, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: l2_leistungsfaktor, name: L2 Leistungsfaktor, register: holding, address: 104, type: int32, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}
+
+    # --- Phase L3 ---------------------------------------------------------
+    - {id: l3_bezug, name: L3 Bezug, register: holding, address: 120, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: l3_einspeisung, name: L3 Einspeisung, register: holding, address: 122, type: uint32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: l3_strom, name: L3 Strom, register: holding, address: 140, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: l3_spannung, name: L3 Spannung, register: holding, address: 142, type: uint32, scale: 0.001, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: l3_leistungsfaktor, name: L3 Leistungsfaktor, register: holding, address: 144, type: int32, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}
+
+    # --- Energiezähler (Kap. 3.3), 0,1 Wh → kWh ----------------------------
+    - {id: energie_bezug, name: Energie Bezug, register: holding, address: 512, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: energie_einspeisung, name: Energie Einspeisung, register: holding, address: 516, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: l1_energie_bezug, name: L1 Energie Bezug, register: holding, address: 592, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: l1_energie_einspeisung, name: L1 Energie Einspeisung, register: holding, address: 596, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: l2_energie_bezug, name: L2 Energie Bezug, register: holding, address: 672, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: l2_energie_einspeisung, name: L2 Energie Einspeisung, register: holding, address: 676, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: l3_energie_bezug, name: L3 Energie Bezug, register: holding, address: 752, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: l3_energie_einspeisung, name: L3 Energie Einspeisung, register: holding, address: 756, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+
+    # --- Geräteinfo (Kap. 3.4) --------------------------------------------
+    - {id: firmware, name: Firmware-Version (roh), register: holding, address: 8195, type: uint16, poll: slow}
+    - {id: produktname, name: Produktname, register: holding, address: 8212, type: string, length: 16, poll: slow}
+    - {id: seriennummer, name: Seriennummer, register: holding, address: 8228, type: string, length: 16, poll: slow}
+
+    # --- Energiefluss (Kap. 3.6.1, nur mit KOSTAL Energiefluss-App) -------
+    - {id: ef_netz_leistung, name: Netzleistung (Energiefluss), register: holding, address: 40972, type: int32, unit: W, device_class: power, state_class: measurement}
+    - {id: ef_wr_ac_leistung, name: Wechselrichter AC-Leistung, register: holding, address: 40974, type: int32, unit: W, device_class: power, state_class: measurement}
+    - {id: ef_pv_leistung, name: PV-Leistung DC, register: holding, address: 40976, type: int32, unit: W, device_class: power, state_class: measurement}
+    - {id: ef_hausverbrauch, name: Hausverbrauch, register: holding, address: 40982, type: int32, unit: W, device_class: power, state_class: measurement}
+    - {id: ef_batterie_leistung, name: Batterie Laden/Entladen, register: holding, address: 40984, type: int32, unit: W, device_class: power, state_class: measurement}
+    - {id: ef_batterie_soc, name: Batterie-Ladezustand, register: holding, address: 40986, type: uint16, unit: "%", device_class: battery, state_class: measurement}
+    - {id: ef_haus_aus_pv, name: Hausverbrauch aus PV, register: holding, address: 40988, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: ef_haus_aus_batterie, name: Hausverbrauch aus Batterie, register: holding, address: 40990, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: ef_haus_aus_netz, name: Hausverbrauch aus Netz, register: holding, address: 40992, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - id: ef_lademodus
+      name: Wallbox-Lademodus aktiv
+      register: holding
+      address: 40994
+      type: uint16
+      options: {0: Keine Komfortfunktion, 1: Lock, 2: Power, 3: Solar Pure, 4: Solar Plus}
+    - {id: ef_abregelung_aktiv, name: Abregelung aktiv, register: holding, address: 41012, type: uint16}

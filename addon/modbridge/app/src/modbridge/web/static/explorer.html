@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Register-Explorer</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main>
+    <h1>Register-Explorer</h1>
+    <div class="banner info">
+      Nur lesend (FC01–FC04). Adressen sind Protokolladressen (ab 0).
+      Bei einem konfigurierten Gerät wird dessen bestehende Verbindung genutzt.
+    </div>
+    <form class="grid" id="form">
+      <label>Gerät <select id="preset"><option value="">– frei –</option></select></label>
+      <label>Host <input id="host" required size="16"></label>
+      <label>Port <input id="port" type="number" value="502" min="1" max="65535"></label>
+      <label>Unit-ID <input id="unit" type="number" value="1" min="0" max="255"></label>
+      <label>Registertyp
+        <select id="register">
+          <option value="holding">Holding (FC03)</option>
+          <option value="input">Input (FC04)</option>
+          <option value="coil">Coil (FC01)</option>
+          <option value="discrete_input">Discrete Input (FC02)</option>
+        </select>
+      </label>
+      <label>Startadresse <input id="start" type="number" value="0" min="0" max="65535"></label>
+      <label>Anzahl <input id="count" type="number" value="20" min="1" max="125"></label>
+      <label>32-Bit-Reihenfolge
+        <select id="orders">
+          <option value="all">alle</option>
+          <option>ABCD</option><option>CDAB</option><option>BADC</option><option>DCBA</option>
+        </select>
+      </label>
+      <button class="primary" type="submit">Lesen</button>
+    </form>
+    <div class="panel" id="result"><div class="empty">Noch nichts gelesen.</div></div>
+  </main>
+
+  <dialog id="snippet-dialog">
+    <h2 style="margin-top:0">Profil-Punkt erzeugen</h2>
+    <form class="grid" id="snippet-form" method="dialog">
+      <label>ID <input id="sn-id" value="neuer_punkt" pattern="[a-z0-9_]+"></label>
+      <label>Name <input id="sn-name" value="Neuer Punkt"></label>
+      <label>Typ
+        <select id="sn-type">
+          <option>uint16</option><option>int16</option><option>uint32</option>
+          <option>int32</option><option>float32</option><option>string</option>
+          <option>bitfield</option><option>bool</option>
+        </select>
+      </label>
+      <label>Reihenfolge <select id="sn-order"><option>ABCD</option><option>CDAB</option><option>BADC</option><option>DCBA</option></select></label>
+      <label>Skalierung <input id="sn-scale" type="number" value="1" step="any"></label>
+      <label>Einheit <input id="sn-unit" size="6"></label>
+      <label>Länge (Register) <input id="sn-length" type="number" value="4" min="1" max="125"></label>
+    </form>
+    <pre class="snippet" id="sn-out"></pre>
+    <p class="muted" id="sn-hint"></p>
+    <div class="write">
+      <button class="primary" id="sn-copy">Kopieren</button>
+      <button id="sn-close">Schließen</button>
+    </div>
+  </dialog>
+  <script src="static/app.js"></script>
+  <script src="static/explorer.js"></script>
+</body>
+</html>

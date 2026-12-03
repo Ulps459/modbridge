@@ -1,0 +1,178 @@
+# ============================================================================
+#  WEIDER WÄRMEPUMPE – Steuerung WT08 über Gateway „Weider Web Kommunikationsset RJ45“
+#
+#  Quelle: Weider „WT08 Modbus TCP“, Richtlinie Rev. 1 (Freigabe 15.02.2021)
+#    - Kap. 1: Port immer 502.  Kap. 4: Slave-ID immer 1.
+#    - Kap. 4: Zahlenformat int16 (signed), Big Endian, kein Skalierungsfaktor.
+#    - Kap. 4: Werte werden nur alle 60 s aktualisiert → alles „slow“ (60 s).
+#    - Kap. 6: „Modbus Register 40002–40050 = Code 01–49“ (4xxxx-Schreibweise).
+#              Register 4000(1+N) = Adresse N → hier gilt: Adresse = Code-Nummer.
+#              Das Testbild in der Doku (Start-Register 2 → Raum-Soll 21) passt.
+#              ⚠ Beim ersten Anschluss im Register-Explorer prüfen: Adresse 1, 3, 5
+#                müssen die Sollwerte am Display der WT08 zeigen.
+#
+#  Offene Punkte (nicht geraten):
+#    - Ausgänge (Code 77): Doku nennt für Eingänge UND Ausgänge 40077 → TODO.
+#    - Heizkurvenfaktor (Code 15/16/40/41): Wertebereich 0,15–1,6, aber laut Doku
+#      ohne Faktor übertragen – Skalierung unklar → als Rohwert ohne Einheit.
+#    - Codes 28, 29–31, 33, 38/39, 42–44: Bedeutung in der Doku offen → weggelassen.
+#
+#  Schreiben: Laut Doku sind Codes 1–12 schreibbar. JEDER Schreibvorgang geht
+#  auf den Flash der WT08 (max. 100.000 Schreibzyklen!). Codes 2 und 4 verstellen
+#  beim Schreiben Kontrast/Beleuchtung. Deshalb ist hier vorerst ALLES nur lesbar.
+# ============================================================================
+profile:
+  id: weider_wp
+  manufacturer: Weider
+  model: Wärmepumpe mit Steuerung WT08
+  version: 2
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Codes 1–12: Temperaturen und Laufzeiten ---------------------------
+    - {id: raum_soll, name: Raumtemperatur Soll, register: holding, address: 1, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: raum_ist, name: Raumtemperatur Ist, register: holding, address: 2, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: boiler_soll, name: Boilertemperatur Soll, register: holding, address: 3, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: boiler_ist, name: Boilertemperatur Ist, register: holding, address: 4, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: vorlauf_soll, name: Vorlauftemperatur Soll, register: holding, address: 5, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: vorlauf_ist, name: Vorlauftemperatur Ist, register: holding, address: 6, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: aussen_temp, name: Außentemperatur, register: holding, address: 7, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: sole_temp, name: Sole-/Grundwassertemperatur, register: holding, address: 8, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: puffer_ist, name: Puffertemperatur Ist, register: holding, address: 9, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    # Code 10/11: je nach Einstellung Betriebsstunden ODER Anteil Heizen in % (Doku)
+    - {id: betriebsstunden_wp1, name: Betriebsstunden WP 1 / Anteil Heizen, register: holding, address: 10, type: int16, state_class: measurement, poll: slow}
+    - {id: betriebsstunden_wp2, name: Betriebsstunden WP 2 / Anteil Heizen, register: holding, address: 11, type: int16, state_class: measurement, poll: slow}
+    - {id: schaltverzoegerung, name: Schaltverzögerung, register: holding, address: 12, type: int16, unit: s, poll: slow}
+
+    # --- Codes 13–27: Einstellungen (nur lesbar) ----------------------------
+    - {id: eingabesperre, name: "Eingabesperre (66 = gesperrt, 50 = frei)", register: holding, address: 13, type: int16, poll: slow}
+    - id: heizkurve_modus
+      name: Heizkurven-Modus
+      register: holding
+      address: 14
+      type: int16
+      poll: slow
+      options: {1: Automatisch mit Raumfühler, 2: Händisch ohne Raumfühler, 3: Konstante Vorlauftemperatur}
+    - {id: heizkurvenfaktor_roh, name: Heizkurvenfaktor Vorwahl (Rohwert), register: holding, address: 15, type: int16, poll: slow}
+    - {id: heizkurvenfaktor_auto_roh, name: Heizkurvenfaktor automatisch (Rohwert), register: holding, address: 16, type: int16, poll: slow}
+    - id: boilersteuerung
+      name: Boilersteuerung
+      register: holding
+      address: 17
+      type: int16
+      poll: slow
+      options: {0: Keine, 1: Mit Boilertemperaturfühler, 2: Mit Boilerthermostat}
+    - {id: boiler_schaltdifferenz, name: Schaltdifferenz Boiler, register: holding, address: 18, type: int16, unit: "°C", poll: slow}
+    - id: boilerbetrieb
+      name: Boilerbetrieb
+      register: holding
+      address: 19
+      type: int16
+      poll: slow
+      options: {1: Mit 1 WP-Modul, 2: Mit 2 WP-Modulen, 3: Nur mit WP 1}
+    - id: quellenbetrieb
+      name: Quellenbetrieb
+      register: holding
+      address: 20
+      type: int16
+      poll: slow
+      options: {1: Grundwasser mit Strömungswächter, 2: Sole ohne Strömungswächter, 3: Sole mit Strömungswächter}
+    - {id: sole_grenztemp, name: Sole-Grenztemperatur, register: holding, address: 21, type: int16, unit: "°C", poll: slow}
+    - {id: schaltschema, name: Hydraulisches Schaltschema, register: holding, address: 22, type: int16, poll: slow}
+    - {id: generationscode, name: Generationscode, register: holding, address: 23, type: int16, poll: slow}
+    - {id: beimischventil, name: Beimischventil-Steuerung, register: holding, address: 24, type: int16, poll: slow}
+    - {id: ruecklauf_anhebung, name: Anhebung Rücklauftemperatur, register: holding, address: 25, type: int16, unit: "°C", poll: slow}
+    - {id: spreizung, name: Temperaturspreizung Heizkreis, register: holding, address: 26, type: int16, unit: "°C", state_class: measurement, poll: slow}
+    - {id: mindeststillstand, name: Mindeststillstandszeit, register: holding, address: 27, type: int16, unit: min, poll: slow}
+
+    # --- Codes 32–49: Expansionsventile, Fühler, Laufzeiten -----------------
+    - {id: exv_wp1, name: Expansionsventil WP 1 Stellung, register: holding, address: 32, type: int16, state_class: measurement, poll: slow}
+    - {id: exv_wp2, name: Expansionsventil WP 2 Stellung, register: holding, address: 34, type: int16, state_class: measurement, poll: slow}
+    - {id: reservefuehler1_temp, name: Reservefühler 1, register: holding, address: 35, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: reservefuehler2_temp, name: Reservefühler 2, register: holding, address: 36, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: reserveausgang, name: "Reserveausgang (0 = nicht benutzt, 1 = passives Kühlen)", register: holding, address: 37, type: int16, poll: slow}
+    - {id: verdampfer_wp1_temp, name: Verdampfertemperatur WP 1, register: holding, address: 45, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: verdampfer_wp2_temp, name: Verdampfertemperatur WP 2, register: holding, address: 46, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
+    - {id: laufzeit_wp1, name: Laufzeit WP 1 letztes Schaltspiel, register: holding, address: 47, type: int16, unit: min, device_class: duration, state_class: measurement, poll: slow}
+    - {id: laufzeit_wp2, name: Laufzeit WP 2 letztes Schaltspiel, register: holding, address: 48, type: int16, unit: min, device_class: duration, state_class: measurement, poll: slow}
+    - {id: laufzeit_boiler, name: Laufzeit Boilerladung letztes Schaltspiel, register: holding, address: 49, type: int16, unit: min, device_class: duration, state_class: measurement, poll: slow}
+
+    # --- Codes 50–75: Störungszähler (Modbus-Register 40051–40076) ---------
+    - {id: stoer_w1_niederdruck_wp1, name: "Störungen W1 Niederdruck WP 1", register: holding, address: 50, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w2_niederdruck_wp2, name: "Störungen W2 Niederdruck WP 2", register: holding, address: 51, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w3_hochdruck_wp1, name: "Störungen W3 Hochdruck WP 1", register: holding, address: 52, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w4_hochdruck_wp2, name: "Störungen W4 Hochdruck WP 2", register: holding, address: 53, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f9_reservefuehler, name: "Störungen F9 Reservefühler", register: holding, address: 54, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s7_durchfluss, name: "Störungen S7 kein Durchfluss", register: holding, address: 55, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s1_swe1_aus, name: "Störungen S1 SWE 1 immer aus", register: holding, address: 56, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s2_swe2_aus, name: "Störungen S2 SWE 2 immer aus", register: holding, address: 57, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s3_swe1_ein, name: "Störungen S3 SWE 1 immer ein", register: holding, address: 58, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s4_swe2_ein, name: "Störungen S4 SWE 2 immer ein", register: holding, address: 59, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s5_gw_vorrat_wp1, name: "Störungen S5 GW-Vorrat WP 1", register: holding, address: 60, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s6_gw_vorrat_wp2, name: "Störungen S6 GW-Vorrat WP 2", register: holding, address: 61, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w5_sole_kalt, name: "Störungen W5 Sole/GW zu kalt", register: holding, address: 62, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w6_verdampfer_wp1, name: "Störungen W6 Verdampfer WP 1", register: holding, address: 63, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w7_verdampfer_wp2, name: "Störungen W7 Verdampfer WP 2", register: holding, address: 64, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w8_sicherheitskette, name: "Störungen W8 Sicherheitskette/Thermorelais", register: holding, address: 65, type: int16, state_class: total_increasing, poll: slow}
+    - {id: programmstarts, name: "Programmstarts (PS)", register: holding, address: 66, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f1_aussenfuehler, name: "Störungen F1 Außenfühler", register: holding, address: 67, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f2_raumfuehler, name: "Störungen F2 Raumfühler", register: holding, address: 68, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f3_vorlauffuehler, name: "Störungen F3 Vorlauffühler", register: holding, address: 69, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f4_pufferfuehler, name: "Störungen F4 Pufferfühler", register: holding, address: 70, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f5_boilerfuehler, name: "Störungen F5 Boilerfühler", register: holding, address: 71, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f6_solefuehler, name: "Störungen F6 Solefühler", register: holding, address: 72, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f7_verdampferfuehler_wp1, name: "Störungen F7 Verdampferfühler WP 1", register: holding, address: 73, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f8_verdampferfuehler_wp2, name: "Störungen F8 Verdampferfühler WP 2", register: holding, address: 74, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoerungshistorie, name: Störungshistorie (Anzahl), register: holding, address: 75, type: int16, poll: slow}
+
+    # --- Code 76: Digital-Eingänge (230 V) als Bitmuster --------------------
+    - id: eingaenge
+      name: Digital-Eingänge
+      register: holding
+      address: 76
+      type: bitfield
+      poll: slow
+      bits:
+        0: {id: ee1_sicherungskette, name: "EE1 Sicherungskette"}
+        1: {id: ee2_heizen, name: "EE2 Heizen (Sperre/Freigabe)"}
+        2: {id: ee3_boiler, name: "EE3 Boiler (Sperre/Freigabe)"}
+        3: {id: ee4_druckschalter_wp1, name: "EE4 Druckschalter WP 1"}
+        4: {id: ee5_druckschalter_wp2, name: "EE5 Druckschalter WP 2"}
+        5: {id: ee6_hd_pressostat_wp1, name: "EE6 HD-Pressostat WP 1"}
+        6: {id: ee7_anlaufstrombegrenzer, name: "EE7 Anlaufstrombegrenzer"}
+        7: {id: ee8_hd_pressostat_wp2, name: "EE8 HD-Pressostat WP 2"}
+        8: {id: rb_on_sperre_wp, name: "Sperre WP (RB_ON)"}
+        9: {id: sw1_stroemungswaechter_wp1, name: "Strömungswächter WP 1"}
+        10: {id: sw2_stroemungswaechter_wp2, name: "Strömungswächter WP 2"}
+
+    # --- Code 77: Relais-Ausgänge – Adresse in der Doku widersprüchlich -----
+    - id: ausgaenge
+      name: Relais-Ausgänge
+      register: holding
+      address: TODO         # Doku: 40077 (doppelt mit Eingängen) – im Explorer prüfen (vermutl. 77)
+      type: bitfield
+      poll: slow
+      bits:
+        0: {id: ae1_up_heizen, name: "UP Heizen/Puffer"}
+        1: {id: ae2_up_sole, name: "UP Sole/GW"}
+        2: {id: ae3_wp1, name: "WP 1"}
+        3: {id: ae4_wp2, name: "WP 2"}
+        4: {id: ae5_up_boiler, name: "UP Boiler"}
+        5: {id: ae6_up_mischer1, name: "UP Mischer 1"}
+        6: {id: ae7_reserve, name: "Reserve"}
+        7: {id: ae8_up_mischer2, name: "UP Mischer 2"}
+        8: {id: ae9_mischer1_auf, name: "Mischer 1 Auf"}
+        9: {id: ae10_mischer1_zu, name: "Mischer 1 Zu"}
+        10: {id: ae11_mischer2_auf, name: "Mischer 2 Auf"}
+        11: {id: ae12_mischer2_zu, name: "Mischer 2 Zu"}
+        12: {id: ae13_fernstoerung, name: "Fernstörung", device_class: problem}
+        13: {id: rel13_reserve1, name: "Reserve-Relais 1"}
+        14: {id: rel14_reserve2, name: "Reserve-Relais 2"}
+        15: {id: rb_led, name: "LED Raumbediengerät"}

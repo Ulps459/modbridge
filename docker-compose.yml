@@ -1,0 +1,43 @@
+# modbridge – Betrieb auf Proxmox (Docker-LXC/VM) und Entwicklungsumgebung
+#
+#   Entwicklung (Simulator + Mosquitto + modbridge):
+#     docker compose --profile dev up --build
+#
+#   Vorher einmalig: config/devices.example.yaml nach config/devices.yaml kopieren
+#   und .env.example nach .env.
+
+services:
+  modbridge:
+    build: .
+    image: modbridge:dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MODBRIDGE_CONFIG_DIR: /config
+      # MQTT_HOST kommt aus .env (Dev: mosquitto = Service-Name im Compose-Netz)
+      SIM_HOST: simulator
+      DRY_RUN: ${DRY_RUN:-1}
+    volumes:
+      - ./config:/config
+    ports:
+      - "8080:8080"   # Web-UI; braucht WEB_PASSWORD in .env
+    restart: unless-stopped
+
+  simulator:
+    profiles: ["dev"]
+    image: modbridge:dev
+    build: .
+    command: ["python", "-m", "modbridge.simulator", "--profile", "demo_heatpump", "--port", "5020"]
+    ports:
+      - "127.0.0.1:5020:5020"   # nur lokal erreichbar
+    restart: unless-stopped
+
+  mosquitto:
+    profiles: ["dev"]
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "127.0.0.1:1883:1883"   # nur lokal erreichbar
+    restart: unless-stopped

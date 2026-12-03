@@ -1,0 +1,101 @@
+# ============================================================================
+#  VORLAGE für ein neues Geräteprofil
+#  Kopieren, umbenennen (z. B. hersteller_modell.yaml) und ausfüllen.
+#  Dateien, die mit "_" beginnen, werden beim Laden übersprungen.
+#
+#  Regel: Adressen NIEMALS raten. Unbekannte Adressen als TODO stehen lassen –
+#  solche Punkte werden geladen, aber nicht abgefragt.
+# ============================================================================
+profile:
+  id: hersteller_modell        # nur a-z, 0-9, _ ; muss eindeutig sein
+  manufacturer: TODO
+  model: TODO
+  version: 1
+
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0       # 0 = Protokolladresse (ab 0)
+                          # 1 = Doku zählt ab 1 → es wird genau 1 abgezogen.
+                          #     Achtung: ein 4xxxx-Präfix wird NICHT entfernt.
+                          #     Doku "40001" mit Präfix-Notation → address: 1
+    byte_order: big       # Bytes im Register: big = AB, little = BA
+    word_order: big       # Register bei 32/64 Bit: big = ABCD, little = CDAB
+    max_block: 100        # max. Register pro Lesezugriff (Modbus-Grenze 125)
+    gap_tolerance: 5      # Lücken bis zu N Register in einen Block mitlesen
+
+  points:
+    # Messwert (nur lesen) -> HA: sensor
+    - id: beispiel_temp
+      name: Beispieltemperatur
+      register: input       # coil | discrete_input | input | holding
+      address: TODO
+      type: int16           # bool | uint16 | int16 | uint32 | int32 | float32
+                            # | uint64 | int64 | string | bitfield
+      scale: 0.1            # Wert = Rohwert * scale + offset
+      offset: 0
+      unit: "°C"
+      device_class: temperature       # HA device_class (optional)
+      state_class: measurement        # measurement | total | total_increasing
+      poll: normal                    # Poll-Klasse aus devices.yaml (fast/normal/slow)
+      precision: 1                    # Nachkommastellen
+
+    # Auswahl (schreibbar) -> HA: select
+    - id: beispiel_modus
+      name: Beispiel-Betriebsart
+      register: holding
+      address: TODO
+      type: uint16
+      access: rw            # Standard: r. Nur rw-Punkte sind schreibbar.
+      options: {0: Aus, 1: Automatik}
+      write:
+        allowed: [0, 1]     # Enum-Whitelist ODER min/max (Pflicht bei Zahlen)
+        rate_limit: 30s
+        readback: true
+        confirm: false      # true = zusätzlich Freigabe im Web-UI nötig
+
+    # Zahl (schreibbar) -> HA: number
+    - id: beispiel_sollwert
+      name: Beispiel-Sollwert
+      register: holding
+      address: TODO
+      type: int16
+      scale: 0.1
+      unit: "°C"
+      access: rw
+      write:
+        min: 20
+        max: 55
+
+    # Schalter -> HA: switch
+    - id: beispiel_schalter
+      name: Beispiel-Schalter
+      register: coil
+      address: TODO
+      type: bool
+      access: rw
+
+    # Text, length = Anzahl Register (2 Zeichen pro Register)
+    - id: beispiel_text
+      name: Beispiel-Text
+      register: holding
+      address: TODO
+      type: string
+      length: 8
+
+    # Bitfeld (16 Bit) -> pro Bit ein binary_sensor
+    - id: beispiel_stoerungen
+      name: Beispiel-Störmeldungen
+      register: input
+      address: TODO
+      type: bitfield
+      bits:
+        0: {id: beispiel_stoerung_1, name: Störung 1, device_class: problem}
+        1: {id: beispiel_ok, name: Betrieb OK, invert: true}
+
+    # SunSpec-Gerät: statt address -> sunspec_model + field
+    # - id: ac_leistung
+    #   name: AC-Leistung
+    #   register: holding
+    #   sunspec_model: 103
+    #   field: W

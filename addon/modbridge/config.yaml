@@ -1,0 +1,61 @@
+# modbridge als Home-Assistant-App (früher „Add-on“).
+# Referenz: https://contributors.home-assistant.io/apps/reference/configuration/
+name: modbridge
+version: "0.9.2"
+slug: modbridge
+description: Modbus-TCP-↔-MQTT-Gateway mit Geräte-Bibliothek und Schreibschutz
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+
+# Weboberfläche nur über Ingress (HA meldet an); dafür kein offener Port.
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:swap-horizontal
+panel_title: modbridge
+
+# Modbus-Proxy (nur lesend, je Gerät mit `proxy_port` in devices.yaml einschalten).
+# Die Ports sind zu, bis man sie in der App unter „Netzwerk“ einträgt.
+ports:
+  5030/tcp: null
+  5031/tcp: null
+  5032/tcp: null
+  5033/tcp: null
+  5034/tcp: null
+  5035/tcp: null
+  5036/tcp: null
+  5037/tcp: null
+  5038/tcp: null
+  5039/tcp: null
+ports_description:
+  5030/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5030
+  5031/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5031
+  5032/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5032
+  5033/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5033
+  5034/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5034
+  5035/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5035
+  5036/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5036
+  5037/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5037
+  5038/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5038
+  5039/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5039
+
+# MQTT-Zugang kommt automatisch vom Mosquitto-Broker.
+services:
+  - mqtt:need
+
+# /config in der App = Ordner „addon_configs/…_modbridge“ (devices.yaml, eigene
+# Profile, state.json, audit.log). Zum Umzug nach Proxmox nur diesen Ordner kopieren.
+map:
+  - type: app_config
+    read_only: false
+
+options:
+  log_level: info
+  dry_run: true
+schema:
+  log_level: "list(debug|info|warning|error)"
+  dry_run: bool
+
+# Kein `image:` – der Supervisor baut das Image aus diesem Ordner (Dockerfile).

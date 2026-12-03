@@ -1,0 +1,308 @@
+"""Pydantic models for device profiles (the device library).
+
+A point address may be the literal string "TODO" (address not yet known).
+Such points are valid but marked incomplete and are skipped at runtime.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from modbridge.common import Duration
+
+SLUG_PATTERN = r"^[a-z0-9_]+$"
+TODO = "TODO"
+
+
+class RegisterType(StrEnum):
+    COIL = "coil"
+    DISCRETE_INPUT = "discrete_input"
+    INPUT = "input"
+    HOLDING = "holding"
+
+    @property
+    def is_bit(self) -> bool:
+        return self in (RegisterType.COIL, RegisterType.DISCRETE_INPUT)
+
+    @property
+    def is_writable(self) -> bool:
+        return self in (RegisterType.COIL, RegisterType.HOLDING)
+
+
+class DataType(StrEnum):
+    BOOL = "bool"
+    UINT16 = "uint16"
+    INT16 = "int16"
+    UINT32 = "uint32"
+    INT32 = "int32"
+    FLOAT32 = "float32"
+    UINT64 = "uint64"
+    INT64 = "int64"
+    STRING = "string"
+    BITFIELD = "bitfield"
+
+    @property
+    def is_integer(self) -> bool:
+        return self in _INTEGER_TYPES
+
+    @property
+    def is_numeric(self) -> bool:
+        return self in _INTEGER_TYPES or self is DataType.FLOAT32
+
+
+_INTEGER_TYPES = {
+    DataType.UINT16,
+    DataType.INT16,
+    DataType.UINT32,
+    DataType.INT32,
+    DataType.UINT64,
+    DataType.INT64,
+}
+
+# Fixed register count per type (string: from `length`).
+REGISTER_COUNT: dict[DataType, int] = {
+    DataType.BOOL: 1,
+    DataType.UINT16: 1,
+    DataType.INT16: 1,
+    DataType.BITFIELD: 1,
+    DataType.UINT32: 2,
+    DataType.INT32: 2,
+    DataType.FLOAT32: 2,
+    DataType.UINT64: 4,
+    DataType.INT64: 4,
+}
+
+ByteOrder = Literal["big", "little"]
+Access = Literal["r", "rw"]
+HaComponent = Literal["sensor", "binary_sensor", "number", "select", "switch", "text"]
+StateClass = Literal["measurement", "total", "total_increasing"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class ProfileDefaults(_Strict):
+    port: int = Field(default=502, ge=1, le=65535)
+    unit_id: int = Field(default=1, ge=0, le=255)
+    address_base: Literal[0, 1] = 0
+    byte_order: ByteOrder = "big"
+    word_order: ByteOrder = "big"
+    max_block: int = Field(default=100, ge=1, le=125)
+    # how one holding register is written: "auto" = FC06, "fc16" = always FC16
+    # (for devices that know "write multiple registers" only)
+    write_function: Literal["auto", "fc16"] = "auto"
+    gap_tolerance: int = Field(default=5, ge=0)
+
+
+class WriteSpec(_Strict):
+    allowed: list[float] | None = None
+    min: float | None = None
+    max: float | None = None
+    rate_limit: Duration | None = None
+    readback: bool = True
+    confirm: bool = False
+
+    @model_validator(mode="after")
+    def _check(self) -> WriteSpec:
+        has_range = self.min is not None or self.max is not None
+        if self.allowed is not None and has_range:
+            raise ValueError("write: entweder 'allowed' ODER 'min'/'max' angeben, nicht beides")
+        if has_range and (self.min is None or self.max is None):
+            raise ValueError("write: 'min' und 'max' müssen beide gesetzt sein")
+        if self.min is not None and self.max is not None and self.min > self.max:
+            raise ValueError("write: 'min' ist größer als 'max'")
+        if self.allowed is not None and not self.allowed:
+            raise ValueError("write: 'allowed' darf nicht leer sein")
+        return self
+
+    @property
+    def has_constraint(self) -> bool:
+        return self.allowed is not None or self.min is not None
+
+
+class BitSpec(_Strict):
+    id: str = Field(pattern=SLUG_PATTERN)
+    name: str = Field(min_length=1)
+    device_class: str | None = None
+    invert: bool = False
+
+
+class Point(_Strict):
+    id: str = Field(pattern=SLUG_PATTERN)
+    name: str = Field(min_length=1)
+    register_type: RegisterType = Field(alias="register")  # YAML key: register
+    address: int | Literal["TODO"] | None = None
+    sunspec_model: int | None = Field(default=None, ge=1)
+    field: str | None = None
+    type: DataType | None = None
+    length: int | None = Field(default=None, ge=1, le=125)  # strings, in registers
+    scale: float = 1.0
+    offset: float = 0.0
+    unit: str | None = None
+    device_class: str | None = None
+    state_class: StateClass | None = None
+    poll: str = Field(default="normal", min_length=1)
+    precision: int | None = Field(default=None, ge=0, le=10)
+    access: Access = "r"
+    ha_component: HaComponent | None = None
+    options: dict[int, str] | None = None
+    write: WriteSpec | None = None
+    bits: dict[int, BitSpec] | None = None
+
+    @field_validator("address")
+    @classmethod
+    def _address_non_negative(cls, v: int | str | None) -> int | str | None:
+        if isinstance(v, int) and v < 0:
+            raise ValueError("Adresse darf nicht negativ sein")
+        return v
+
+    @model_validator(mode="after")
+    def _check(self) -> Point:
+        is_sunspec = self.sunspec_model is not None or self.field is not None
+        if is_sunspec:
+            if self.sunspec_model is None or self.field is None:
+                raise ValueError("SunSpec: 'sunspec_model' und 'field' gehören zusammen")
+            if self.address is not None:
+                raise ValueError("SunSpec-Punkt: keine feste 'address' angeben")
+        else:
+            if self.address is None:
+                raise ValueError("'address' fehlt (unbekannt? dann 'TODO' eintragen)")
+            if self.type is None:
+                raise ValueError("'type' fehlt")
+
+        t = self.type
+        if t is not None:
+            if self.register_type.is_bit and t is not DataType.BOOL:
+                raise ValueError(f"Registertyp {self.register_type} erlaubt nur type 'bool'")
+            if t is DataType.STRING:
+                if self.length is None:
+                    raise ValueError("type 'string' braucht 'length' (in Registern)")
+            elif self.length is not None:
+                raise ValueError("'length' gibt es nur bei type 'string'")
+            if t is DataType.BITFIELD:
+                if not self.bits:
+                    raise ValueError("type 'bitfield' braucht 'bits'")
+                for bit in self.bits:
+                    if not 0 <= bit <= 15:
+                        raise ValueError(f"Bit {bit} außerhalb 0..15")
+            elif self.bits is not None:
+                raise ValueError("'bits' gibt es nur bei type 'bitfield'")
+            if self.options is not None and not (t.is_integer or t is DataType.BOOL):
+                raise ValueError("'options' nur bei ganzzahligen Typen oder bool")
+            if not t.is_numeric and (self.scale != 1.0 or self.offset != 0.0):
+                raise ValueError(f"'scale'/'offset' ergeben bei type '{t}' keinen Sinn")
+
+        if self.scale == 0:
+            raise ValueError("'scale' darf nicht 0 sein")
+
+        if self.access == "rw":
+            if not self.register_type.is_writable:
+                raise ValueError(f"Registertyp {self.register_type} ist nicht schreibbar")
+            if t is DataType.BITFIELD:
+                raise ValueError("Bitfelder sind nicht schreibbar")
+            no_constraint = self.write is None or not self.write.has_constraint
+            if t is not None and t.is_numeric and no_constraint:
+                raise ValueError(
+                    "Schreibbarer Zahlenwert braucht 'write.allowed' oder 'write.min'/'max'"
+                )
+        elif self.write is not None:
+            raise ValueError("'write' nur bei access 'rw'")
+
+        if self.write is not None and self.write.allowed is not None and self.options is not None:
+            unknown = [a for a in self.write.allowed if a not in self.options]
+            if unknown:
+                raise ValueError(f"write.allowed enthält Werte ohne 'options'-Eintrag: {unknown}")
+
+        if self.ha_component is not None:
+            needs_rw = {"number", "select", "switch", "text"}
+            if self.ha_component in needs_rw and self.access != "rw":
+                raise ValueError(f"ha_component '{self.ha_component}' braucht access 'rw'")
+            if self.ha_component == "select" and not self.options:
+                raise ValueError("ha_component 'select' braucht 'options'")
+        return self
+
+    # --- derived properties -------------------------------------------------
+
+    @property
+    def is_todo(self) -> bool:
+        return self.address == TODO
+
+    @property
+    def is_sunspec(self) -> bool:
+        return self.sunspec_model is not None
+
+    @property
+    def register_count(self) -> int:
+        if self.type is DataType.STRING:
+            assert self.length is not None
+            return self.length
+        if self.type is None:
+            raise ValueError("register_count unbekannt (SunSpec-Punkt ohne Typ)")
+        return REGISTER_COUNT[self.type]
+
+    def protocol_address(self, address_base: int) -> int:
+        """Address as sent on the wire (0-based)."""
+        if not isinstance(self.address, int):
+            raise ValueError(f"Punkt {self.id!r} hat keine feste Adresse")
+        return self.address - address_base
+
+    def effective_ha_component(self) -> HaComponent | None:
+        """Explicit ha_component or the derived default. None for bitfields (bits are separate)."""
+        if self.ha_component is not None:
+            return self.ha_component
+        if self.type is DataType.BITFIELD:
+            return None
+        is_bool = self.type is DataType.BOOL
+        if self.access == "rw":
+            if self.options:
+                return "select"
+            if is_bool:
+                return "switch"
+            if self.type is DataType.STRING:
+                return "text"
+            return "number"
+        return "binary_sensor" if is_bool else "sensor"
+
+
+class Profile(_Strict):
+    id: str = Field(pattern=SLUG_PATTERN)
+    manufacturer: str = Field(min_length=1)
+    model: str = Field(min_length=1)
+    version: int = Field(default=1, ge=1)
+    defaults: ProfileDefaults = Field(default_factory=ProfileDefaults)
+    points: list[Point] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check(self) -> Profile:
+        seen: set[str] = set()
+        for p in self.points:
+            ids = [p.id] + [b.id for b in (p.bits or {}).values()]
+            for pid in ids:
+                if pid in seen:
+                    raise ValueError(f"Punkt-ID {pid!r} ist doppelt vergeben")
+                seen.add(pid)
+            if isinstance(p.address, int) and p.address < self.defaults.address_base:
+                raise ValueError(
+                    f"Punkt {p.id!r}: Adresse {p.address} kleiner als address_base "
+                    f"{self.defaults.address_base}"
+                )
+        return self
+
+    @property
+    def todo_points(self) -> list[Point]:
+        return [p for p in self.points if p.is_todo]
+
+    @property
+    def active_points(self) -> list[Point]:
+        """Points with a fixed, known address."""
+        return [p for p in self.points if isinstance(p.address, int)]
+
+
+class ProfileFile(_Strict):
+    """Top-level structure of a profile YAML file."""
+
+    profile: Profile

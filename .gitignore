@@ -1,0 +1,33 @@
+# Secrets / local configuration
+.env
+config/devices.yaml
+config/state.json
+config/audit.log*
+config/profiles/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+dist/
+graphify-out/
+
+# Local working notes for the AI assistant (not published)
+CLAUDE.md
+.claude/

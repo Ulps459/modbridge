@@ -1,0 +1,6 @@
+# App-Repository für Home Assistant (Einstellungen > Apps > App installieren >
+# Menü oben rechts > Repositorys). Diese Datei muss im Wurzelverzeichnis des
+# Git-Repositorys liegen, das HA einbindet.
+name: "modbridge"
+url: "https://github.com/Ulps459/modbridge"
+maintainer: "modbridge contributors"

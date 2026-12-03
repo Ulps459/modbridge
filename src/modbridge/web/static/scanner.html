@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Scanner</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main>
+    <h1>Netzwerk-Scanner</h1>
+    <div class="banner info">
+      Sucht Modbus-TCP-Geräte (nur lesend): offene Ports, antwortende Unit-IDs, SunSpec.
+      Nur private Netze, höchstens /24. Ein /24-Scan dauert etwa 10–30 Sekunden.
+    </div>
+    <form class="grid" id="form">
+      <label>Netz <input id="network" placeholder="192.168.1.0/24" required size="18"></label>
+      <label>Ports <input id="ports" value="502, 1502" size="12"></label>
+      <label>Unit-IDs <input id="units" value="1, 0, 3, 71, 126, 247" size="20"></label>
+      <button class="primary" type="submit" id="go">Scannen</button>
+    </form>
+    <div class="panel" id="result"><div class="empty">Noch kein Scan.</div></div>
+  </main>
+
+  <dialog id="dev-dialog">
+    <h2 style="margin-top:0">Gerät eintragen</h2>
+    <div id="dev-form"></div>
+    <h3>Oder von Hand in devices.yaml</h3>
+    <p class="muted">Kopieren und in <span class="mono">devices.yaml</span> unter <span class="mono">devices:</span> einfügen.
+      Schreiben bleibt aus (<span class="mono">write_enabled: false</span>).</p>
+    <pre class="snippet" id="dev-out"></pre>
+    <div class="write">
+      <button class="primary" id="dev-copy">Kopieren</button>
+      <button id="dev-close">Schließen</button>
+    </div>
+  </dialog>
+  <script src="static/app.js"></script>
+  <script src="static/scanner.js"></script>
+</body>
+</html>
