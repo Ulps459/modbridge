@@ -56,7 +56,7 @@ Voraussetzung: Home Assistant OS oder Supervised, die App **Mosquitto broker** u
 Integration **MQTT**.
 
 1. **Einstellungen → Apps → App installieren → ⋮ → Repositorys** und die Adresse dieses
-   GitHub-Repositorys eintragen.
+   GitHub-Repositorys eintragen: `https://github.com/Ulps459/modbridge`
 2. **modbridge** auswählen und **Installieren**. Home Assistant baut das Image beim
    ersten Mal selbst; das dauert einige Minuten.
 3. **Starten**. Die Weboberfläche erscheint in der Seitenleiste.

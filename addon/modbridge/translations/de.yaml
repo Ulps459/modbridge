@@ -1,0 +1,23 @@
+configuration:
+  log_level:
+    name: Protokollstufe
+    description: Wie ausführlich modbridge ins Protokoll schreibt.
+  dry_run:
+    name: Dry-Run (nichts schreiben)
+    description: >-
+      An: Schreibbefehle werden geprüft, aber nicht auf Geräte geschrieben.
+      Erst ausschalten, wenn Profile und Grenzwerte geprüft sind.
+  mqtt_host:
+    name: MQTT-Server (optional)
+    description: >-
+      Leer lassen: modbridge nutzt automatisch den Mosquitto-Broker von Home Assistant.
+      Für einen anderen Broker hier dessen IP-Adresse oder Namen eintragen.
+  mqtt_port:
+    name: MQTT-Port
+    description: Nur für den eigenen MQTT-Server, üblich ist 1883.
+  mqtt_user:
+    name: MQTT-Benutzer
+    description: Nur für den eigenen MQTT-Server; leer, wenn der Broker keine Anmeldung verlangt.
+  mqtt_password:
+    name: MQTT-Passwort
+    description: Nur für den eigenen MQTT-Server.

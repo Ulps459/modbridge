@@ -43,7 +43,7 @@ def test_ingress_and_no_open_ports(config):
 
 
 def test_mqtt_service_and_config_map(config):
-    assert "mqtt:need" in config["services"]
+    assert "mqtt:want" in config["services"]  # own broker possible via options
     assert {"type": "app_config", "read_only": False} in config["map"]
     assert not any(isinstance(m, str) and "addon_config" in m for m in config["map"])  # deprecated
 

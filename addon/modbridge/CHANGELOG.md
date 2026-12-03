@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.9.3
+
+- MQTT-Server einstellbar: In der App unter **Konfiguration** lassen sich Adresse, Port,
+  Benutzer und Passwort eines eigenen Brokers eintragen. Bleibt das Feld leer, nutzt
+  modbridge wie bisher automatisch den Mosquitto-Broker von Home Assistant.
+- Die App lässt sich jetzt auch ohne installierten Mosquitto-Broker installieren.
+
 ## 0.9.2
 
 - Weboberfläche überarbeitet: sichtbarer Tastaturfokus, größere Bedienelemente auf

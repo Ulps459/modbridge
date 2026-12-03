@@ -2,7 +2,8 @@
 
 Detected by the SUPERVISOR_TOKEN environment variable. Before the normal start:
 - options from /data/options.json (log level, dry-run) -> environment
-- MQTT connection details from the Supervisor (GET http://supervisor/services/mqtt)
+- MQTT connection details: from the app option `mqtt_host` (own broker) or, if that is
+  empty, from the Supervisor (GET http://supervisor/services/mqtt)
 - web UI in ingress mode on port 8099 (only the Supervisor may connect)
 - /config (app_config folder) gets a devices.yaml template on first start
 
@@ -33,7 +34,8 @@ DEVICES_TEMPLATE = """\
 #
 # Diese Datei liegt im Konfigurationsordner der App (Samba-Freigabe
 # „addon_configs“, Ordner …_modbridge). Nach Änderungen die App neu starten.
-# Den MQTT-Zugang liefert der Mosquitto-Broker automatisch – hier nichts eintragen.
+# Den MQTT-Zugang liefert der Mosquitto-Broker automatisch. Ein anderer Broker wird in
+# der App unter „Konfiguration“ eingetragen (MQTT-Server) – hier nichts ändern.
 
 mqtt:
   host: ${MQTT_HOST}
@@ -135,10 +137,31 @@ def prepare_environment(
     env["WEB_HOST"] = "0.0.0.0"
     env["WEB_PORT"] = str(INGRESS_PORT)
 
+    own_host = str(options.get("mqtt_host") or "").strip()
+    if own_host:
+        # own broker from the app options; the password never goes to the log
+        env["MQTT_HOST"] = own_host
+        env["MQTT_PORT"] = str(options.get("mqtt_port") or 1883)
+        env["MQTT_USER"] = str(options.get("mqtt_user") or "")
+        env["MQTT_PASSWORD"] = str(options.get("mqtt_password") or "")
+        log.info(
+            "MQTT aus den App-Optionen: %s:%s (Benutzer: %s)",
+            env["MQTT_HOST"],
+            env["MQTT_PORT"],
+            env["MQTT_USER"] or "keiner",
+        )
+        ensure_devices_file(config_dir)
+        log.info(
+            "Als Home-Assistant-App gestartet (Dry-Run: %s)",
+            "an" if env["DRY_RUN"] == "1" else "AUS",
+        )
+        return
+
     try:
         mqtt = fetch_mqtt(env["SUPERVISOR_TOKEN"], base_url)
     except AppError as err:
         log.error("%s", err)
+        log.error("Alternativ in der App unter „Konfiguration“ einen eigenen MQTT-Server eintragen")
     else:
         env["MQTT_HOST"] = str(mqtt["host"])
         env["MQTT_PORT"] = str(mqtt.get("port", 1883))

@@ -145,3 +145,34 @@ def test_missing_config_dir_is_not_created(tmp_path):
     missing = tmp_path / "gibt_es_nicht"
     assert addon.ensure_devices_file(missing) is False
     assert not missing.exists()
+
+
+def test_own_mqtt_server_from_options(supervisor, tmp_path, caplog):
+    opts = tmp_path / "options.json"
+    opts.write_text(
+        json.dumps(
+            {
+                "mqtt_host": " broker.lan ",
+                "mqtt_port": 1884,
+                "mqtt_user": "modbridge",
+                "mqtt_password": "streng-geheim",
+            }
+        ),
+        encoding="utf-8",
+    )
+    env = {"SUPERVISOR_TOKEN": TOKEN}
+    with caplog.at_level("INFO"):
+        addon.prepare_environment(env, opts, supervisor["url"], tmp_path)
+    assert (env["MQTT_HOST"], env["MQTT_PORT"]) == ("broker.lan", "1884")
+    assert (env["MQTT_USER"], env["MQTT_PASSWORD"]) == ("modbridge", "streng-geheim")
+    assert supervisor["auth"] == []  # the Supervisor is not asked
+    assert "streng-geheim" not in caplog.text
+    assert (tmp_path / "devices.yaml").exists()
+
+
+def test_empty_mqtt_host_uses_the_supervisor(supervisor, tmp_path):
+    opts = tmp_path / "options.json"
+    opts.write_text('{"mqtt_host": "", "mqtt_port": 1883, "mqtt_user": "x"}', encoding="utf-8")
+    env = {"SUPERVISOR_TOKEN": TOKEN}
+    addon.prepare_environment(env, opts, supervisor["url"], tmp_path)
+    assert env["MQTT_HOST"] == "core-mosquitto" and env["MQTT_USER"] == "addons"

@@ -12,10 +12,17 @@ Assistant abgesichert auf die Geräte zurück.
 
 ## Voraussetzungen
 
-- Die App **Mosquitto broker** ist installiert und gestartet.
+- Ein MQTT-Broker: üblich ist die App **Mosquitto broker** (installiert und gestartet).
 - Die Integration **MQTT** ist in Home Assistant eingerichtet.
 
-Den Zugang zum Broker holt sich modbridge automatisch – dafür ist nichts einzutragen.
+Den Zugang zum Mosquitto-Broker holt sich modbridge automatisch – dafür ist nichts
+einzutragen.
+
+**Anderer MQTT-Server:** in der App unter **Konfiguration** bei **MQTT-Server** die
+IP-Adresse oder den Namen des Brokers eintragen, dazu Port, Benutzer und Passwort, dann
+speichern und die App neu starten. Ist das Feld leer, gilt wieder der Mosquitto-Broker.
+Die Verbindung ist unverschlüsselt (kein TLS) – der Broker gehört ins eigene Netz. Damit
+die Geräte in Home Assistant erscheinen, muss die MQTT-Integration denselben Broker nutzen.
 
 ## Installation über GitHub
 
@@ -154,7 +161,7 @@ zu kopieren.
 
 | Meldung im Protokoll | Ursache |
 |---|---|
-| „Supervisor liefert keinen MQTT-Dienst“ | Mosquitto broker fehlt oder ist gestoppt |
+| „Supervisor liefert keinen MQTT-Dienst“ | Mosquitto broker fehlt oder ist gestoppt – oder unter **Konfiguration** einen eigenen MQTT-Server eintragen |
 | „Fehlende Umgebungsvariable(n): MQTT_HOST“ | Folge der vorigen Meldung |
 | „Kein aktives Gerät“ | `devices.yaml` enthält noch keine Geräte – das Web-UI läuft trotzdem |
 | „Modbus-Proxy startet nicht“ | `proxy_port` ist schon belegt – anderen Port wählen |

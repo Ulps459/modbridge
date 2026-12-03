@@ -1,7 +1,7 @@
 # modbridge als Home-Assistant-App (früher „Add-on“).
 # Referenz: https://contributors.home-assistant.io/apps/reference/configuration/
 name: modbridge
-version: "0.9.2"
+version: "0.9.3"
 slug: modbridge
 description: Modbus-TCP-↔-MQTT-Gateway mit Geräte-Bibliothek und Schreibschutz
 arch:
@@ -41,9 +41,10 @@ ports_description:
   5038/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5038
   5039/tcp: Modbus-Proxy (nur lesend) – Gerät mit proxy_port 5039
 
-# MQTT-Zugang kommt automatisch vom Mosquitto-Broker.
+# MQTT-Zugang kommt automatisch vom Mosquitto-Broker – außer in den Optionen ist ein
+# eigener MQTT-Server eingetragen (mqtt_host). Deshalb „want“ statt „need“.
 services:
-  - mqtt:need
+  - mqtt:want
 
 # /config in der App = Ordner „addon_configs/…_modbridge“ (devices.yaml, eigene
 # Profile, state.json, audit.log). Zum Umzug nach Proxmox nur diesen Ordner kopieren.
@@ -54,8 +55,16 @@ map:
 options:
   log_level: info
   dry_run: true
+  mqtt_host: ""
+  mqtt_port: 1883
+  mqtt_user: ""
+  mqtt_password: ""
 schema:
   log_level: "list(debug|info|warning|error)"
   dry_run: bool
+  mqtt_host: "str?"
+  mqtt_port: port
+  mqtt_user: "str?"
+  mqtt_password: "password?"
 
 # Kein `image:` – der Supervisor baut das Image aus diesem Ordner (Dockerfile).
