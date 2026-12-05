@@ -525,3 +525,16 @@ def test_frontend_uses_only_relative_urls():
     for f in files:
         text = f.read_text(encoding="utf-8")
         assert not absolute.search(text), f"{f.name}: {absolute.search(text).group(0)}"
+
+
+async def test_pages_link_assets_with_the_version(web):
+    """After an update the browser must fetch the new stylesheet and scripts."""
+    from modbridge import __version__
+
+    _, _, make = web
+    _, http = await make()
+    r = await http.get("/")
+    assert f'href="static/app.css?v={__version__}"' in r.text
+    assert f'src="static/overview.js?v={__version__}"' in r.text
+    assert r.headers["cache-control"] == "no-store"
+    assert (await http.get(f"/static/app.css?v={__version__}")).status_code == 200

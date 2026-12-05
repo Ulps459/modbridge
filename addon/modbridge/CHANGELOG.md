@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.10.2
+
+- Nach einem Update lädt der Browser Aussehen und Skripte sicher neu (bisher konnte die
+  alte Fassung aus dem Zwischenspeicher kommen – z. B. blieben die Karten ungleich hoch).
+
 ## 0.10.1
 
 - Übersicht: Gerätekarten einer Zeile sind gleich hoch, die Knöpfe stehen unten.

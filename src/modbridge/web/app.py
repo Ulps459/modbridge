@@ -31,7 +31,7 @@ from typing import Any
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
@@ -269,8 +269,13 @@ def create_app(state: WebState) -> FastAPI:
     # --- pages ---
     for route, filename in PAGES.items():
 
-        def page(filename: str = filename) -> FileResponse:
-            return FileResponse(STATIC_DIR / filename, headers={"Cache-Control": "no-store"})
+        def page(filename: str = filename) -> Response:
+            # version in the asset links: after an update the browser must not keep
+            # using the cached stylesheet and scripts of the previous version
+            html = (STATIC_DIR / filename).read_text(encoding="utf-8")
+            html = html.replace('.css"', f'.css?v={__version__}"')
+            html = html.replace('.js"', f'.js?v={__version__}"')
+            return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
 
         app.add_api_route(f"/{route}", page, methods=["GET"], include_in_schema=False)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
