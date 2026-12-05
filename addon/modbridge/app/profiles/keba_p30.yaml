@@ -1,0 +1,83 @@
+# ============================================================================
+#  KEBA KeContact P30 (c-series / x-series) – Wallbox, NUR LESEND
+#
+#  Quelle: KEBA „KeContact P30 Modbus TCP Programmers Guide V 1.07“,
+#          Dokument Nr. 132578, Ausgabe 12.2025.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Anzeige vergleichen.
+#
+#    - Voraussetzung: c-series ab Firmware 3.10.16 oder x-series ab Software
+#      1.11; DIP-Schalter DSW1.3 = ON. Modbus TCP darf nicht zusammen mit der
+#      UDP-Schnittstelle benutzt werden.
+#    - Port 502, Unit-ID muss 255 sein, nur FC3 (lesen) und FC6 (schreiben).
+#    - Adressen sind die Registernummern des Dokuments, Zählung ab 0.
+#    - „Es können nicht mehrere Register auf einmal gelesen werden“, höchstens
+#      2 Worte (ein UINT32) → max_block: 2, gap_tolerance: 0.
+#    - Empfohlener Leseabstand > 0,5 s, bei selten wechselnden Werten länger.
+#    - Die Wortreihenfolge der UINT32-Werte steht nicht im Dokument;
+#      eingetragen ist Big-Endian (Modbus-Standard) – am Gerät prüfen.
+#
+#  Schreibregister (Kap. 4) sind NICHT enthalten: 5004 Ladestrom, 5010 Energie,
+#  5012 Stecker entriegeln, 5014 Freigabe, 5016/5018/5020 Failsafe, 5050/5052
+#  Phasenumschaltung. Sie sind „write only“ (nicht rücklesbar); das kann
+#  modbridge noch nicht. Zusätzlich empfiehlt KEBA beim Schreiben > 5 s Abstand.
+#
+#  Nicht enthalten: 1016 Produkttyp, 1018 Firmware, 1500 RFID (müssen
+#  hexadezimal gelesen werden).
+# ============================================================================
+profile:
+  id: keba_p30
+  manufacturer: KEBA
+  model: KeContact P30 (c-/x-series)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 255
+    address_base: 0
+    byte_order: big
+    word_order: big       # nicht dokumentiert – am Gerät prüfen
+    max_block: 2          # immer nur ein Wert je Abfrage
+    gap_tolerance: 0
+
+  points:
+    - id: ladezustand
+      name: Ladezustand
+      register: holding
+      address: 1000
+      type: uint32
+      options: {0: Startet, 1: Nicht bereit, 2: Bereit – wartet auf Fahrzeug, 3: Lädt, 4: Fehler, 5: Unterbrochen}
+    - id: kabelzustand
+      name: Kabelzustand
+      register: holding
+      address: 1004
+      type: uint32
+      options: {0: Kein Kabel, 1: Kabel an der Ladestation, 3: Kabel an der Ladestation – verriegelt, 5: Kabel an Ladestation und Fahrzeug, 7: Kabel an Ladestation und Fahrzeug – verriegelt}
+    # 0 = kein Fehler; sonst dezimal → hexadezimal lesen (z. B. 262144 = 0x40000 = Fehlergruppe 4)
+    - {id: fehlercode, name: Fehlercode, register: holding, address: 1006, type: uint32}
+    - {id: strom_l1, name: Strom L1, register: holding, address: 1008, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, register: holding, address: 1010, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, register: holding, address: 1012, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: seriennummer, name: Seriennummer, register: holding, address: 1014, type: uint32, poll: slow}
+    - {id: leistung, name: Ladeleistung, register: holding, address: 1020, type: uint32, scale: 0.001, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: energie_gesamt, name: Energie gesamt, register: holding, address: 1036, type: uint32, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, precision: 3, poll: slow}
+    - {id: spannung_l1, name: Spannung L1, register: holding, address: 1040, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l2, name: Spannung L2, register: holding, address: 1042, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l3, name: Spannung L3, register: holding, address: 1044, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: leistungsfaktor, name: Leistungsfaktor, register: holding, address: 1046, type: uint32, scale: 0.1, unit: "%", device_class: power_factor, state_class: measurement, precision: 1}
+    - {id: ladestrom_maximum, name: Maximaler Ladestrom, register: holding, address: 1100, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1}
+    - {id: strom_hardware_maximum, name: Maximal unterstützter Strom, register: holding, address: 1110, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1, poll: slow}
+    - {id: energie_ladung, name: Energie dieser Ladung, register: holding, address: 1502, type: uint32, scale: 0.0001, unit: kWh, device_class: energy, precision: 3}
+    - id: phasenumschaltung_quelle
+      name: Phasenumschaltung Quelle
+      register: holding
+      address: 1550
+      type: uint32
+      poll: slow
+      options: {0: Keine, 1: OCPP, 2: REST-API, 3: Modbus TCP, 4: UDP}
+    - id: phasenumschaltung_zustand
+      name: Phasenumschaltung Zustand
+      register: holding
+      address: 1552
+      type: uint32
+      options: {1: 1-phasig, 3: 3-phasig möglich}
+    - {id: failsafe_strom, name: Failsafe-Strom, register: holding, address: 1600, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1, poll: slow}
+    - {id: failsafe_timeout, name: Failsafe-Timeout, register: holding, address: 1602, type: uint32, unit: s, device_class: duration, poll: slow}

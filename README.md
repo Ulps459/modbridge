@@ -119,6 +119,9 @@ Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht i
 | `kostal_ksem` | KOSTAL Smart Energy Meter | interne Register + Energiefluss, nur lesbar |
 | `weider_wp` | Weider Wärmepumpe (WT08) | nur lesbar; Adresszählung am Gerät prüfen |
 | `smartfox` | Smartfox Pro 2 | Herstellerliste v22e, am Gerät geprüft; 3 Punkte schreibbar |
+| `goe_charger` | go-e Charger | Herstellerdoku, nicht am Gerät geprüft; 2 Punkte schreibbar |
+| `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, nicht am Gerät geprüft; nur lesbar |
+| `victron_gx` | Victron GX (Cerbo, Venus OS) | Registerliste 3.81, Systemwerte, nicht am Gerät geprüft; nur lesbar |
 
 Geräteprofile liegen in `profiles/`. Vorlage: `profiles/_template.yaml`.
 Eigene Profile in `/config/profiles/` überschreiben mitgelieferte mit gleicher `id`.

@@ -144,3 +144,42 @@ def test_smartfox_profile_from_manufacturer_list():
     writable = {pt.id for pt in p.points if pt.access == "rw"}
     assert writable == {"control_via_modbus", "control_analogout_u", "control_analogout_i"}
     assert all(pt.address != "TODO" for pt in p.points)
+
+
+# --- Wallboxes and Victron (from manufacturer documents, not verified on a device) ---
+
+
+def test_goe_charger_writes_only_the_volatile_current_and_force_state():
+    p = _load("goe_charger")
+    assert p.defaults.write_function == "fc16"  # the charger has no FC06
+    assert p.defaults.gap_tolerance == 0
+    rw = {pt.id: pt for pt in p.points if pt.access == "rw"}
+    assert set(rw) == {"ladestrom", "ladefreigabe"}
+    assert (rw["ladestrom"].address, rw["ladestrom"].write.min, rw["ladestrom"].write.max) == (
+        299,
+        6,
+        32,
+    )
+    assert rw["ladefreigabe"].write.allowed == [0, 1, 2]
+    # the EEPROM current register (limited write cycles) must stay read-only
+    eeprom = next(pt for pt in p.points if pt.address == 300)
+    assert eeprom.access == "r"
+
+
+def test_keba_p30_is_read_only_and_reads_one_value_per_request():
+    p = _load("keba_p30")
+    assert p.defaults.unit_id == 255
+    assert p.defaults.max_block == 2
+    assert all(pt.access == "r" for pt in p.points)
+    assert all(pt.address < 5000 for pt in p.points)  # write-only registers are left out
+    blocks = [b for bl in plan_reads(p).values() for b in bl]
+    assert all(b.count == 2 and len(b.points) == 1 for b in blocks)
+
+
+def test_victron_gx_reads_the_system_service_only():
+    p = _load("victron_gx")
+    assert p.defaults.unit_id == 100
+    assert all(pt.access == "r" for pt in p.points)
+    assert all(800 <= pt.address <= 866 for pt in p.points)
+    soc = next(pt for pt in p.points if pt.id == "batterie_soc")
+    assert (soc.address, soc.unit) == (843, "%")

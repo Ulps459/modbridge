@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.10.3
+
+Neue Geräteprofile aus Herstellerunterlagen (nicht am Gerät geprüft – Werte vor der
+Nutzung vergleichen):
+
+- `goe_charger` – go-e Charger. Schreibbar nur die flüchtige Stromvorgabe und die
+  Ladefreigabe; das dauerhaft gespeicherte Stromregister bleibt nur lesbar.
+- `keba_p30` – KEBA KeContact P30, nur lesend.
+- `victron_gx` – Victron GX-Gerät, Systemwerte (Unit-ID 100), nur lesend.
+
 ## 0.10.2
 
 - Nach einem Update lädt der Browser Aussehen und Skripte sicher neu (bisher konnte die
