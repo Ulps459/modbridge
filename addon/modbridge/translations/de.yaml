@@ -21,3 +21,9 @@ configuration:
   mqtt_password:
     name: MQTT-Passwort
     description: Nur für den eigenen MQTT-Server.
+  mqtt_tls:
+    name: MQTT verschlüsselt (TLS)
+    description: Nur für den eigenen MQTT-Server. Üblicher Port mit TLS: 8883.
+  mqtt_tls_insecure:
+    name: MQTT-Zertifikat nicht prüfen
+    description: Nur mit TLS und nur für selbst ausgestellte Zertifikate im eigenen Netz. Sonst aus lassen.

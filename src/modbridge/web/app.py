@@ -82,6 +82,16 @@ class WebState:
     sync_device: Callable[[str], Awaitable[str | None]] | None = None
     secret: bytes = field(default_factory=lambda: secrets.token_bytes(32))
 
+    def source_of(self, request: Request) -> str:
+        """'web', or 'web (HA user)' behind ingress - for the audit log."""
+        if self.ingress:
+            user = request.headers.get("x-remote-user-display-name") or request.headers.get(
+                "x-remote-user-name"
+            )
+            if user:
+                return f"web ({user[:64]})"
+        return "web"
+
     # --- sessions -----------------------------------------------------------------
 
     def make_session(self) -> str:
@@ -254,15 +264,7 @@ def create_app(state: WebState) -> FastAPI:
 
     auth = [Depends(require_json), Depends(require_login)]
 
-    def source(request: Request) -> str:
-        """'web', or 'web (HA user)' behind ingress - for the audit log."""
-        if state.ingress:
-            user = request.headers.get("x-remote-user-display-name") or request.headers.get(
-                "x-remote-user-name"
-            )
-            if user:
-                return f"web ({user[:64]})"
-        return "web"
+    source = state.source_of
 
     # --- pages ---
     for route, filename in PAGES.items():

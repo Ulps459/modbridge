@@ -31,14 +31,22 @@ import os
 import secrets
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import yaml
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from modbridge import importer
+from modbridge.backup import (
+    MAX_BACKUP_BYTES,
+    BackupError,
+    check_backup,
+    make_backup,
+    restore_backup,
+)
 from modbridge.common import format_validation_error
 from modbridge.config import (
     SLUG_PATTERN,
@@ -133,6 +141,13 @@ class ProfileUploadBody(BaseModel):
     filename: str = Field(default="", max_length=200)
     data: str = Field(max_length=MAX_PROFILE_BYTES * 4 // 3 + 16)
     overwrite: bool = False
+
+
+class RestoreBody(BaseModel):
+    """`confirm` false: only check the backup and say what it contains."""
+
+    data: str = Field(max_length=MAX_BACKUP_BYTES * 4 // 3 + 16)
+    confirm: bool = False
 
 
 class RemoveDeviceBody(BaseModel):
@@ -339,7 +354,7 @@ def create_router(state: WebState) -> APIRouter:
         return await applied(body.id)
 
     @router.post("/api/devices/write_enabled")
-    async def write_enabled_route(body: WriteEnabledBody) -> dict:
+    async def write_enabled_route(body: WriteEnabledBody, request: Request) -> dict:
         cdir = need_config_dir()
         if body.enabled and not body.confirm:
             raise HTTPException(422, "Schreiben freigeben nur mit Bestätigung der Warnung")
@@ -353,7 +368,52 @@ def create_router(state: WebState) -> APIRouter:
             log.warning("Schreiben für Gerät %r in der Web-Oberfläche FREIGEGEBEN", body.id)
         else:
             log.info("Schreiben für Gerät %r gesperrt (nur lesen)", body.id)
+        state.guard.audit.write(
+            {
+                "ts": datetime.now(UTC).isoformat(timespec="seconds"),
+                "source": state.source_of(request),
+                "device": body.id,
+                "point": "–",
+                "event": "write_enabled",
+                "payload": "Schreiben freigegeben" if body.enabled else "Schreiben gesperrt",
+                "ok": True,
+            }
+        )
         return await applied(body.id)
+
+    # --- backup -------------------------------------------------------------------
+
+    @router.get("/api/backup")
+    def backup_route() -> Response:
+        cdir = need_config_dir()
+        name = f"modbridge-sicherung-{datetime.now().strftime('%Y-%m-%d')}.zip"
+        return Response(
+            make_backup(cdir),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    @router.post("/api/backup/restore")
+    async def restore_route(body: RestoreBody) -> dict:
+        cdir = need_config_dir()
+        try:
+            raw = base64.b64decode(body.data, validate=True)
+        except (binascii.Error, ValueError) as err:
+            raise HTTPException(422, "Datei nicht lesbar") from err
+        try:
+            if not body.confirm:
+                info = check_backup(raw)
+                info.pop("_entries")
+                return {"ok": True, "restored": False, **info}
+            info = restore_backup(cdir, raw)
+        except BackupError as err:
+            raise HTTPException(422, str(err)) from err
+        log.warning(
+            "Sicherung eingespielt: %d Gerät(e), %d Profil(e) – Neustart nötig",
+            len(info["devices"]),
+            len(info["profiles"]),
+        )
+        return {"ok": True, "restored": True, "restart_needed": True, **info}
 
     @router.post("/api/devices/remove")
     async def remove_device_route(body: RemoveDeviceBody) -> dict:

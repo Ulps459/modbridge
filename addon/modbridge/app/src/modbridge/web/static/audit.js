@@ -4,6 +4,7 @@ MB.header("audit");
 const $ = (id) => document.getElementById(id);
 
 function outcome(e) {
+  if (e.event === "write_enabled") return MB.pill("Freigabe geändert", "warn");
   if (e.pending) return MB.pill("wartet auf Freigabe", "warn");
   if (e.ok && e.dry_run) return MB.pill("Dry-Run", "warn");
   if (e.ok) return MB.pill("geschrieben", "ok");

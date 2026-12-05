@@ -44,6 +44,8 @@ class MqttConfig(_Strict):
     port: int = Field(default=1883, ge=1, le=65535)
     username: str | None = None
     password: SecretStr | None = None
+    tls: bool = False  # encrypted connection, certificate checked against the system CAs
+    tls_insecure: bool = False  # with tls: do not check the certificate (self-signed)
     base_topic: str = Field(default="modbridge", min_length=1)
     discovery_prefix: str = Field(default="homeassistant", min_length=1)
 
@@ -207,7 +209,14 @@ def parse_config(data: Any, env: Mapping[str, str] | None = None) -> AppConfig:
     """Validate an already parsed YAML structure."""
     if not isinstance(data, dict):
         raise ConfigError("devices.yaml: Inhalt muss ein YAML-Objekt sein")
-    data = substitute_env(data, os.environ if env is None else env)
+    env = os.environ if env is None else env
+    data = substitute_env(data, env)
+    # MQTT_TLS / MQTT_TLS_INSECURE apply to files that do not name `tls` themselves
+    mqtt = data.get("mqtt")
+    if isinstance(mqtt, dict):
+        for key, var in (("tls", "MQTT_TLS"), ("tls_insecure", "MQTT_TLS_INSECURE")):
+            if key not in mqtt and env.get(var, "").strip().lower() in ("1", "true", "yes", "on"):
+                data = {**data, "mqtt": {**data["mqtt"], key: True}}
     try:
         return AppConfig.model_validate(data)
     except ValidationError as err:

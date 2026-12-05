@@ -456,3 +456,12 @@ def test_proxy_port_is_off_by_default_and_must_be_unique():
         cfg(5030, 5030)
     with pytest.raises(ConfigError):
         cfg(502)  # privileged port
+
+
+def test_mqtt_tls_from_file_or_environment():
+    base = {"mqtt": {"host": "broker"}, "devices": []}
+    assert parse_config(base, {}).mqtt.tls is False
+    assert parse_config(base, {"MQTT_TLS": "1"}).mqtt.tls is True
+    assert parse_config(base, {"MQTT_TLS": "1", "MQTT_TLS_INSECURE": "true"}).mqtt.tls_insecure
+    explicit = {"mqtt": {"host": "broker", "tls": False}, "devices": []}
+    assert parse_config(explicit, {"MQTT_TLS": "1"}).mqtt.tls is False  # the file decides

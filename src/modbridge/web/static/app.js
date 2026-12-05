@@ -174,9 +174,26 @@ MB.addDeviceForm = function (container, preset = {}) {
     if (!name.value) { name.value = `${p.manufacturer} ${p.model}`; if (!idTouched) id.value = MB.slug(name.value); }
   });
 
+  // read-only check before saving: any Modbus answer (also an exception) means "it is there"
+  const test = h("button", { type: "button", onclick: async () => {
+    if (!host.value.trim() || !port.value || unit.value === "") {
+      msg.textContent = "Zum Testen IP-Adresse, Port und Unit-ID eintragen (oder erst das Profil wählen).";
+      return;
+    }
+    msg.textContent = "Teste Verbindung …";
+    try {
+      await MB.api("api/explorer/read", { body: {
+        host: host.value.trim(), port: +port.value, unit_id: +unit.value, register: "holding", start: 0, count: 1 } });
+      msg.textContent = `Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value}.`;
+    } catch (e) {
+      msg.textContent = /Modbus-Exception/.test(e.message)
+        ? `Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value} (Register 0 gibt es dort nicht – das ist in Ordnung).`
+        : `Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`;
+    }
+  } }, "Verbindung testen");
   const form = h("form", { class: "grid" },
     field("Profil", profile), field("Name", name), field("ID", id), field("IP-Adresse", host),
-    field("Port", port), field("Unit-ID", unit),
+    field("Port", port), field("Unit-ID", unit), test,
     h("button", { class: "primary", type: "submit" }, "Gerät eintragen"));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();

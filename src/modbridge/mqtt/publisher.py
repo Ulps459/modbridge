@@ -18,6 +18,7 @@ import contextlib
 import json
 import logging
 import socket
+import ssl
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -197,11 +198,19 @@ class MqttPublisher:
 
     def _make_client(self) -> aiomqtt.Client:
         password = self.cfg.password.get_secret_value() if self.cfg.password else None
+        tls: dict = {}
+        if self.cfg.tls:
+            context = ssl.create_default_context()
+            if self.cfg.tls_insecure:
+                context.check_hostname = False
+                context.verify_mode = ssl.CERT_NONE
+            tls = {"tls_context": context}
         return self._client_factory(
             self.cfg.host,
             self.cfg.port,
             username=self.cfg.username,
             password=password,
+            **tls,
             identifier=f"{self.cfg.base_topic}-{socket.gethostname()}",
             will=aiomqtt.Will(self.topics.bridge_status, "offline", qos=1, retain=True),
         )

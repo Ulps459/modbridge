@@ -174,6 +174,31 @@ function renderPending(items) {
     )))));
 }
 
+async function restoreBackup() {
+  const file = document.getElementById("backup-file").files[0];
+  if (!file) { MB.toast("Zuerst die Sicherungsdatei (.zip) auswählen.", "warn"); return; }
+  if (file.size > 5_000_000) { MB.toast("Datei zu groß (höchstens 5 MB)", "bad"); return; }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  const data = btoa(bin);
+  try {
+    const info = await MB.api("api/backup/restore", { body: { data } });
+    const lines = [
+      `Sicherung „${file.name}“ einspielen?`, "",
+      `Geräte: ${info.devices.length ? info.devices.join(", ") : "keine"}`,
+      `Profile: ${info.profiles.length ? info.profiles.join(", ") : "keine"}`,
+    ];
+    if (info.write_enabled.length) lines.push("", `ACHTUNG – mit Schreibfreigabe: ${info.write_enabled.join(", ")}`);
+    lines.push("", "Die jetzige Geräteliste und gleichnamige Profile werden ersetzt (vorige Fassung als .bak). " +
+      "Danach muss modbridge neu gestartet werden.");
+    if (!confirm(lines.join("\n"))) return;
+    await MB.api("api/backup/restore", { body: { data, confirm: true } });
+    MB.toast("Sicherung eingespielt. Bitte modbridge jetzt neu starten.", "warn");
+  } catch (e) { MB.toast(e.message, "bad"); }
+}
+document.getElementById("backup-restore").addEventListener("click", restoreBackup);
+
 async function refresh() {
   const [st, pending] = await Promise.all([MB.api("api/status"), MB.api("api/pending")]);
   MB.renderBridge(st);

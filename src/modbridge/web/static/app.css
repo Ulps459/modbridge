@@ -134,7 +134,8 @@ button, .btn {
   color: var(--text);
   cursor: pointer;
 }
-button:hover:not(:disabled) { border-color: var(--accent); }
+button:hover:not(:disabled), a.btn:hover { border-color: var(--accent); text-decoration: none; }
+a.btn { display: inline-block; }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button.danger { color: var(--bad); border-color: var(--bad); }
 button.danger:hover:not(:disabled) { background: var(--bad-bg); }

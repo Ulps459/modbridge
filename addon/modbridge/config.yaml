@@ -59,6 +59,8 @@ options:
   mqtt_port: 1883
   mqtt_user: ""
   mqtt_password: ""
+  mqtt_tls: false
+  mqtt_tls_insecure: false
 schema:
   log_level: "list(debug|info|warning|error)"
   dry_run: bool
@@ -66,5 +68,7 @@ schema:
   mqtt_port: port
   mqtt_user: "str?"
   mqtt_password: "password?"
+  mqtt_tls: bool
+  mqtt_tls_insecure: bool
 
 # Kein `image:` – der Supervisor baut das Image aus diesem Ordner (Dockerfile).

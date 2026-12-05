@@ -253,3 +253,22 @@ def test_set_device_updates_in_place_and_clears_what_is_gone(demo_profile):
     some = json.loads(next(iter(announced.values())).payload)
     assert some["device"]["name"] == "Neue WP"
     assert "modbridge/wp/availability" in pub._retained  # state of the device is kept
+
+
+def test_tls_context_only_when_configured():
+    import ssl
+
+    seen = []
+
+    def factory(*args, **kwargs):
+        seen.append(kwargs)
+
+    for cfg in (
+        MqttConfig(host="b"),
+        MqttConfig(host="b", tls=True),
+        MqttConfig(host="b", tls=True, tls_insecure=True),
+    ):
+        MqttPublisher(cfg, [], client_factory=factory)._make_client()
+    assert "tls_context" not in seen[0]
+    assert seen[1]["tls_context"].verify_mode == ssl.CERT_REQUIRED
+    assert seen[2]["tls_context"].verify_mode == ssl.CERT_NONE

@@ -144,12 +144,17 @@ def prepare_environment(
         env["MQTT_PORT"] = str(options.get("mqtt_port") or 1883)
         env["MQTT_USER"] = str(options.get("mqtt_user") or "")
         env["MQTT_PASSWORD"] = str(options.get("mqtt_password") or "")
+        env["MQTT_TLS"] = "1" if options.get("mqtt_tls") else "0"
+        env["MQTT_TLS_INSECURE"] = "1" if options.get("mqtt_tls_insecure") else "0"
         log.info(
-            "MQTT aus den App-Optionen: %s:%s (Benutzer: %s)",
+            "MQTT aus den App-Optionen: %s:%s (Benutzer: %s, TLS: %s)",
             env["MQTT_HOST"],
             env["MQTT_PORT"],
             env["MQTT_USER"] or "keiner",
+            "an" if env["MQTT_TLS"] == "1" else "aus",
         )
+        if env["MQTT_TLS_INSECURE"] == "1" and env["MQTT_TLS"] == "1":
+            log.warning("MQTT-TLS ohne Zertifikatsprüfung – nur im eigenen Netz verwenden")
         ensure_devices_file(config_dir)
         log.info(
             "Als Home-Assistant-App gestartet (Dry-Run: %s)",
@@ -168,7 +173,7 @@ def prepare_environment(
         env["MQTT_USER"] = str(mqtt.get("username") or "")
         env["MQTT_PASSWORD"] = str(mqtt.get("password") or "")
         if mqtt.get("ssl"):
-            log.warning("Der MQTT-Dienst meldet TLS – modbridge verbindet bisher ohne TLS")
+            env["MQTT_TLS"] = "1"
         log.info("MQTT vom Supervisor: %s:%s", env["MQTT_HOST"], env["MQTT_PORT"])
 
     ensure_devices_file(config_dir)

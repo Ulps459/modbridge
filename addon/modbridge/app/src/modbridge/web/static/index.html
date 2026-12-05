@@ -20,6 +20,19 @@
       <p class="muted">Profil fehlt? Unter <a href="import">Import</a> eine Registerliste hochladen
         oder unter <a href="scanner">Scanner</a> das Netz durchsuchen.</p></div>
 
+    <h2>Sicherung</h2>
+    <div class="card">
+      <p class="muted" style="margin-top:0">
+        Geräteliste (devices.yaml) und eigene Profile als eine Datei – vor Updates oder für einen Umzug.
+        Enthält keine Messwerte und kein Audit-Log.
+      </p>
+      <div class="write">
+        <a class="btn" id="backup-download" href="api/backup" download>Sicherung herunterladen</a>
+        <input type="file" id="backup-file" accept=".zip" aria-label="Sicherungsdatei">
+        <button id="backup-restore">Sicherung einspielen …</button>
+      </div>
+    </div>
+
     <h2>Schreibschutz</h2>
     <div class="card" id="lock-card">
       <p class="muted" style="margin-top:0">
