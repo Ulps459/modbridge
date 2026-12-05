@@ -9,6 +9,10 @@ erscheinen sie automatisch als Geräte und Entitäten – und schreibt Befehle a
 auf die Geräte zurück. Eine einzige Stelle im Netz spricht Modbus; Home Assistant,
 Node-RED, n8n & Co. lesen und schreiben nur noch über MQTT.
 
+![Übersicht mit Gerätekarte](docs/uebersicht.jpg)
+
+*Übersicht – hier mit dem eingebauten Simulator als Demo-Gerät.*
+
 ## ⚠️ Gefahrenhinweise – bitte zuerst lesen
 
 modbridge kann **Werte in Geräte und Anlagen schreiben**. Falsche Register, Datentypen,
@@ -49,6 +53,12 @@ gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
   Audit-Log – Geräte und Register lassen sich dort anlegen und bearbeiten
 - Optionaler Modbus-Proxy (nur lesend) für weitere Programme
 - Eingebauter Simulator für Entwicklung und Tests
+
+## Bilder
+
+| Geräteseite mit Live-Werten | Register-Explorer |
+|---|---|
+| ![Geräteseite](docs/geraet.jpg) | ![Register-Explorer](docs/explorer.jpg) |
 
 ## Installation in Home Assistant
 
