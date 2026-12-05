@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.10.1
+
+- Übersicht: Gerätekarten einer Zeile sind gleich hoch, die Knöpfe stehen unten.
+
 ## 0.10.0
 
 **Import von Registerlisten**

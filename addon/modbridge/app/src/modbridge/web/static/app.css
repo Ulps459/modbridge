@@ -92,7 +92,10 @@ main { max-width: 1200px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
 .banner.bad { background: var(--bad-bg); color: var(--bad); }
 .banner.info { background: var(--info-bg); }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 1rem; align-items: start; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 1rem; }
+/* equal height per row; the buttons sit at the bottom edge */
+.cards > .card { display: flex; flex-direction: column; }
+.cards > .card > .card-actions { margin-top: auto; padding-top: .8rem; }
 .card {
   background: var(--panel);
   border: 1px solid var(--border);

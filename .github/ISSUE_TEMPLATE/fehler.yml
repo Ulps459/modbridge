@@ -1,0 +1,45 @@
+name: Fehler melden / Bug report
+description: Etwas funktioniert nicht wie erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung! Bitte **keine Passwörter** und keine öffentlichen IP-Adressen
+        einfügen. Deutsch oder Englisch ist beides in Ordnung.
+  - type: input
+    id: version
+    attributes:
+      label: modbridge-Version
+      placeholder: z. B. 0.10.1
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options:
+        - Home-Assistant-App
+        - Docker
+        - Sonstiges
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Gerät und Profil
+      description: Hersteller, Modell, Firmware und der Name des Profils.
+      placeholder: z. B. Smartfox Pro 2, Firmware 00.01.03.10, Profil smartfox
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du getan, was hast du erwartet, was ist stattdessen passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Protokoll
+      description: Die passenden Zeilen aus dem Protokoll der App (Einstellungen → Apps → modbridge → Protokoll).
+      render: text

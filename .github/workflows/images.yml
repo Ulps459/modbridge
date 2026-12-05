@@ -1,34 +1,54 @@
-# Builds the Home Assistant app image for amd64 and aarch64 and pushes it to the GitHub
-# container registry. Started by hand only (Actions > Images > Run workflow).
+# Builds the Home Assistant app images (amd64, aarch64), pushes them to the GitHub
+# container registry and creates the GitHub release.
+#
+# Starts when a tag `v<version>` is pushed (the version must match
+# addon/modbridge/config.yaml) or by hand (Actions > Images > Run workflow).
 #
 # NOT active for users yet: Home Assistant keeps building the image itself as long as
 # addon/modbridge/config.yaml has no `image:` line. To switch to prebuilt images:
-#   1. run this workflow, make the package "modbridge" public on GitHub,
-#   2. add `image: ghcr.io/<owner>/modbridge` to addon/modbridge/config.yaml.
+#   1. run this workflow, make the packages "modbridge-amd64" and "modbridge-aarch64"
+#      public on GitHub,
+#   2. add `image: ghcr.io/<owner>/modbridge-{arch}` to addon/modbridge/config.yaml.
 name: Images
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
       - name: Version from config.yaml
         id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          echo "version=$(grep -m1 '^version:' addon/modbridge/config.yaml | tr -d '" ' | cut -d: -f2)" >> "$GITHUB_OUTPUT"
-      - name: Lowercase owner
-        id: owner
-        run: |
+          version="$(grep -m1 '^version:' addon/modbridge/config.yaml | tr -d '" ' | cut -d: -f2)"
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "v$version" ]; then
+            echo "Tag $REF_NAME does not match version $version in config.yaml" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -38,8 +58,29 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: addon/modbridge
-          platforms: linux/amd64,linux/arm64
           push: true
+          provenance: false
+          labels: |
+            io.hass.version=${{ steps.version.outputs.version }}
+            io.hass.arch=${{ matrix.arch }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
-            ghcr.io/${{ steps.owner.outputs.owner }}/modbridge:${{ steps.version.outputs.version }}
-            ghcr.io/${{ steps.owner.outputs.owner }}/modbridge:latest
+            ghcr.io/${{ steps.version.outputs.owner }}/modbridge-${{ matrix.arch }}:${{ steps.version.outputs.version }}
+            ghcr.io/${{ steps.version.outputs.owner }}/modbridge-${{ matrix.arch }}:latest
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create release with the changelog section of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' addon/modbridge/CHANGELOG.md > notes.md
+          gh release create "$TAG" --title "modbridge $version" --notes-file notes.md

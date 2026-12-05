@@ -1,0 +1,45 @@
+name: Geräteprofil / Device profile
+description: Ein neues Gerät vorschlagen oder ein vorhandenes Profil korrigieren.
+labels: [profil]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Profile entstehen nur aus Herstellerunterlagen oder aus Werten, die am Gerät
+        geprüft wurden – Registeradressen werden nie geraten. Ein fertiges Profil kannst du
+        auch direkt als Pull Request einreichen (siehe CONTRIBUTING.md).
+  - type: input
+    id: device
+    attributes:
+      label: Gerät
+      description: Hersteller, Modell und Firmware.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Quelle der Register
+      description: Link zur Registerliste des Herstellers (Name und Version des Dokuments). Bitte keine Dateien anhängen, die du nicht weitergeben darfst.
+    validations:
+      required: true
+  - type: dropdown
+    id: verified
+    attributes:
+      label: Am Gerät geprüft?
+      options:
+        - "Nein, nur aus der Unterlage"
+        - "Ja, gelesene Werte mit der Anzeige am Gerät verglichen"
+        - "Ja, auch Schreiben geprüft"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Einzelheiten
+      description: "Zählweise der Adressen (ab 0 oder 1), Byte-Reihenfolge, Besonderheiten, bei Korrekturen: welcher Punkt ist falsch und was wäre richtig?"
+  - type: textarea
+    id: profile
+    attributes:
+      label: Profil (YAML)
+      description: Falls vorhanden – z. B. aus der Sicherung oder vom Import erzeugt.
+      render: yaml
