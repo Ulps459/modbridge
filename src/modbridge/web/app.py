@@ -376,6 +376,7 @@ def create_app(state: WebState) -> FastAPI:
             "write_enabled": ctx.config.write_enabled,
             "online": bool(ctx.poller.online),
             "diag": ctx.poller.diag.as_dict(),
+            "skipped": list(ctx.poller.skipped_points),
             "points": [_point_info(p, values.get(p.id)) for p in ctx.profile.points],
         }
 

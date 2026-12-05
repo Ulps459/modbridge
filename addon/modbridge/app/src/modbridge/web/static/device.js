@@ -6,6 +6,7 @@ const deviceId = new URLSearchParams(location.search).get("id");
 const valueCells = new Map(); // point id -> td
 let built = false;
 let writeEnabled = false;
+let skipped = new Set(); // points the device does not answer (not polled any more)
 let profileId = null;
 
 const REGISTERS = ["holding", "input", "coil", "discrete_input"];
@@ -162,6 +163,9 @@ function valueNode(p) {
     }));
   }
   if (p.todo) return h("span", { class: "muted" }, "Adresse TODO");
+  if (skipped.has(p.id)) {
+    return h("span", { class: "pill warn", title: "Das Gerät antwortet auf diesen Punkt nicht. Er wird bis zum Neustart nicht mehr abgefragt – Adresse prüfen oder den Punkt löschen." }, "keine Antwort");
+  }
   if (p.display === null || p.display === undefined) return "–";
   let text = p.display;
   if (text === "ON") text = "Ein";
@@ -195,6 +199,7 @@ async function refresh() {
   const title = document.getElementById("title");
   title.replaceChildren(dev.name, " ", dev.online ? MB.pill("online", "ok") : MB.pill("offline", "bad"));
   writeEnabled = dev.write_enabled;
+  skipped = new Set(dev.skipped || []);
   profileId = dev.profile;
   document.getElementById("profile-note").textContent = `Profil: ${dev.profile}`;
   const exp = document.getElementById("profile-export");

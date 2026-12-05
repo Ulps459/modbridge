@@ -305,3 +305,47 @@ async def test_single_register_written_with_fc16(simulator, demo_profile, monkey
     block = ReadBlock(RegisterType.HOLDING, 101, 1, "fast", ())
     assert await client.read(block) == [400]
     await client.close()
+
+
+async def test_skipped_point_is_reported_and_old_error_fades():
+    sink = FakeSink()
+    poller = DevicePoller(
+        "silent", silent_profile(), SilentClient(), {"fast": 0.02}, sink, Backoff(0.01, 0.02)
+    )
+    await run_for(poller, 1.5)
+    diag = poller.diag.as_dict()
+    assert diag["skipped"] == ["b"]
+    assert diag["last_error"] is None  # only clean polls since the point was given up
+    assert diag["hint"] is None
+
+
+class DroppingClient:
+    """Answers, but the connection is gone again before the next poll (second client)."""
+
+    host, port = "sim", 502
+
+    def __init__(self):
+        self.connected = False
+
+    async def connect(self):
+        self.connected = True
+
+    async def close(self):
+        self.connected = False
+
+    async def read(self, block):
+        if not self.connected:
+            raise ModbusConnectionError("Nicht verbunden")
+        self.connected = False  # cut right after the answer
+        return [1] * block.count
+
+
+async def test_hint_when_a_working_connection_is_cut_again_and_again():
+    profile = silent_profile()
+    profile.points[:] = profile.points[:1]
+    poller = DevicePoller(
+        "logo", profile, DroppingClient(), {"fast": 0.02}, FakeSink(), Backoff(0.01, 0.02)
+    )
+    await run_for(poller, 1.0)
+    assert poller.diag.hint and "anderes Programm" in poller.diag.hint
+    assert poller.diag.polls >= 5

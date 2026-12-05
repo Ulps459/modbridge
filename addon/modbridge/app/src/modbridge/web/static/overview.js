@@ -143,7 +143,10 @@ function deviceCard(d) {
       h("dt", {}, "Fehler"), h("dd", {}, String(diag.errors ?? 0)),
       h("dt", {}, "Latenz"), h("dd", {}, diag.latency_ms != null ? `${diag.latency_ms} ms` : "–"),
       h("dt", {}, "Letzter Fehler"), h("dd", { class: "muted" }, diag.last_error || "–"),
+      (diag.skipped || []).length ? h("dt", {}, "Übersprungen") : null,
+      (diag.skipped || []).length ? h("dd", { class: "muted", title: "Das Gerät antwortet auf diese Punkte nicht; bis zum Neustart nicht mehr abgefragt" }, diag.skipped.join(", ")) : null,
     ),
+    diag.hint ? h("div", { class: "banner warn", style: "margin:.6rem 0 0" }, diag.hint) : null,
     removeButton(d));
 }
 

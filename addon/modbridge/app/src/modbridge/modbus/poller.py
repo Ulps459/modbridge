@@ -41,6 +41,14 @@ OFFLINE_AFTER_FAILURES = 3
 SILENT_SPLIT_AFTER = 2  # merged block without answer this often -> read its points singly
 SILENT_SKIP_AFTER = 3  # single point without answer this often -> not polled any more
 DIAG_INTERVAL = 10.0
+CLEAR_ERROR_AFTER = 5  # polls without any error in a row -> "last error" is history
+# a working connection that is cut this often within the window: another client?
+DROP_WINDOW = 120.0
+DROP_HINT_AFTER = 5
+DROP_HINT = (
+    "Die Verbindung wird immer wieder getrennt – greift ein anderes Programm "
+    "(z. B. Node-RED) auf das Gerät zu? Viele Geräte erlauben nur eine Verbindung."
+)
 SUNSPEC_RETRY = 60.0
 
 
@@ -63,6 +71,8 @@ class Diagnostics:
     last_error: str | None = None
     last_poll: str | None = None
     sunspec: str | None = None  # detected model ids
+    hint: str | None = None  # likely cause of a recurring problem, for the user
+    skipped: list[str] = field(default_factory=list)  # points not polled any more
     _bad_points: set[str] = field(default_factory=set)
 
     def as_dict(self) -> dict:
@@ -74,6 +84,8 @@ class Diagnostics:
             "last_error": self.last_error,
             "last_poll": self.last_poll,
             "sunspec": self.sunspec,
+            "hint": self.hint,
+            "skipped": list(self.skipped),
         }
 
 
@@ -112,7 +124,10 @@ class DevicePoller:
         # block -> [reads without any answer in a row, answered reads at the first of them]
         self._silent: dict[tuple, list[int]] = {}
         self._reads_ok = 0  # answered reads in total
-        self.skipped_points: list[str] = []  # points that are not polled any more
+        self.skipped_points = self.diag.skipped  # points that are not polled any more
+        self._clean_polls = 0  # polls without any error in a row
+        self._polls_since_connect = 0
+        self._drops: list[float] = []  # times a working connection was cut
 
     # --- main loop ------------------------------------------------------------
 
@@ -121,8 +136,10 @@ class DevicePoller:
         try:
             while not stop.is_set() and (self.plan or self.needs_sunspec):
                 if not self.client.connected:
+                    self._note_drop()
                     try:
                         await self.client.connect()
+                        self._polls_since_connect = 0
                         log.info(
                             "%s: verbunden mit %s:%d",
                             self.device_id,
@@ -196,6 +213,7 @@ class DevicePoller:
     async def poll(self, poll_class: str) -> None:
         """Read all blocks of one poll class and hand the values to the sink."""
         started = time.monotonic()
+        errors_before = self.diag.errors
         blocks = self.plan[poll_class]
         i = 0
         while i < len(blocks):
@@ -226,6 +244,15 @@ class DevicePoller:
         self.diag.polls += 1
         self.diag.last_poll = datetime.now(UTC).isoformat(timespec="seconds")
         self._failures = 0
+        self._polls_since_connect += 1
+        self._clean_polls = self._clean_polls + 1 if self.diag.errors == errors_before else 0
+        if self._clean_polls >= CLEAR_ERROR_AFTER:
+            self.diag.last_error = None
+        if self.diag.hint is not None:
+            now = time.monotonic()
+            self._drops = [t for t in self._drops if now - t < DROP_WINDOW]
+            if len(self._drops) < 2:
+                self.diag.hint = None
         self.backoff.reset()
         self._set_connected(True)
         self._publish_diag()
@@ -289,6 +316,7 @@ class DevicePoller:
                 block.start,
             )
             self.skipped_points.append(point.id)
+            self.diag.last_error = None  # shown as "skipped" from now on
             del blocks[i]
         elif self.sunspec is None:
             # try the other blocks first next time - this one may be the only bad one
@@ -306,6 +334,8 @@ class DevicePoller:
         self._failures += 1
         self.diag.errors += 1
         self.diag.last_error = str(err)
+        self._clean_polls = 0
+        self._note_drop()
         await self.client.close()
         delay = self.backoff.next()
         log.warning(
@@ -315,6 +345,17 @@ class DevicePoller:
             self._set_connected(False)
         self._publish_diag(force=True)
         await _sleep(delay, stop)
+
+    def _note_drop(self) -> None:
+        """The connection is gone. If it had worked before, remember when: a connection
+        that is cut again and again points to a second client on the device."""
+        if self._polls_since_connect > 0:
+            now = time.monotonic()
+            self._drops = [t for t in self._drops if now - t < DROP_WINDOW] + [now]
+            if len(self._drops) >= DROP_HINT_AFTER and self.diag.hint is None:
+                self.diag.hint = DROP_HINT
+                log.warning("%s: %s", self.device_id, DROP_HINT)
+        self._polls_since_connect = 0
 
     def _set_connected(self, online: bool) -> None:
         self.diag.connected = online
