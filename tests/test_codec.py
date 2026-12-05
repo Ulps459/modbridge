@@ -525,3 +525,23 @@ def test_option_label():
     assert option_label(p, 9) is None
     assert option_label(p, None) is None
     assert option_label(point(), 1) is None
+
+
+def test_int8_reads_the_low_byte_signed():
+    from modbridge.modbus.codec import decode_raw, encode_raw
+
+    assert decode_raw([0x00C4], DataType.INT8) == -60  # high byte empty
+    assert decode_raw([0xFFC4], DataType.INT8) == -60  # sign-extended by the device
+    assert decode_raw([0x007F], DataType.INT8) == 127
+    assert encode_raw(-60, DataType.INT8) == [0x00C4]
+
+
+def test_float64_round_trip_and_nan():
+    from modbridge.modbus.codec import decode_raw, encode_raw
+
+    regs = encode_raw(12345.678, DataType.FLOAT64)
+    assert len(regs) == 4 and decode_raw(regs, DataType.FLOAT64) == 12345.678
+    little = encode_raw(1.5, DataType.FLOAT64, word_order="little")
+    assert decode_raw(little, DataType.FLOAT64, word_order="little") == 1.5
+    nan = list(struct.unpack(">4H", struct.pack(">d", math.nan)))
+    assert decode_raw(nan, DataType.FLOAT64) is None

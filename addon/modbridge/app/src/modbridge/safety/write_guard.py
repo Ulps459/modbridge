@@ -44,7 +44,7 @@ from modbridge.modbus.codec import CodecError, DecodedValue, decode_point, encod
 from modbridge.modbus.planner import point_block
 from modbridge.modbus.poller import DevicePoller, StateSink
 from modbridge.modbus.proxy import ProxyServer
-from modbridge.profiles.model import DataType, Point, Profile
+from modbridge.profiles.model import Point, Profile
 
 log = logging.getLogger(__name__)
 
@@ -515,6 +515,6 @@ def _fmt(value: float, point: Point) -> str:
         return f"{int(value)} ({point.options[int(value)]})"
     return (
         f"{int(value)}"
-        if float(value).is_integer() and point.type is not DataType.FLOAT32
+        if float(value).is_integer() and not (point.type is not None and point.type.is_float)
         else str(value)
     )

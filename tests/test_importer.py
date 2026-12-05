@@ -305,3 +305,60 @@ def test_write_function_stays_auto_without_function_codes():
     h = detect_header(rows)
     res = build_profile(rows, settings(header_row=h, mapping=suggest_mapping(rows[h])))
     assert "write_function" not in res.profile["defaults"]
+
+
+# --- value range, meaning of values, more data types ---------------------------------
+
+RANGE_CSV = """Start;Size;RW;Name;Type;Units;Scale Factor;Description;Range of values
+100;1;RW;Mode;uint16;;;0=Off, 1=Auto, 2=Man. On;0…2
+101;1;RW;Output;uint16;%;0.1;;0...1000
+102;1;RW;Limit;int16;W;;;-500 bis 500
+103;1;R;State;uint16;;;0=idle, 1=run (after restart = 0);
+104;1;R;Rssi;int8;dBm;;;
+105;4;R;Energy;double;Wh;;;
+107;2;R;Odd;double;Wh;;;
+109;4;R;Wrong;int32;W;;;
+113;1;RW;Free;uint16;;;;
+""".encode()
+
+
+def _range_points(**kw):
+    rows = table(RANGE_CSV)
+    mapping = suggest_mapping(rows[0])
+    assert mapping["range"] == 8 and mapping["options"] == 7 and mapping["name"] == 3
+    res = build_profile(rows, settings(header_row=0, mapping=mapping, **kw))
+    return {p["id"]: p for p in res.profile["points"]}, res
+
+
+def test_range_and_meaning_columns_make_points_writable():
+    points, res = _range_points(limits_raw=True)
+    assert points["mode"]["options"] == {0: "Off", 1: "Auto", 2: "Man. On"}
+    assert points["mode"]["write"] == {"allowed": [0, 1, 2]}
+    assert points["output"]["write"] == {"min": 0, "max": 100}  # raw 0..1000 with factor 0.1
+    assert points["limit"]["write"] == {"min": -500, "max": 500}
+    assert points["state"]["options"] == {0: "idle", 1: "run"} and "access" not in points["state"]
+    assert "access" not in points["free"]  # R/W without limits stays read-only
+    messages = " | ".join(m for r in res.rows for m in r.messages)
+    assert "schreibbar 0…100 %" in messages and "Rohwerte" in messages
+
+
+def test_limits_are_taken_as_written_unless_raw_is_chosen():
+    points, res = _range_points()
+    assert points["output"]["write"] == {"min": 0, "max": 1000}
+    assert "wie in der Liste" in " | ".join(m for r in res.rows for m in r.messages)
+
+
+def test_int8_float64_and_contradicting_length():
+    points, res = _range_points()
+    assert points["rssi"]["type"] == "int8"
+    assert points["energy"]["type"] == "float64"
+    assert "odd" not in points  # "double" with 2 registers: unclear, not imported
+    assert points["wrong"]["type"] == "int32"  # imported, but with a hint
+    messages = " | ".join(m for r in res.rows for m in r.messages)
+    assert "Länge 2 passt nicht zu float64" in messages
+    assert "Länge 4 passt nicht zu int32" in messages
+
+
+def test_description_column_stays_the_name_without_a_better_one():
+    mapping = suggest_mapping(["Adresse", "Beschreibung", "Typ"])
+    assert mapping["name"] == 1 and mapping["options"] is None

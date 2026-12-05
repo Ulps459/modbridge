@@ -15,7 +15,7 @@ from modbridge import __version__
 from modbridge.config import DeviceConfig
 from modbridge.modbus.sunspec import field_unit
 from modbridge.mqtt.topics import Topics
-from modbridge.profiles.model import DataType, Point, Profile
+from modbridge.profiles.model import Point, Profile
 
 ON, OFF = "ON", "OFF"
 ORIGIN = {"name": "modbridge", "sw": __version__}
@@ -42,7 +42,7 @@ def _availability(topics: Topics, device_id: str | None) -> dict[str, Any]:
 
 
 def _step(point: Point) -> float:
-    if point.type is DataType.FLOAT32:
+    if point.type is not None and point.type.is_float:
         return 10 ** -(point.precision if point.precision is not None else 2)
     return point.scale
 

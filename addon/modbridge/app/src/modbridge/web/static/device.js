@@ -9,7 +9,7 @@ let writeEnabled = false;
 let profileId = null;
 
 const REGISTERS = ["holding", "input", "coil", "discrete_input"];
-const TYPES = ["int16", "uint16", "int32", "uint32", "float32", "int64", "uint64", "bool", "string", "bitfield"];
+const TYPES = ["int16", "uint16", "int8", "int32", "uint32", "float32", "int64", "uint64", "float64", "bool", "string", "bitfield"];
 const STATE_CLASSES = ["", "measurement", "total", "total_increasing"];
 
 const select = (values, current) => h("select", {},

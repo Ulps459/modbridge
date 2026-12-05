@@ -46,6 +46,9 @@
           <label title="z. B. 40001 = Holding 1, 30001 = Input 1"><span>4xxxx/3xxxx-Schreibweise</span>
             <select id="strip-prefix"><option value="0">nein</option><option value="1">ja – Präfix ergibt den Registertyp</option></select>
           </label>
+          <label title="Gilt für Min, Max und Wertebereich bei Punkten mit Faktor"><span>Grenzwerte der Liste sind</span>
+            <select id="limits-raw"><option value="0">fertige Werte (z. B. 0…100 %)</option><option value="1">Rohwerte vor dem Faktor (z. B. 0…1000)</option></select>
+          </label>
           <label>Byte-Order <select id="byte-order"><option value="big">big (AB)</option><option value="little">little (BA)</option></select></label>
           <label>Word-Order (32/64 Bit) <select id="word-order"><option value="big">big (ABCD)</option><option value="little">little (CDAB)</option></select></label>
           <label>Registertyp, falls keine Spalte

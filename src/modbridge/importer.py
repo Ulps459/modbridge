@@ -31,7 +31,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 from modbridge.common import format_validation_error
-from modbridge.profiles.model import SLUG_PATTERN, Point, Profile
+from modbridge.profiles.model import REGISTER_COUNT, SLUG_PATTERN, DataType, Point, Profile
 
 MAX_FILE_BYTES = 5_000_000
 MAX_UNPACKED_BYTES = 50_000_000
@@ -39,7 +39,20 @@ MAX_ROWS = 5000
 MAX_COLS = 60
 HEADER_SCAN_ROWS = 25
 
-FIELDS = ("address", "name", "type", "register", "scale", "unit", "access", "min", "max", "length")
+FIELDS = (
+    "address",
+    "name",
+    "type",
+    "register",
+    "scale",
+    "unit",
+    "access",
+    "min",
+    "max",
+    "range",
+    "options",
+    "length",
+)
 FIELD_LABELS = {
     "address": "Adresse",
     "name": "Bezeichnung",
@@ -50,6 +63,8 @@ FIELD_LABELS = {
     "access": "Zugriff (R/W)",
     "min": "Minimum",
     "max": "Maximum",
+    "range": "Wertebereich (von … bis)",
+    "options": "Bedeutung der Werte (0=…, 1=…)",
     "length": "Länge (Register)",
 }
 
@@ -123,6 +138,33 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
     ),
     "min": ("min", "minimum", "untergrenze", "low", "minwert", "minvalue"),
     "max": ("max", "maximum", "obergrenze", "high", "maxwert", "maxvalue"),
+    "range": (
+        "wertebereich",
+        "rangeofvalues",
+        "range",
+        "valuerange",
+        "einstellbereich",
+        "grenzen",
+        "limits",
+        "grenzwerte",
+    ),
+    # second choice only (see _matches): "Beschreibung" is the name if there is no better one
+    "options": (
+        "description",
+        "beschreibung",
+        "bedeutung",
+        "werte",
+        "values",
+        "meaning",
+        "enum",
+        "kommentar",
+        "comment",
+        "bemerkung",
+        "remark",
+        "remarks",
+        "hinweis",
+        "notes",
+    ),
     "length": (
         "laenge",
         "lange",
@@ -140,9 +182,11 @@ _SYNONYMS: dict[str, tuple[str, ...]] = {
 _TYPES = {
     "uint16": ("uint16", "u16", "unsigned16", "unsigned", "word", "uint", "ushort", "ui16"),
     "int16": ("int16", "s16", "i16", "signed16", "signed", "short", "int", "sint16", "si16"),
+    "int8": ("int8", "s8", "i8", "sint8", "si8", "signed8"),
     "uint32": ("uint32", "u32", "udint", "dword", "ulong", "unsigned32", "ui32"),
     "int32": ("int32", "s32", "i32", "dint", "long", "signed32", "sint32", "si32"),
     "float32": ("float32", "float", "f32", "real", "ieee754", "single", "fl32", "flt"),
+    "float64": ("float64", "f64", "double", "lreal", "fl64"),
     "uint64": ("uint64", "u64", "ulint", "qword", "unsigned64"),
     "int64": ("int64", "s64", "i64", "lint", "signed64"),
     "bool": ("bool", "bit", "boolean", "binary", "digital"),
@@ -316,12 +360,16 @@ def read_table(filename: str, data: bytes) -> dict[str, list[list[str]]]:
 # --- header and column mapping --------------------------------------------------------------
 
 
-def _field_for(heading: str) -> tuple[str, int] | None:
-    """(field, score) for a column heading; higher score = better match."""
+def _matches(heading: str) -> dict[str, int]:
+    """{field: score} for a column heading; higher score = better match.
+
+    "options" (meaning of the values) only matches exactly and with a low score: a
+    column "Beschreibung" stays the name unless another column is the better name.
+    """
     h = _norm(heading)
+    found: dict[str, int] = {}
     if not h:
-        return None
-    best: tuple[str, int] | None = None
+        return found
     for fname, synonyms in _SYNONYMS.items():
         for i, syn in enumerate(synonyms):
             score = 0
@@ -329,9 +377,20 @@ def _field_for(heading: str) -> tuple[str, int] | None:
                 score = 100 - i
             elif h.startswith(syn) and len(syn) >= 3:
                 score = 50 - i
-            if score and (best is None or score > best[1]):
-                best = (fname, score)
-    return best
+            if fname == "options":
+                score = 30 - i if h == syn else 0
+            if score > found.get(fname, 0):
+                found[fname] = score
+    return found
+
+
+def _field_for(heading: str) -> tuple[str, int] | None:
+    """Best (field, score) for a column heading."""
+    found = _matches(heading)
+    if not found:
+        return None
+    fname = max(found, key=lambda f: found[f])
+    return fname, found[fname]
 
 
 def detect_header(rows: list[list[str]]) -> int:
@@ -348,9 +407,8 @@ def suggest_mapping(header: list[str]) -> dict[str, int | None]:
     """Best column per field; each column is used at most once."""
     candidates = []
     for col, heading in enumerate(header):
-        match = _field_for(heading)
-        if match:
-            candidates.append((match[1], match[0], col))
+        for fname, score in _matches(heading).items():
+            candidates.append((score, fname, col))
     mapping: dict[str, int | None] = dict.fromkeys(FIELDS)
     used: set[int] = set()
     for _score, fname, col in sorted(candidates, reverse=True):
@@ -375,6 +433,8 @@ class ImportSettings(BaseModel):
     word_order: Literal["big", "little"] = "big"
     default_register: Literal["holding", "input", "coil", "discrete_input"] = "holding"
     default_type: str = "uint16"
+    # limits of the list (min/max/range) are register values before the factor
+    limits_raw: bool = False
     poll: str = Field(default="normal", min_length=1)
     header_row: int = Field(default=0, ge=0)
     mapping: dict[str, int | None] = Field(default_factory=dict)
@@ -449,6 +509,36 @@ def _number(text: str) -> float:
         num, den = t.split("/", 1)
         return (float(num) if num else 1.0) / float(den)
     return float(t)
+
+
+_RANGE = re.compile(
+    r"^\s*(-?\d+(?:[.,]\d+)?)\s*(?:…|\.{2,}|–|—|-|bis|to|~)\s*(-?\d+(?:[.,]\d+)?)\s*$",
+    re.IGNORECASE,
+)
+_OPTION = re.compile(r"(?<![\w.,])(\d{1,5})\s*[=:]\s*([^,;\n=:]+?)\s*(?=[,;\n(]|$|\d{1,5}\s*[=:])")
+
+
+def _parse_range(text: str) -> tuple[float, float] | None:
+    """ "0…1000", "0...1", "-10 - 50", "0 bis 100" -> (low, high); anything else -> None."""
+    m = _RANGE.match(text.replace("\ufffd", "…"))
+    if not m:
+        return None
+    lo, hi = (float(g.replace(",", ".")) for g in m.groups())
+    return (lo, hi) if lo < hi else None
+
+
+def _parse_options(text: str) -> dict[int, str]:
+    """ "0=Off, 1=Auto, 2=Man. On" -> {0: "Off", 1: "Auto", 2: "Man. On"}; else {}."""
+    found: dict[int, str] = {}
+    for m in _OPTION.finditer(text):
+        label = m.group(2).strip(" .()")
+        if label and int(m.group(1)) not in found:
+            found[int(m.group(1))] = label[:60]
+    return found if len(found) >= 2 else {}
+
+
+def _num(x: float) -> str:
+    return f"{x:g}"
 
 
 def _parse_address(text: str, settings: ImportSettings) -> tuple[int, str | None]:
@@ -527,6 +617,22 @@ def _row_to_point(row: list[str], settings: ImportSettings, used_ids: set[str]) 
     if register in ("coil", "discrete_input"):
         dtype = "bool"
 
+    # a length column that contradicts the data type: never guess which one is right
+    words = REGISTER_COUNT.get(DataType(dtype))
+    length_given = get("length")
+    if words is not None and length_given and type_text and "[" not in type_text:
+        try:
+            listed = int(_number(length_given))
+        except (ValueError, ZeroDivisionError):
+            listed = words
+        if listed != words:
+            text = f"Länge {listed} passt nicht zu {dtype} ({words} Register)"
+            if dtype == "float64":
+                res.status = "fehler"
+                res.messages.append(f"{text} – Datentyp {type_text!r} unklar")
+                return res
+            res.messages.append(f"{text} – Datentyp und Adresse prüfen")
+
     point: dict[str, Any] = {
         "name": name[:80],
         "register": register,
@@ -567,15 +673,49 @@ def _row_to_point(row: list[str], settings: ImportSettings, used_ids: set[str]) 
     wants_write = access_text in _WRITE
     if access_text and not wants_write and access_text not in _READ:
         res.messages.append(f"Zugriff {get('access')!r} unbekannt – nur lesbar übernommen")
+    is_integer = dtype in ("uint16", "int16", "uint32", "int32", "uint64", "int64")
+    options = _parse_options(get("options")) if get("options") else {}
+    if options and (is_integer or dtype == "bool") and "scale" not in point:
+        if dtype == "bool":
+            options = {k: v for k, v in options.items() if k in (0, 1)}
+        if len(options) >= 2:
+            point["options"] = options
     if wants_write:
         try:
             lo = _number(get("min")) if get("min") else None
             hi = _number(get("max")) if get("max") else None
         except (ValueError, ZeroDivisionError):
             lo = hi = None
-        if lo is not None and hi is not None and dtype not in ("string", "bool"):
+        if (lo is None or hi is None) and get("range"):
+            limits = _parse_range(get("range"))
+            if limits is not None:
+                lo, hi = limits
+        scale = point.get("scale", 1)
+        if "options" in point and dtype != "bool":
+            keys = sorted(point["options"])
+            if lo is not None and hi is not None:
+                keys = [k for k in keys if lo <= k <= hi] or keys
+            point["access"] = "rw"
+            point["write"] = {"allowed": keys}
+        elif dtype == "bool":
+            point["access"] = "rw"
+        elif dtype == "int8":
+            res.messages.append("int8 ist nur lesbar – R/W nicht übernommen")
+        elif lo is not None and hi is not None and lo < hi and dtype != "string":
+            if settings.limits_raw and scale != 1:
+                a, b = sorted((lo * scale, hi * scale))
+                lo, hi = round(a, 10), round(b, 10)
             point["access"] = "rw"
             point["write"] = {"min": lo, "max": hi}
+            unit_text = f" {point['unit']}" if point.get("unit") else ""
+            if scale != 1:
+                kind = (
+                    "Rohwerte der Liste umgerechnet" if settings.limits_raw else "wie in der Liste"
+                )
+                res.messages.append(
+                    f"schreibbar {_num(lo)}…{_num(hi)}{unit_text} ({kind}, Faktor {_num(scale)}) "
+                    "– Grenzen prüfen"
+                )
         else:
             res.messages.append(
                 "R/W ohne Min/Max – nur lesbar übernommen (Schreiben im Profil freischalten)"

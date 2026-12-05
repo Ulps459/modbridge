@@ -89,7 +89,8 @@ async def test_preview_and_save(api):
         "settings": {**SETTINGS, "mapping": up["mapping"]},
     }
     pre = (await c.post("/api/import/preview", json=body)).json()
-    assert pre["counts"] == {"ok": 2, "hinweis": 0, "fehler": 1}
+    # the writable point with a factor gets a hint to check its limits
+    assert pre["counts"] == {"ok": 1, "hinweis": 1, "fehler": 1}
     assert pre["rows"][2]["status"] == "fehler" and pre["exists"] is False
     assert pre["yaml"].startswith("# Importiert aus „liste.csv“")
 

@@ -9,6 +9,10 @@ erscheinen sie automatisch als Geräte und Entitäten – und schreibt Befehle a
 auf die Geräte zurück. Eine einzige Stelle im Netz spricht Modbus; Home Assistant,
 Node-RED, n8n & Co. lesen und schreiben nur noch über MQTT.
 
+![Übersicht mit Gerätekarte](docs/uebersicht.jpg)
+
+*Übersicht – hier mit dem eingebauten Simulator als Demo-Gerät.*
+
 ## ⚠️ Gefahrenhinweise – bitte zuerst lesen
 
 modbridge kann **Werte in Geräte und Anlagen schreiben**. Falsche Register, Datentypen,
@@ -50,16 +54,52 @@ gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
 - Optionaler Modbus-Proxy (nur lesend) für weitere Programme
 - Eingebauter Simulator für Entwicklung und Tests
 
+## Bilder
+
+| Geräteseite mit Live-Werten | Register-Explorer |
+|---|---|
+| ![Geräteseite](docs/geraet.jpg) | ![Register-Explorer](docs/explorer.jpg) |
+
 ## Installation in Home Assistant
 
-Voraussetzung: Home Assistant OS oder Supervised, die App **Mosquitto broker** und die
-Integration **MQTT**.
+Voraussetzung: Home Assistant OS oder Supervised, ein MQTT-Broker (üblich ist die App
+**Mosquitto broker**) und die Integration **MQTT**.
 
 1. **Einstellungen → Apps → App installieren → ⋮ → Repositorys** und die Adresse dieses
    GitHub-Repositorys eintragen: `https://github.com/Ulps459/modbridge`
 2. **modbridge** auswählen und **Installieren**. Home Assistant baut das Image beim
    ersten Mal selbst; das dauert einige Minuten.
 3. **Starten**. Die Weboberfläche erscheint in der Seitenleiste.
+
+## Einrichtung – erste Schritte
+
+1. **MQTT.** Mit dem Mosquitto-Broker von Home Assistant ist nichts einzustellen, modbridge
+   holt sich den Zugang selbst. Für einen anderen Broker in der App unter **Konfiguration**
+   bei **MQTT-Server** Adresse, Port, Benutzer und Passwort eintragen und die App neu
+   starten.
+2. **Gerät anlegen** – einer von drei Wegen:
+   - **Profil vorhanden:** in der **Übersicht** unter „Gerät hinzufügen“ das Profil wählen
+     und die IP-Adresse eintragen.
+   - **Gerät suchen:** auf der Seite **Scanner** das eigene Netz durchsuchen und beim
+     gefundenen Gerät **Eintragen …** wählen.
+   - **Eigenes Gerät:** auf der Seite **Import** die Registerliste des Herstellers
+     (Excel/CSV) hochladen, Spalten und Adresszählung prüfen, Profil speichern und die
+     IP-Adresse eintragen.
+3. **Werte prüfen.** Das Gerät erscheint in der Übersicht als „online“ und in Home
+   Assistant unter **Einstellungen → Geräte & Dienste → MQTT**. Die Werte mit der Anzeige
+   am Gerät vergleichen. Stimmen sie nicht, hilft der **Register-Explorer**: einzelne
+   Register lesen und Adresszählung (ab 0 oder 1), Datentyp und Byte-Reihenfolge klären.
+4. **Schreiben – nur wenn gewünscht.** Erst wenn die Werte stimmen und die Grenzen im
+   Profil geprüft sind:
+   - Punkt im Profil schreibbar machen (Geräteseite → **Bearbeiten**: Zugriff `rw`,
+     Min/Max),
+   - in der Übersicht am Gerät **Schreiben freigeben …** und die Warnung bestätigen,
+   - in der App unter **Konfiguration** den **Dry-Run** ausschalten.
+
+   Der **Schreibschutz** (Übersicht oder Schalter in Home Assistant) stoppt jederzeit
+   alles Schreiben.
+
+Neue Geräte sind immer nur lesend, und solange der Dry-Run an ist, wird nichts geschrieben.
 
 Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht in
 [addon/modbridge/DOCS.md](addon/modbridge/DOCS.md) und in der App im Reiter

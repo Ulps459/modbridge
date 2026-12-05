@@ -37,6 +37,7 @@ _STRUCT: dict[DataType, str] = {
     DataType.UINT32: ">I",
     DataType.INT32: ">i",
     DataType.FLOAT32: ">f",
+    DataType.FLOAT64: ">d",
     DataType.UINT64: ">Q",
     DataType.INT64: ">q",
 }
@@ -53,11 +54,13 @@ _INT_RANGE: dict[DataType, tuple[int, int]] = {
 _WORDS: dict[DataType, int] = {
     DataType.UINT16: 1,
     DataType.INT16: 1,
+    DataType.INT8: 1,
     DataType.BITFIELD: 1,
     DataType.BOOL: 1,
     DataType.UINT32: 2,
     DataType.INT32: 2,
     DataType.FLOAT32: 2,
+    DataType.FLOAT64: 4,
     DataType.UINT64: 4,
     DataType.INT64: 4,
 }
@@ -124,11 +127,16 @@ def decode_raw(
         return raw.split(b"\x00", 1)[0].decode(STRING_ENCODING).rstrip()
 
     _check_registers(regs, _WORDS[dtype])
+    if dtype is DataType.INT8:
+        # signed value in the low byte; right whether the device fills the high byte
+        # with zeros or sign-extends
+        low = decode_raw(regs, DataType.UINT16, byte_order, word_order) & 0xFF
+        return low - 256 if low > 127 else low
     if dtype in (DataType.BOOL, DataType.BITFIELD):
         dtype = DataType.UINT16
     data = registers_to_bytes(regs, byte_order, word_order)
     (value,) = struct.unpack(_STRUCT[dtype], data)
-    if dtype is DataType.FLOAT32 and math.isnan(value):
+    if dtype.is_float and math.isnan(value):
         return None
     return value
 
@@ -161,13 +169,20 @@ def encode_raw(
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise CodecError(f"Zahl erwartet, {value!r} erhalten")
 
-    if dtype is DataType.FLOAT32:
+    if dtype is DataType.INT8:
+        # only the simulator encodes int8 (profiles allow it read-only): low byte
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)
+        if not isinstance(value, int) or not -128 <= value <= 127:
+            raise CodecError(f"Wert {value} außerhalb des Bereichs int8 (-128..127)")
+        return encode_raw(value & 0xFF, DataType.UINT16, byte_order, word_order)
+    if dtype.is_float:
         if not math.isfinite(value):
-            raise CodecError("float32: NaN/Unendlich kann nicht geschrieben werden")
+            raise CodecError(f"{dtype}: NaN/Unendlich kann nicht geschrieben werden")
         try:
-            data = struct.pack(">f", value)
+            data = struct.pack(_STRUCT[dtype], value)
         except OverflowError as err:
-            raise CodecError(f"Wert {value} außerhalb des float32-Bereichs") from err
+            raise CodecError(f"Wert {value} außerhalb des {dtype}-Bereichs") from err
     else:
         if isinstance(value, float):
             if not value.is_integer():
@@ -295,7 +310,7 @@ def parse_input(point: Point, value: object) -> bool | int | float | str:
             number = float(text.replace(",", "."))
         except ValueError as err:
             raise CodecError(f"Zahl erwartet, {value!r} erhalten") from err
-        return int(number) if number.is_integer() and dtype is not DataType.FLOAT32 else number
+        return int(number) if number.is_integer() and not dtype.is_float else number
     if dtype is DataType.BOOL:
         if isinstance(value, bool):
             return value
@@ -331,7 +346,7 @@ def encode_point(point: Point, defaults: ProfileDefaults, value: object) -> list
         return encode_raw(typed, dtype, bo, wo, point.length)
 
     assert isinstance(typed, int | float) and not isinstance(typed, bool)
-    raw = remove_scale(typed, point.scale, point.offset, integer=dtype is not DataType.FLOAT32)
+    raw = remove_scale(typed, point.scale, point.offset, integer=not dtype.is_float)
     return encode_raw(raw, dtype, bo, wo)
 
 

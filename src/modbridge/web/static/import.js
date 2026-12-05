@@ -100,6 +100,7 @@ function settings() {
     unit_id: +$("unit").value,
     address_base: +$("address-base").value,
     strip_prefix: $("strip-prefix").value === "1",
+    limits_raw: $("limits-raw").value === "1",
     byte_order: $("byte-order").value,
     word_order: $("word-order").value,
     default_register: $("default-register").value,

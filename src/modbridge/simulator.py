@@ -82,6 +82,7 @@ _DEFAULT_RANGE = (10.0, 90.0)
 _INT_LIMITS = {
     DataType.UINT16: (0, 2**16 - 1),
     DataType.INT16: (-(2**15), 2**15 - 1),
+    DataType.INT8: (-128, 127),
     DataType.UINT32: (0, 2**32 - 1),
     DataType.INT32: (-(2**31), 2**31 - 1),
     DataType.UINT64: (0, 2**64 - 1),
@@ -113,7 +114,7 @@ def _value_range(point: Point) -> tuple[float, float]:
 def quantize(point: Point, value: float) -> float | int:
     """Snap a value to what the point's type/scale can represent."""
     assert point.type is not None
-    if point.type is DataType.FLOAT32:
+    if point.type.is_float:
         return float(f"{value:.7g}")
     raw = round((value - point.offset) / point.scale)
     lo, hi = _INT_LIMITS[point.type]

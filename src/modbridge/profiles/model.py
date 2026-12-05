@@ -36,9 +36,11 @@ class DataType(StrEnum):
     BOOL = "bool"
     UINT16 = "uint16"
     INT16 = "int16"
+    INT8 = "int8"  # one register, signed value in the low byte (read-only)
     UINT32 = "uint32"
     INT32 = "int32"
     FLOAT32 = "float32"
+    FLOAT64 = "float64"
     UINT64 = "uint64"
     INT64 = "int64"
     STRING = "string"
@@ -50,10 +52,15 @@ class DataType(StrEnum):
 
     @property
     def is_numeric(self) -> bool:
-        return self in _INTEGER_TYPES or self is DataType.FLOAT32
+        return self in _INTEGER_TYPES or self.is_float
+
+    @property
+    def is_float(self) -> bool:
+        return self in (DataType.FLOAT32, DataType.FLOAT64)
 
 
 _INTEGER_TYPES = {
+    DataType.INT8,
     DataType.UINT16,
     DataType.INT16,
     DataType.UINT32,
@@ -67,10 +74,12 @@ REGISTER_COUNT: dict[DataType, int] = {
     DataType.BOOL: 1,
     DataType.UINT16: 1,
     DataType.INT16: 1,
+    DataType.INT8: 1,
     DataType.BITFIELD: 1,
     DataType.UINT32: 2,
     DataType.INT32: 2,
     DataType.FLOAT32: 2,
+    DataType.FLOAT64: 4,
     DataType.UINT64: 4,
     DataType.INT64: 4,
 }
@@ -204,6 +213,8 @@ class Point(_Strict):
                 raise ValueError(f"Registertyp {self.register_type} ist nicht schreibbar")
             if t is DataType.BITFIELD:
                 raise ValueError("Bitfelder sind nicht schreibbar")
+            if t is DataType.INT8:
+                raise ValueError("type 'int8' ist nur lesbar")
             no_constraint = self.write is None or not self.write.has_constraint
             if t is not None and t.is_numeric and no_constraint:
                 raise ValueError(
