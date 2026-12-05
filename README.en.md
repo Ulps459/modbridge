@@ -1,0 +1,119 @@
+# modbridge
+
+🇩🇪 [Deutsche Fassung](README.md)
+
+Modbus TCP ↔ MQTT gateway with a device library – as an app (add-on) for Home Assistant
+or standalone with Docker.
+
+modbridge polls Modbus TCP devices (inverters, energy meters, heat pumps, small PLCs …),
+publishes the values via MQTT – in Home Assistant they show up automatically as devices and
+entities – and writes commands back to the devices behind several safety checks. One place
+in the network speaks Modbus; Home Assistant, Node-RED, n8n and others only use MQTT.
+
+> **Language:** the web interface, log messages and the in-app documentation are currently
+> German only. This page is a translation of the main README.
+
+![Overview with a device card](docs/uebersicht.jpg)
+
+*Overview – shown with the built-in simulator as demo device.*
+
+## ⚠️ Safety notes – read first
+
+modbridge can **write values to devices and plants**. Wrong registers, data types, scaling
+or limits can misadjust a plant, damage devices, void warranties or – depending on the
+plant – cause damage to property or injury.
+
+- **Use at your own risk.** The software comes without any warranty (see
+  [LICENSE](LICENSE)). No liability for damage.
+- **Not a safety function.** modbridge is not a protective device and replaces no safety
+  equipment (emergency stop, temperature limiter, grid and plant protection …).
+- **Always check profiles.** The bundled profiles come from manufacturer documents and
+  were verified on single devices and firmware versions only – some not at all. Compare
+  addresses, data types and factors with the documentation of your own device. Run
+  read-only first and compare the values with the display of the device.
+- **Enable writing deliberately.** New devices are always read-only and the default is
+  dry-run. Enable writing only when addresses and min/max in the profile are known to fit
+  the device. Work on electrical installations is for qualified persons only.
+- **Only one system should write.** If several systems (e.g. Node-RED and modbridge) write
+  to the same register, they overwrite each other.
+- **Modbus TCP is unencrypted and has no login.** Devices, MQTT broker and web interface
+  belong in a trusted network – never expose them to the internet. Whoever reaches the
+  MQTT broker can send write commands.
+- **Not affiliated with the manufacturers.** This is an independent project; all
+  trademarks belong to their owners.
+
+## Features
+
+- Cyclic reading with poll classes, automatic merging of registers and reconnecting;
+  copes with devices that behave unusually
+- MQTT with Home Assistant discovery (sensors, switches, numbers, selects)
+- Guarded writing: write lock (emergency off) → per-device enable → `rw` points only →
+  min/max or allowed values → rate limit → read-back → audit log; plus dry-run
+- Device profiles in YAML, SunSpec detection, import of register lists (Excel/CSV)
+- Web interface: overview, live values, register explorer, network scanner, import,
+  audit log – devices and registers can be created and edited there
+- Backup and restore of the device list and profiles
+- MQTT optionally encrypted (TLS)
+- Optional read-only Modbus proxy for other programs
+- Built-in simulator for development and tests
+
+## Installation in Home Assistant
+
+Requirements: Home Assistant OS or Supervised, an MQTT broker (usually the app
+**Mosquitto broker**) and the **MQTT** integration.
+
+1. **Settings → Apps → Install app → ⋮ → Repositories** and add this repository:
+   `https://github.com/Ulps459/modbridge`
+2. Select **modbridge** and **Install**. Home Assistant builds the image itself the first
+   time; this takes a few minutes.
+3. **Start**. The web interface appears in the sidebar.
+
+## First steps
+
+1. **MQTT.** With Home Assistant's Mosquitto broker there is nothing to set up. For another
+   broker enter address, port, user and password under **Configuration** of the app
+   (field *MQTT-Server*) and restart the app.
+2. **Add a device** – one of three ways:
+   - **Profile exists:** on the overview under “Gerät hinzufügen” choose the profile and
+     enter the IP address.
+   - **Search:** scan your network on the **Scanner** page.
+   - **Your own device:** upload the manufacturer's register list (Excel/CSV) on the
+     **Import** page, check columns and address counting, save the profile.
+3. **Check the values** against the display of the device. If they differ, the **register
+   explorer** helps to find address counting (from 0 or 1), data type and byte order.
+4. **Writing – only if wanted.** Make the point writable in the profile (access `rw`,
+   min/max), enable writing for the device on the overview (a warning must be confirmed)
+   and switch off **dry-run** in the app configuration. The **write lock** stops all
+   writing at any time.
+
+## Bundled profiles
+
+| Profile | Device | State |
+|---|---|---|
+| `demo_heatpump` | Demo for the simulator | complete (invented addresses) |
+| `kostal_plenticore` | KOSTAL PLENTICORE | SunSpec, verify on the device |
+| `siemens_logo8` | Siemens LOGO! 8 | address scheme + I/Q; VM mapping TODO |
+| `kostal_ksem` | KOSTAL Smart Energy Meter | internal registers + energy flow, read-only |
+| `weider_wp` | Weider heat pump (WT08) | read-only; verify address counting |
+| `smartfox` | Smartfox Pro 2 | manufacturer list v22e, verified on a device; 3 writable points |
+
+## Development
+
+Python 3.12. Development and tests run against the built-in simulator only – never against
+real devices.
+
+```bash
+pip install -e ".[dev]"
+ruff check src tests
+pytest
+python -m modbridge.simulator --profile demo_heatpump
+python tools/build_app.py     # regenerate addon/modbridge/app after every change
+```
+
+More detail (MQTT topics, write guard, proxy, Docker) is in the German [README](README.md)
+and in [addon/modbridge/DOCS.md](addon/modbridge/DOCS.md).
+
+## License
+
+[MIT](LICENSE). The included SunSpec model definitions have their own license, see
+`src/modbridge/modbus/sunspec_models/LICENSE`.

@@ -1,5 +1,7 @@
 # modbridge
 
+🇬🇧 [English version](README.en.md)
+
 Modbus-TCP-↔-MQTT-Gateway mit Geräte-Bibliothek – als App (Add-on) für Home Assistant
 oder eigenständig mit Docker.
 
@@ -51,6 +53,8 @@ gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
 - Geräteprofile in YAML, SunSpec-Erkennung, Import von Registerlisten (Excel/CSV)
 - Weboberfläche: Übersicht, Live-Werte, Register-Explorer, Netzwerk-Scanner, Import,
   Audit-Log – Geräte und Register lassen sich dort anlegen und bearbeiten
+- Sicherung und Wiederherstellung von Geräteliste und Profilen
+- MQTT wahlweise verschlüsselt (TLS)
 - Optionaler Modbus-Proxy (nur lesend) für weitere Programme
 - Eingebauter Simulator für Entwicklung und Tests
 

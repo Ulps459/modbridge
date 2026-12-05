@@ -1,5 +1,34 @@
 # Änderungen
 
+## 0.10.0
+
+**Import von Registerlisten**
+
+- Spalte „Wertebereich“ (z. B. `0…1000`, `0 bis 100`) wird als Schreibgrenze übernommen.
+  Neue Einstellung, ob die Grenzen der Liste fertige Werte oder Rohwerte vor dem Faktor sind.
+- Spalte mit der Bedeutung der Werte (z. B. `0=Off, 1=Auto, 2=Man. On`) wird als Auswahlfeld
+  übernommen; solche Punkte sind schreibbar, wenn die Liste sie als R/W führt.
+- Neue Datentypen `int8` (nur lesbar) und `float64`.
+- Hinweis, wenn die Länge in der Liste nicht zum Datentyp passt.
+
+**Betrieb**
+
+- Punkte, auf die ein Gerät nicht antwortet, erscheinen als „übersprungen“ bzw. „keine
+  Antwort“; der „Letzte Fehler“ verschwindet nach einigen fehlerfreien Abfragen wieder.
+- Hinweis in der Gerätekarte, wenn die Verbindung immer wieder getrennt wird (meist greift
+  ein zweites Programm auf das Gerät zu).
+- **Sicherung:** Geräteliste und eigene Profile in der Übersicht herunterladen und wieder
+  einspielen.
+- **Verbindung testen** beim Anlegen eines Geräts.
+- Freigeben und Sperren des Schreibens steht im Audit-Log.
+- MQTT verschlüsselt (TLS) für eigene Broker: Optionen in der App-Konfiguration bzw.
+  `tls: true` in `devices.yaml`.
+
+**Projekt**
+
+- Automatische Tests auf GitHub; Prüfung, dass der App-Ordner zum Quellcode passt.
+- README auf Englisch (`README.en.md`).
+
 ## 0.9.3
 
 - MQTT-Server einstellbar: In der App unter **Konfiguration** lassen sich Adresse, Port,

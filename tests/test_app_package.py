@@ -122,3 +122,27 @@ def test_build_script_rejects_version_mismatch(tmp_path):
     cfg.write_text(cfg.read_text(encoding="utf-8").replace('version: "', 'version: "9'), "utf-8")
     with pytest.raises(SystemExit, match="Version passt nicht"):
         build_app.build(app_copy)
+
+
+def test_app_folder_matches_the_sources():
+    """addon/modbridge/app is a generated copy (tools/build_app.py) and is published:
+    a forgotten rebuild would ship old code."""
+
+    def norm(path):
+        return path.read_bytes().replace(b"\r\n", b"\n")
+
+    def files(root):
+        return {
+            p.relative_to(root).as_posix(): p
+            for p in root.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+        }
+
+    app = APP / "app"
+    for name in ("src", "profiles"):
+        source, copy = files(REPO / name), files(app / name)
+        assert sorted(source) == sorted(copy), f"{name}: python tools/build_app.py ausführen"
+        stale = [rel for rel in source if norm(source[rel]) != norm(copy[rel])]
+        assert not stale, f"veraltet in addon/modbridge/app/{name}: {stale[:5]}"
+    for name in ("pyproject.toml", "README.md"):
+        assert norm(REPO / name) == norm(app / name), f"{name}: python tools/build_app.py"

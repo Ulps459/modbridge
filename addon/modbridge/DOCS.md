@@ -21,8 +21,10 @@ einzutragen.
 **Anderer MQTT-Server:** in der App unter **Konfiguration** bei **MQTT-Server** die
 IP-Adresse oder den Namen des Brokers eintragen, dazu Port, Benutzer und Passwort, dann
 speichern und die App neu starten. Ist das Feld leer, gilt wieder der Mosquitto-Broker.
-Die Verbindung ist unverschlüsselt (kein TLS) – der Broker gehört ins eigene Netz. Damit
-die Geräte in Home Assistant erscheinen, muss die MQTT-Integration denselben Broker nutzen.
+Für eine verschlüsselte Verbindung **MQTT verschlüsselt (TLS)** einschalten (üblicher Port
+dann 8883). Bei einem selbst ausgestellten Zertifikat im eigenen Netz zusätzlich
+**MQTT-Zertifikat nicht prüfen**. Damit die Geräte in Home Assistant erscheinen, muss die
+MQTT-Integration denselben Broker nutzen.
 
 ## Installation über GitHub
 
@@ -53,13 +55,19 @@ Update: Schritte 1 und 3 wiederholen, dann in der App **Neu erstellen** (Rebuild
 3. Aus der Herstellerdoku einstellen: Zählt die Liste ab 0 oder 1? 4xxxx-Schreibweise?
    Byte-/Word-Order? Port und Unit-ID.
 4. **Vorschau**: jede Zeile mit Status. Fehlerhafte Zeilen werden nicht übernommen.
-   Schreibbar wird ein Punkt nur, wenn die Liste Min und Max enthält.
+   Schreibbar wird ein Punkt nur, wenn die Liste Grenzen enthält (Min/Max oder eine Spalte
+   „Wertebereich“ wie `0…1000`) oder die Bedeutung der Werte (`0=Aus, 1=Ein`). Bei Punkten
+   mit Faktor einstellen, ob die Grenzen der Liste fertige Werte oder Rohwerte sind, und die
+   Grenzen in der Vorschau prüfen.
 5. **Profil speichern**, dann **IP-Adresse eintragen** → **Gerät eintragen**.
    Das Gerät wird sofort abgefragt.
 
 **Mit vorhandenem Profil** (z. B. Kostal): in der **Übersicht** unter
 „Gerät hinzufügen“ Profil wählen, IP eintragen – oder im **Scanner** das Netz
 durchsuchen und beim gefundenen Gerät **Eintragen …** wählen.
+
+Vor dem Eintragen prüft **Verbindung testen**, ob unter IP-Adresse, Port und Unit-ID ein
+Gerät antwortet (nur lesend).
 
 **Gerät bearbeiten:** in der **Übersicht** am Gerät **Bearbeiten** wählen. Änderbar sind
 Name, Profil, IP-Adresse, Port, Unit-ID und ob das Gerät abgefragt wird. Die Änderung
@@ -133,6 +141,14 @@ Was der Proxy tut und was nicht:
 In der **Übersicht** zeigt die Gerätekarte unter „Modbus-Proxy“, ob der Port offen ist und
 wie viele Programme verbunden sind.
 
+## Sicherung
+
+In der **Übersicht** unter **Sicherung**: **Sicherung herunterladen** speichert die
+Geräteliste (`devices.yaml`) und alle eigenen Profile als eine Zip-Datei. **Sicherung
+einspielen …** zeigt zuerst, was die Datei enthält, ersetzt nach Bestätigung Geräteliste und
+gleichnamige Profile (vorige Fassung als `.bak`) und verlangt danach einen Neustart der App.
+Steht in `devices.yaml` ein Passwort im Klartext, ist es auch in der Sicherung.
+
 ## Schreiben auf Geräte
 
 Geschrieben wird nur, wenn **alle** Bedingungen erfüllt sind:
@@ -161,6 +177,8 @@ zu kopieren.
 
 | Meldung im Protokoll | Ursache |
 |---|---|
+| Gerätekarte: „Die Verbindung wird immer wieder getrennt“ | Ein zweites Programm (z. B. Node-RED) nutzt dasselbe Gerät; viele Geräte erlauben nur eine Verbindung. Das andere Programm abschalten oder am Gerät eine weitere Verbindung einrichten |
+| Punkt zeigt „keine Antwort“ / „Übersprungen“ | Das Gerät beantwortet dieses Register nicht. Adresse prüfen oder den Punkt löschen; nach einem Neustart wird er erneut versucht |
 | „Supervisor liefert keinen MQTT-Dienst“ | Mosquitto broker fehlt oder ist gestoppt – oder unter **Konfiguration** einen eigenen MQTT-Server eintragen |
 | „Fehlende Umgebungsvariable(n): MQTT_HOST“ | Folge der vorigen Meldung |
 | „Kein aktives Gerät“ | `devices.yaml` enthält noch keine Geräte – das Web-UI läuft trotzdem |
