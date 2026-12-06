@@ -1,5 +1,23 @@
 # Änderungen
 
+## 0.12.0
+
+Angleichung an die Qualitätsregeln von Home Assistant (soweit sie auf eine App passen).
+
+- **Kategorie je Punkt:** „Diagnose“ oder „Konfiguration“ – die Entität steht in Home
+  Assistant im passenden Abschnitt. Einstellbar auf der Geräteseite (`entity_category`).
+- **Entität standardmäßig aus:** selten gebrauchte Punkte lassen sich so markieren; sie
+  erscheinen in Home Assistant deaktiviert (`enabled_by_default: false`). Wirkt nur für
+  Entitäten, die Home Assistant noch nicht kennt.
+- **Geräteinfo:** Geräte stehen in Home Assistant als „verbunden über modbridge“. Liefert
+  das Profil Firmware oder Seriennummer als Text, erscheinen sie in der Geräteinfo
+  (`device_info`).
+- Mitgelieferte Profile: Hersteller, Modell, Firmware, Seriennummer und Protokollversion
+  sind als Diagnose markiert.
+- Die App hat ein Symbol und ein Logo.
+- Dokumentation: unterstützte Geräte, Entitäten, Abfrageintervalle, Beispiel-Automation,
+  bekannte Einschränkungen, App entfernen.
+
 ## 0.11.1
 
 - **SunSpec-Wiederholblöcke**: Profile können mit `sunspec_index` einen Block eines

@@ -136,6 +136,9 @@ Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht i
 Geräteprofile liegen in `profiles/`. Vorlage: `profiles/_template.yaml`.
 Eigene Profile in `/config/profiles/` überschreiben mitgelieferte mit gleicher `id`.
 Unbekannte Register-Adressen als `TODO` eintragen – sie werden übersprungen.
+Für Home Assistant kann ein Punkt als Diagnose/Konfiguration markiert (`entity_category`),
+standardmäßig ausgeschaltet (`enabled_by_default: false`) oder als Firmware/Seriennummer
+in die Geräteinfo übernommen werden (`device_info`) – siehe Vorlage.
 
 Fehlt ein Gerät? Auf der Seite **Import** lässt sich aus der Registerliste des Herstellers
 ein eigenes Profil erzeugen. Geprüfte Profile sind als Beitrag willkommen.

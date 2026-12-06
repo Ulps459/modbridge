@@ -179,6 +179,123 @@ Alles Veränderliche liegt im Konfigurationsordner der App (`devices.yaml`,
 `profiles/`, `state.json`, `audit.log`). Für den Umzug genügt es, diesen Ordner
 zu kopieren.
 
+## Unterstützte Geräte
+
+Mitgelieferte Profile – der Stand sagt, woher die Register stammen und was am Gerät
+geprüft wurde. „Nicht am Gerät geprüft“ heißt: aus der Herstellerunterlage übernommen;
+zuerst nur lesend betreiben und die Werte mit der Anzeige am Gerät vergleichen.
+
+| Profil | Gerät | Stand |
+|---|---|---|
+| `demo_heatpump` | Demo für den Simulator | fertig (erfundene Adressen) |
+| `kostal_plenticore` | KOSTAL PLENTICORE | SunSpec, am Gerät prüfen |
+| `siemens_logo8` | Siemens LOGO! 8 | Adressschema + I/Q; VM-Belegung TODO |
+| `kostal_ksem` | KOSTAL Smart Energy Meter | interne Register + Energiefluss, nur lesbar |
+| `weider_wp` | Weider Wärmepumpe (WT08) | nur lesbar; Adresszählung am Gerät prüfen |
+| `smartfox` | Smartfox Pro 2 | Herstellerliste v22e, am Gerät geprüft; 3 Punkte schreibbar |
+| `goe_charger` | go-e Charger | Herstellerdoku, nicht am Gerät geprüft; 2 Punkte schreibbar |
+| `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, nicht am Gerät geprüft; 2 Punkte nur schreibbar (Ladestrom, Freigabe) |
+| `victron_gx` | Victron GX (Cerbo, Venus OS) | Registerliste 3.81, Systemwerte, nicht am Gerät geprüft; nur lesbar |
+| `shelly_pro_3em` | Shelly Pro 3EM | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
+| `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, nicht am Gerät geprüft; nur lesbar |
+| `fronius_gen24` | Fronius GEN24 / GEN24 Plus (dreiphasig) | SunSpec (float) mit MPP-Trackern und Batterieleistung, nicht am Gerät geprüft; nur lesbar |
+| `fronius_smart_meter` | Fronius Smart Meter am GEN24 | SunSpec (float), Unit-ID 200, nicht am Gerät geprüft; nur lesbar |
+| `mennekes_ecu` | MENNEKES AMTRON Professional / Charge Control (Bender CC612/CC613) | Spezifikation Rev. 1.07, nicht am Gerät geprüft; 1 Punkt schreibbar |
+| `komfovent_c6` | Komfovent C6 / C6M | Herstelleranleitung, nicht am Gerät geprüft; nur lesbar |
+
+Jedes andere Modbus-TCP-Gerät lässt sich über **Import** (Registerliste des Herstellers)
+oder von Hand auf der Geräteseite einrichten. SunSpec-Geräte erkennt der Scanner selbst.
+
+## Was in Home Assistant erscheint
+
+Jedes Gerät aus modbridge wird ein Gerät in Home Assistant („verbunden über modbridge“),
+jeder Punkt des Profils eine Entität:
+
+| Punkt im Profil | Entität |
+|---|---|
+| nur lesbar, Zahl oder Text | Sensor |
+| nur lesbar, Ja/Nein oder einzelnes Bit | Binärsensor |
+| schreibbar, Zahl mit Grenzen | Zahl |
+| schreibbar, mit Auswahltexten | Auswahl |
+| schreibbar, Ja/Nein | Schalter |
+
+Dazu je Gerät drei Diagnose-Entitäten: **Verbindung**, **Fehlerzähler**, **Latenz**. Das
+Gerät „modbridge“ selbst hat den Schalter **Schreibschutz** und die Anzeige **Dry-Run**.
+
+Auf der Geräteseite lässt sich je Punkt einstellen:
+
+- **Kategorie (HA):** „Diagnose“ oder „Konfiguration“ – die Entität steht dann in Home
+  Assistant im passenden Abschnitt der Geräteseite und nicht bei den Messwerten.
+- **Entität in HA:** „aus, bis man sie in HA einschaltet“ – für Punkte, die kaum jemand
+  braucht. Sie werden weiter abgefragt und stehen in modbridge; in Home Assistant schaltet
+  man sie bei Bedarf unter *Einstellungen → Geräte → Entität → aktivieren* ein. Die
+  Einstellung wirkt nur für Entitäten, die Home Assistant noch nicht kennt.
+- In der Profildatei zusätzlich `device_info:` (`sw_version`, `hw_version`,
+  `serial_number`) bei Textpunkten: Der gelesene Wert erscheint in der Geräteinfo.
+
+## Wie oft werden die Werte abgefragt?
+
+modbridge fragt die Geräte selbst zyklisch ab (Polling); die Geräte melden nichts von
+sich aus. Jeder Punkt gehört zu einer Poll-Klasse:
+
+| Poll-Klasse | Standard | gedacht für |
+|---|---|---|
+| `fast` | 2 s | Leistungen, schnelle Zustände |
+| `normal` | 10 s | die meisten Messwerte |
+| `slow` | 60 s | Zähler, Seriennummer, Firmware |
+
+Die Zeiten stehen in `devices.yaml` unter `poll_classes:` und lassen sich dort ändern; die
+Klasse eines Punkts auf der Geräteseite. An MQTT geht ein Wert nur, wenn er sich geändert
+hat, und zusätzlich alle 5 Minuten. Nach dem Schreiben wird der Wert zurückgelesen.
+Antwortet ein Gerät nicht, werden seine Entitäten in Home Assistant „nicht verfügbar“.
+
+## Beispiel: Meldung, wenn ein Gerät ausfällt
+
+Die Entität **Verbindung** jedes Geräts eignet sich für eine Benachrichtigung. Die Namen
+der Entitäten hängen vom Gerätenamen ab – hier ein Gerät „Wärmepumpe“:
+
+```yaml
+automation:
+  - alias: "Wärmepumpe nicht erreichbar"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.warmepumpe_verbindung
+        to: "off"
+        for: "00:05:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "Die Wärmepumpe antwortet seit 5 Minuten nicht mehr auf Modbus."
+```
+
+Messwerte lassen sich wie jeder andere Sensor im Energie-Dashboard, in Karten und in
+Automationen verwenden; schreibbare Punkte über die üblichen Aktionen (`number.set_value`,
+`select.select_option`, `switch.turn_on`).
+
+## Bekannte Einschränkungen
+
+- Nur **Modbus TCP**. Serielle Geräte (Modbus RTU) brauchen einen Umsetzer, der Modbus
+  TCP anbietet.
+- Modbus TCP ist unverschlüsselt und kennt keine Anmeldung – nur im eigenen Netz betreiben.
+- Viele Geräte erlauben nur **eine** Modbus-Verbindung. Andere Programme müssen dann über
+  den Modbus-Proxy von modbridge lesen; der Proxy schreibt nicht.
+- Oberfläche, Meldungen und Entitätsnamen sind **deutsch**.
+- Unterstützt werden `amd64` und `aarch64` (z. B. Raspberry Pi 4/5 mit 64 Bit).
+- Geschrieben werden nur einzelne Punkte mit Grenzen oder erlaubten Werten; Bitfelder und
+  `int8` sind nur lesbar.
+- Profile, die „nicht am Gerät geprüft“ sind, können je nach Firmware abweichen.
+
+## App entfernen
+
+1. Wer die Einrichtung behalten will: in der Übersicht die **Sicherung** herunterladen.
+2. In der Übersicht von modbridge die Geräte **löschen** – dabei verschwinden ihre
+   Entitäten aus Home Assistant.
+3. **Einstellungen → Apps → modbridge → Deinstallieren**.
+4. Bleibt in Home Assistant unter **Einstellungen → Geräte & Dienste → MQTT** noch ein
+   Gerät „modbridge“ (oder ein nicht gelöschtes Gerät) stehen: dort öffnen und
+   **Gerät löschen**.
+5. Das Repository unter **Apps → ⋮ → Repositorys** bei Bedarf wieder austragen.
+
 ## Fehlerbehebung
 
 | Meldung im Protokoll | Ursache |
