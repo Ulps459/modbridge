@@ -538,3 +538,18 @@ async def test_pages_link_assets_with_the_version(web):
     assert f'src="static/overview.js?v={__version__}"' in r.text
     assert r.headers["cache-control"] == "no-store"
     assert (await http.get(f"/static/app.css?v={__version__}")).status_code == 200
+
+
+async def test_diagnostics_download(web):
+    _, _, make = web
+    _, http = await make(password="geheim")
+    assert (await http.get("/api/diagnostics")).status_code == 401  # needs the login
+
+    _, http = await make()
+    r = await http.get("/api/diagnostics")
+    assert r.status_code == 200
+    assert "attachment" in r.headers["content-disposition"]
+    data = r.json()
+    (dev,) = data["status"]["devices"]
+    assert dev["id"] == "wp" and dev["host"] == "**REDACTED**" and dev["name"] == "**REDACTED**"
+    assert "127.0.0.1" not in r.text and "Demo-WP" not in r.text

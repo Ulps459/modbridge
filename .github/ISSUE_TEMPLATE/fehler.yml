@@ -38,6 +38,12 @@ body:
     validations:
       required: true
   - type: textarea
+    id: diagnose
+    attributes:
+      label: Diagnose
+      description: "In modbridge unter Übersicht → Diagnose herunterladen und den Inhalt hier einfügen (Adressen, Namen und Passwörter sind darin geschwärzt – bitte trotzdem kurz durchsehen)."
+      render: json
+  - type: textarea
     id: log
     attributes:
       label: Protokoll

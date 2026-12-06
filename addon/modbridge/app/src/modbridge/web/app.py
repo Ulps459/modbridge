@@ -38,6 +38,7 @@ from pydantic import BaseModel, ValidationError
 from modbridge import __version__
 from modbridge.common import format_validation_error
 from modbridge.config import ConfigError, load_config
+from modbridge.diagnostics import build_diagnostics
 from modbridge.modbus.client import ModbusConnectionError, ModbusReadError
 from modbridge.modbus.sunspec import field_unit
 from modbridge.mqtt.publisher import format_value
@@ -372,6 +373,20 @@ def create_app(state: WebState) -> FastAPI:
             "pending": len(state.guard.list_pending()),
             "devices": devices,
         }
+
+    @app.get("/api/diagnostics", dependencies=auth)
+    def diagnostics() -> Response:
+        """Download for bug reports; addresses, names and passwords are redacted."""
+        data = build_diagnostics(status(), state.config_dir, state.library, state.ingress)
+        name = f"modbridge-diagnose-{time.strftime('%Y-%m-%d')}.json"
+        return Response(
+            json.dumps(data, ensure_ascii=False, indent=2, default=str),
+            media_type="application/json",
+            headers={
+                "Content-Disposition": f'attachment; filename="{name}"',
+                "Cache-Control": "no-store",
+            },
+        )
 
     def _ctx(device_id: str) -> DeviceContext:
         ctx = state.devices.get(device_id)
