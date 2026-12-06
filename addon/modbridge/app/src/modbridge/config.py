@@ -48,6 +48,8 @@ class MqttConfig(_Strict):
     tls_insecure: bool = False  # with tls: do not check the certificate (self-signed)
     base_topic: str = Field(default="modbridge", min_length=1)
     discovery_prefix: str = Field(default="homeassistant", min_length=1)
+    # language of the entity names sent to Home Assistant (points need `name_en` for "en")
+    language: Literal["de", "en"] = "de"
 
     @field_validator("username", "password", mode="before")
     @classmethod
@@ -217,6 +219,9 @@ def parse_config(data: Any, env: Mapping[str, str] | None = None) -> AppConfig:
         for key, var in (("tls", "MQTT_TLS"), ("tls_insecure", "MQTT_TLS_INSECURE")):
             if key not in mqtt and env.get(var, "").strip().lower() in ("1", "true", "yes", "on"):
                 data = {**data, "mqtt": {**data["mqtt"], key: True}}
+        language = env.get("MODBRIDGE_LANGUAGE", "").strip().lower()
+        if "language" not in mqtt and language in ("de", "en"):
+            data = {**data, "mqtt": {**data["mqtt"], "language": language}}
     try:
         return AppConfig.model_validate(data)
     except ValidationError as err:

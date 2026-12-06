@@ -31,14 +31,15 @@ profile:
 
   points:
     # --- Model 1: Common -------------------------------------------------
-    - {id: hersteller, name: Hersteller, register: holding, sunspec_model: 1, field: Mn, poll: slow, entity_category: diagnostic}
-    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
-    - {id: firmware, name: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow, entity_category: diagnostic, device_info: sw_version}
-    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
+    - {id: hersteller, name: Hersteller, name_en: Manufacturer, register: holding, sunspec_model: 1, field: Mn, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
+    - {id: firmware, name: Firmware, name_en: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
 
     # --- Model 103: Three Phase Inverter ----------------------------------
     - id: ac_leistung
       name: AC-Leistung
+      name_en: AC power
       register: holding
       sunspec_model: 103
       field: W
@@ -47,25 +48,26 @@ profile:
       poll: fast
       precision: 0
 
-    - {id: ac_strom, name: AC-Strom, register: holding, sunspec_model: 103, field: A,
+    - {id: ac_strom, name: AC-Strom, name_en: AC current, register: holding, sunspec_model: 103, field: A,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: spannung_l1, name: Spannung L1, register: holding, sunspec_model: 103, field: PhVphA,
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, sunspec_model: 103, field: PhVphA,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: spannung_l2, name: Spannung L2, register: holding, sunspec_model: 103, field: PhVphB,
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, sunspec_model: 103, field: PhVphB,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: spannung_l3, name: Spannung L3, register: holding, sunspec_model: 103, field: PhVphC,
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, sunspec_model: 103, field: PhVphC,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: frequenz, name: Netzfrequenz, register: holding, sunspec_model: 103, field: Hz,
+    - {id: frequenz, name: Netzfrequenz, name_en: Grid frequency, register: holding, sunspec_model: 103, field: Hz,
        device_class: frequency, state_class: measurement, precision: 2}
-    - {id: scheinleistung, name: Scheinleistung, register: holding, sunspec_model: 103, field: VA,
+    - {id: scheinleistung, name: Scheinleistung, name_en: Apparent power, register: holding, sunspec_model: 103, field: VA,
        device_class: apparent_power, state_class: measurement, precision: 0}
-    - {id: blindleistung, name: Blindleistung, register: holding, sunspec_model: 103, field: VAr,
+    - {id: blindleistung, name: Blindleistung, name_en: Reactive power, register: holding, sunspec_model: 103, field: VAr,
        device_class: reactive_power, state_class: measurement, precision: 0}
-    - {id: leistungsfaktor, name: Leistungsfaktor, register: holding, sunspec_model: 103, field: PF,
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: holding, sunspec_model: 103, field: PF,
        state_class: measurement, precision: 2}
 
     - id: energie_gesamt
       name: Erzeugte Energie gesamt
+      name_en: Total energy produced
       register: holding
       sunspec_model: 103
       field: WH
@@ -73,13 +75,14 @@ profile:
       state_class: total_increasing
       poll: slow
 
-    - {id: dc_leistung, name: DC-Leistung, register: holding, sunspec_model: 103, field: DCW,
+    - {id: dc_leistung, name: DC-Leistung, name_en: DC power, register: holding, sunspec_model: 103, field: DCW,
        device_class: power, state_class: measurement, precision: 0}
-    - {id: temperatur, name: Temperatur Gehäuse, register: holding, sunspec_model: 103,
+    - {id: temperatur, name: Temperatur Gehäuse, name_en: Housing temperature, register: holding, sunspec_model: 103,
        field: TmpCab, device_class: temperature, state_class: measurement, precision: 1}
 
     - id: betriebszustand
       name: Betriebszustand
+      name_en: Operating state
       register: holding
       sunspec_model: 103
       field: St
@@ -88,21 +91,22 @@ profile:
 
     # --- Model 203: Wye-Connect Three Phase Meter -------------------------
     # Vorzeichen (Bezug/Einspeisung) am Gerät prüfen.
-    - {id: netz_leistung, name: Netz-Wirkleistung, register: holding, sunspec_model: 203,
+    - {id: netz_leistung, name: Netz-Wirkleistung, name_en: Grid active power, register: holding, sunspec_model: 203,
        field: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: netz_bezug_gesamt, name: Netzbezug gesamt, register: holding, sunspec_model: 203,
+    - {id: netz_bezug_gesamt, name: Netzbezug gesamt, name_en: Total grid import, register: holding, sunspec_model: 203,
        field: TotWhImp, device_class: energy, state_class: total_increasing, poll: slow}
-    - {id: netz_einspeisung_gesamt, name: Netzeinspeisung gesamt, register: holding,
+    - {id: netz_einspeisung_gesamt, name: Netzeinspeisung gesamt, name_en: Total grid feed-in, register: holding,
        sunspec_model: 203, field: TotWhExp, device_class: energy,
        state_class: total_increasing, poll: slow}
 
     # --- Model 802: Battery -----------------------------------------------
-    - {id: batterie_soc, name: Batterie-Ladezustand, register: holding, sunspec_model: 802,
+    - {id: batterie_soc, name: Batterie-Ladezustand, name_en: Battery state of charge, register: holding, sunspec_model: 802,
        field: SoC, unit: "%", device_class: battery, state_class: measurement, precision: 0}
-    - {id: batterie_soh, name: Batterie-Gesundheit, register: holding, sunspec_model: 802,
+    - {id: batterie_soh, name: Batterie-Gesundheit, name_en: Battery state of health, register: holding, sunspec_model: 802,
        field: SoH, unit: "%", state_class: measurement, poll: slow, precision: 0}
     - id: batterie_status
       name: Batterie-Status
+      name_en: Battery status
       register: holding
       sunspec_model: 802
       field: ChaSt

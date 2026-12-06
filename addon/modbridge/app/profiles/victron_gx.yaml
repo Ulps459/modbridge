@@ -40,48 +40,49 @@ profile:
     gap_tolerance: 0
 
   points:
-    - {id: seriennummer, name: Seriennummer (System), register: holding, address: 800, type: string, length: 6, poll: slow, entity_category: diagnostic, device_info: serial_number}
-    - {id: relais_1, name: Relais 1, register: holding, address: 806, type: uint16, options: {0: Offen, 1: Geschlossen}}
-    - {id: relais_2, name: Relais 2, register: holding, address: 807, type: uint16, options: {0: Offen, 1: Geschlossen}}
+    - {id: seriennummer, name: Seriennummer (System), name_en: Serial number (system), register: holding, address: 800, type: string, length: 6, poll: slow, entity_category: diagnostic, device_info: serial_number}
+    - {id: relais_1, name: Relais 1, name_en: Relay 1, register: holding, address: 806, type: uint16, options: {0: Offen, 1: Geschlossen}}
+    - {id: relais_2, name: Relais 2, name_en: Relay 2, register: holding, address: 807, type: uint16, options: {0: Offen, 1: Geschlossen}}
 
     # --- PV, AC-gekoppelt ---------------------------------------------------
-    - {id: pv_ac_ausgang_l1, name: PV AC-gekoppelt am Ausgang L1, register: holding, address: 808, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: pv_ac_ausgang_l2, name: PV AC-gekoppelt am Ausgang L2, register: holding, address: 809, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: pv_ac_ausgang_l3, name: PV AC-gekoppelt am Ausgang L3, register: holding, address: 810, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: pv_ac_eingang_l1, name: PV AC-gekoppelt am Eingang L1, register: holding, address: 811, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: pv_ac_eingang_l2, name: PV AC-gekoppelt am Eingang L2, register: holding, address: 812, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: pv_ac_eingang_l3, name: PV AC-gekoppelt am Eingang L3, register: holding, address: 813, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: pv_ac_ausgang_l1, name: PV AC-gekoppelt am Ausgang L1, name_en: PV AC-coupled on output L1, register: holding, address: 808, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: pv_ac_ausgang_l2, name: PV AC-gekoppelt am Ausgang L2, name_en: PV AC-coupled on output L2, register: holding, address: 809, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: pv_ac_ausgang_l3, name: PV AC-gekoppelt am Ausgang L3, name_en: PV AC-coupled on output L3, register: holding, address: 810, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: pv_ac_eingang_l1, name: PV AC-gekoppelt am Eingang L1, name_en: PV AC-coupled on input L1, register: holding, address: 811, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: pv_ac_eingang_l2, name: PV AC-gekoppelt am Eingang L2, name_en: PV AC-coupled on input L2, register: holding, address: 812, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: pv_ac_eingang_l3, name: PV AC-gekoppelt am Eingang L3, name_en: PV AC-coupled on input L3, register: holding, address: 813, type: uint16, unit: W, device_class: power, state_class: measurement}
 
     # --- Verbrauch und Netz -------------------------------------------------
-    - {id: verbrauch_l1, name: AC-Verbrauch L1, register: holding, address: 817, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: verbrauch_l2, name: AC-Verbrauch L2, register: holding, address: 818, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: verbrauch_l3, name: AC-Verbrauch L3, register: holding, address: 819, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: verbrauch_l1, name: AC-Verbrauch L1, name_en: AC consumption L1, register: holding, address: 817, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: verbrauch_l2, name: AC-Verbrauch L2, name_en: AC consumption L2, register: holding, address: 818, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: verbrauch_l3, name: AC-Verbrauch L3, name_en: AC consumption L3, register: holding, address: 819, type: uint16, unit: W, device_class: power, state_class: measurement}
     # positiv: Bezug aus dem Netz
-    - {id: netz_l1, name: Netz L1, register: holding, address: 820, type: int16, unit: W, device_class: power, state_class: measurement}
-    - {id: netz_l2, name: Netz L2, register: holding, address: 821, type: int16, unit: W, device_class: power, state_class: measurement}
-    - {id: netz_l3, name: Netz L3, register: holding, address: 822, type: int16, unit: W, device_class: power, state_class: measurement}
+    - {id: netz_l1, name: Netz L1, name_en: Grid L1, register: holding, address: 820, type: int16, unit: W, device_class: power, state_class: measurement}
+    - {id: netz_l2, name: Netz L2, name_en: Grid L2, register: holding, address: 821, type: int16, unit: W, device_class: power, state_class: measurement}
+    - {id: netz_l3, name: Netz L3, name_en: Grid L3, register: holding, address: 822, type: int16, unit: W, device_class: power, state_class: measurement}
     - id: aktive_eingangsquelle
       name: Aktive Eingangsquelle
+      name_en: Active input source
       register: holding
       address: 826
       type: int16
       options: {0: Unbekannt, 1: Netz, 2: Generator, 3: Landstrom, 240: Nicht verbunden}
 
     # --- Batterie -------------------------------------------------------------
-    - {id: batterie_spannung, name: Batteriespannung, register: holding, address: 840, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: batterie_spannung, name: Batteriespannung, name_en: Battery voltage, register: holding, address: 840, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
     # positiv: Batterie wird geladen, negativ: entladen
-    - {id: batterie_strom, name: Batteriestrom, register: holding, address: 841, type: int16, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: batterie_leistung, name: Batterieleistung, register: holding, address: 842, type: int16, unit: W, device_class: power, state_class: measurement, poll: fast}
-    - {id: batterie_soc, name: Batterie Ladezustand, register: holding, address: 843, type: uint16, unit: "%", device_class: battery, state_class: measurement}
-    - {id: batterie_zustand, name: Batteriezustand, register: holding, address: 844, type: uint16, options: {0: Ruhe, 1: Laden, 2: Entladen}}
+    - {id: batterie_strom, name: Batteriestrom, name_en: Battery current, register: holding, address: 841, type: int16, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: batterie_leistung, name: Batterieleistung, name_en: Battery power, register: holding, address: 842, type: int16, unit: W, device_class: power, state_class: measurement, poll: fast}
+    - {id: batterie_soc, name: Batterie Ladezustand, name_en: Battery state of charge, register: holding, address: 843, type: uint16, unit: "%", device_class: battery, state_class: measurement}
+    - {id: batterie_zustand, name: Batteriezustand, name_en: Battery state, register: holding, address: 844, type: uint16, options: {0: Ruhe, 1: Laden, 2: Entladen}}
     # Liste: Scalefactor 0.01 → Rohwert × 100 = Sekunden; 0 = lädt
-    - {id: batterie_restzeit, name: Batterie Restzeit, register: holding, address: 846, type: uint16, scale: 100, unit: s, device_class: duration}
+    - {id: batterie_restzeit, name: Batterie Restzeit, name_en: Battery time to go, register: holding, address: 846, type: uint16, scale: 100, unit: s, device_class: duration}
 
     # --- DC -------------------------------------------------------------------
-    - {id: pv_dc_leistung, name: PV DC-gekoppelt Leistung, register: holding, address: 850, type: uint16, unit: W, device_class: power, state_class: measurement, poll: fast}
-    - {id: pv_dc_strom, name: PV DC-gekoppelt Strom, register: holding, address: 851, type: int16, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: ladegeraet_leistung, name: Ladegerät Leistung, register: holding, address: 855, type: uint16, unit: W, device_class: power, state_class: measurement}
-    - {id: dc_system_leistung, name: DC-System Leistung, register: holding, address: 860, type: int16, unit: W, device_class: power, state_class: measurement}
+    - {id: pv_dc_leistung, name: PV DC-gekoppelt Leistung, name_en: PV DC-coupled power, register: holding, address: 850, type: uint16, unit: W, device_class: power, state_class: measurement, poll: fast}
+    - {id: pv_dc_strom, name: PV DC-gekoppelt Strom, name_en: PV DC-coupled current, register: holding, address: 851, type: int16, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: ladegeraet_leistung, name: Ladegerät Leistung, name_en: Charger power, register: holding, address: 855, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: dc_system_leistung, name: DC-System Leistung, name_en: DC system power, register: holding, address: 860, type: int16, unit: W, device_class: power, state_class: measurement}
     # positiv: vom Multi ins DC-System
-    - {id: vebus_ladestrom, name: VE.Bus Ladestrom, register: holding, address: 865, type: int16, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: vebus_ladeleistung, name: VE.Bus Ladeleistung, register: holding, address: 866, type: int16, unit: W, device_class: power, state_class: measurement}
+    - {id: vebus_ladestrom, name: VE.Bus Ladestrom, name_en: VE.Bus charging current, register: holding, address: 865, type: int16, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: vebus_ladeleistung, name: VE.Bus Ladeleistung, name_en: VE.Bus charging power, register: holding, address: 866, type: int16, unit: W, device_class: power, state_class: measurement}

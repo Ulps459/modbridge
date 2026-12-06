@@ -136,6 +136,11 @@ class WriteSpec(_Strict):
 class BitSpec(_Strict):
     id: str = Field(pattern=SLUG_PATTERN)
     name: str = Field(min_length=1)
+    name_en: str | None = Field(default=None, min_length=1)  # see Point.name_en
+
+    def label(self, language: str) -> str:
+        return self.name_en if language == "en" and self.name_en else self.name
+
     device_class: str | None = None
     invert: bool = False
 
@@ -143,6 +148,9 @@ class BitSpec(_Strict):
 class Point(_Strict):
     id: str = Field(pattern=SLUG_PATTERN)
     name: str = Field(min_length=1)
+    # English entity name for Home Assistant (language "en"); the German `name` is the
+    # fallback and what the web UI shows
+    name_en: str | None = Field(default=None, min_length=1)
     register_type: RegisterType = Field(alias="register")  # YAML key: register
     address: int | Literal["TODO"] | None = None
     sunspec_model: int | None = Field(default=None, ge=1)
@@ -255,6 +263,10 @@ class Point(_Strict):
             if self.ha_component == "select" and not self.options:
                 raise ValueError("ha_component 'select' braucht 'options'")
         return self
+
+    def label(self, language: str) -> str:
+        """Entity name in `language` ("de"/"en"); German if there is no translation."""
+        return self.name_en if language == "en" and self.name_en else self.name
 
     # --- derived properties -------------------------------------------------
 

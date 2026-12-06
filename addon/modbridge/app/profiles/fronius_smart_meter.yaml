@@ -38,39 +38,39 @@ profile:
 
   points:
     # --- Modell 1: Common -------------------------------------------------
-    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
-    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
 
     # --- Modell 213: Zähler dreiphasig (float) ----------------------------
-    - {id: leistung, name: Wirkleistung gesamt, register: holding, sunspec_model: 213, field: W,
+    - {id: leistung, name: Wirkleistung gesamt, name_en: Total active power, register: holding, sunspec_model: 213, field: W,
        device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: leistung_l1, name: Wirkleistung L1, register: holding, sunspec_model: 213, field: WphA,
+    - {id: leistung_l1, name: Wirkleistung L1, name_en: Active power L1, register: holding, sunspec_model: 213, field: WphA,
        device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: leistung_l2, name: Wirkleistung L2, register: holding, sunspec_model: 213, field: WphB,
+    - {id: leistung_l2, name: Wirkleistung L2, name_en: Active power L2, register: holding, sunspec_model: 213, field: WphB,
        device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: leistung_l3, name: Wirkleistung L3, register: holding, sunspec_model: 213, field: WphC,
+    - {id: leistung_l3, name: Wirkleistung L3, name_en: Active power L3, register: holding, sunspec_model: 213, field: WphC,
        device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: strom_l1, name: Strom L1, register: holding, sunspec_model: 213, field: AphA,
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, sunspec_model: 213, field: AphA,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l2, name: Strom L2, register: holding, sunspec_model: 213, field: AphB,
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, sunspec_model: 213, field: AphB,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l3, name: Strom L3, register: holding, sunspec_model: 213, field: AphC,
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, sunspec_model: 213, field: AphC,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: spannung_l1, name: Spannung L1, register: holding, sunspec_model: 213, field: PhVphA,
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, sunspec_model: 213, field: PhVphA,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: spannung_l2, name: Spannung L2, register: holding, sunspec_model: 213, field: PhVphB,
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, sunspec_model: 213, field: PhVphB,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: spannung_l3, name: Spannung L3, register: holding, sunspec_model: 213, field: PhVphC,
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, sunspec_model: 213, field: PhVphC,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: frequenz, name: Netzfrequenz, register: holding, sunspec_model: 213, field: Hz,
+    - {id: frequenz, name: Netzfrequenz, name_en: Grid frequency, register: holding, sunspec_model: 213, field: Hz,
        device_class: frequency, state_class: measurement, precision: 2}
-    - {id: scheinleistung, name: Scheinleistung gesamt, register: holding, sunspec_model: 213,
+    - {id: scheinleistung, name: Scheinleistung gesamt, name_en: Total apparent power, register: holding, sunspec_model: 213,
        field: VA, device_class: apparent_power, state_class: measurement, precision: 0}
-    - {id: blindleistung, name: Blindleistung gesamt, register: holding, sunspec_model: 213,
+    - {id: blindleistung, name: Blindleistung gesamt, name_en: Total reactive power, register: holding, sunspec_model: 213,
        field: VAR, device_class: reactive_power, state_class: measurement, precision: 0}
-    - {id: energie_bezug, name: Energie Bezug gesamt, register: holding, sunspec_model: 213,
+    - {id: energie_bezug, name: Energie Bezug gesamt, name_en: Total energy import, register: holding, sunspec_model: 213,
        field: TotWhImp, device_class: energy, state_class: total_increasing, poll: slow,
        precision: 0}
-    - {id: energie_einspeisung, name: Energie Einspeisung gesamt, register: holding,
+    - {id: energie_einspeisung, name: Energie Einspeisung gesamt, name_en: Total energy feed-in, register: holding,
        sunspec_model: 213, field: TotWhExp, device_class: energy,
        state_class: total_increasing, poll: slow, precision: 0}

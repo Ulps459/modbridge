@@ -56,11 +56,12 @@ profile:
 
   points:
     # --- System --------------------------------------------------------------
-    - {id: firmware, name: Firmware, register: holding, address: 100, type: string, length: 2, poll: slow, entity_category: diagnostic, device_info: sw_version}
-    - {id: protokollversion, name: Modbus-Protokollversion, register: holding, address: 120, type: string, length: 2, poll: slow, entity_category: diagnostic}
-    - {id: geraetemodell, name: Gerätemodell*, register: holding, address: 142, type: string, length: 10, poll: slow, entity_category: diagnostic}
+    - {id: firmware, name: Firmware, name_en: Firmware, register: holding, address: 100, type: string, length: 2, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: protokollversion, name: Modbus-Protokollversion, name_en: Modbus protocol version, register: holding, address: 120, type: string, length: 2, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell*, name_en: Device model*, register: holding, address: 142, type: string, length: 10, poll: slow, entity_category: diagnostic}
     - id: ladepunkt_status
       name: Ladepunkt-Status (OCPP)
+      name_en: Charge point status (OCPP)
       register: holding
       address: 104
       type: uint16
@@ -69,36 +70,38 @@ profile:
                 9: Beendet}
     - id: fahrzeugstatus
       name: Fahrzeugstatus (Control Pilot)
+      name_en: Vehicle status (Control Pilot)
       register: holding
       address: 122
       type: uint16
       options: {1: A – kein Fahrzeug, 2: B – verbunden, 3: C – lädt, 4: D – lädt mit Lüftung,
                 5: E – Fehler}
-    - {id: ladepunkt_verfuegbarkeit, name: Ladepunkt-Verfügbarkeit (Rohwert), register: holding, address: 124, type: uint16}
-    - {id: sicherer_strom, name: Strom bei Kommunikationsausfall, register: holding, address: 131, type: uint16, unit: A, device_class: current, poll: slow}
-    - {id: kommunikations_timeout, name: Kommunikations-Timeout, register: holding, address: 132, type: uint16, poll: slow}
-    - {id: betreiber_stromgrenze, name: Stromgrenze Betreiber, register: holding, address: 134, type: uint16, unit: A, device_class: current, poll: slow}
-    - {id: stecker_verriegelt, name: Stecker verriegelt*, register: holding, address: 152, type: uint16, options: {0: Entriegelt, 1: Verriegelt}}
+    - {id: ladepunkt_verfuegbarkeit, name: Ladepunkt-Verfügbarkeit (Rohwert), name_en: Charge point availability (raw value), register: holding, address: 124, type: uint16}
+    - {id: sicherer_strom, name: Strom bei Kommunikationsausfall, name_en: Current on communication loss, register: holding, address: 131, type: uint16, unit: A, device_class: current, poll: slow}
+    - {id: kommunikations_timeout, name: Kommunikations-Timeout, name_en: Communication timeout, register: holding, address: 132, type: uint16, poll: slow}
+    - {id: betreiber_stromgrenze, name: Stromgrenze Betreiber, name_en: Operator current limit, register: holding, address: 134, type: uint16, unit: A, device_class: current, poll: slow}
+    - {id: stecker_verriegelt, name: Stecker verriegelt*, name_en: Plug locked*, register: holding, address: 152, type: uint16, options: {0: Entriegelt, 1: Verriegelt}}
 
     # --- Zähler (OCPP-Hauptzähler), 0xFFFFFFFF = nicht vorhanden --------------
-    - {id: energie_l1, name: Energie L1, register: holding, address: 200, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
-    - {id: energie_l2, name: Energie L2, register: holding, address: 202, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
-    - {id: energie_l3, name: Energie L3, register: holding, address: 204, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
-    - {id: leistung_l1, name: Leistung L1, register: holding, address: 206, type: uint32, unit: W, device_class: power, state_class: measurement}
-    - {id: leistung_l2, name: Leistung L2, register: holding, address: 208, type: uint32, unit: W, device_class: power, state_class: measurement}
-    - {id: leistung_l3, name: Leistung L3, register: holding, address: 210, type: uint32, unit: W, device_class: power, state_class: measurement}
-    - {id: strom_l1, name: Strom L1, register: holding, address: 212, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l2, name: Strom L2, register: holding, address: 214, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l3, name: Strom L3, register: holding, address: 216, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: energie_gesamt, name: Energie gesamt, register: holding, address: 218, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
-    - {id: leistung_gesamt, name: Leistung gesamt*, register: holding, address: 220, type: uint32, unit: W, device_class: power, state_class: measurement, poll: fast}
-    - {id: spannung_l1, name: Spannung L1*, register: holding, address: 222, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: spannung_l2, name: Spannung L2*, register: holding, address: 224, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: spannung_l3, name: Spannung L3*, register: holding, address: 226, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: energie_l1, name: Energie L1, name_en: Energy L1, register: holding, address: 200, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: energie_l2, name: Energie L2, name_en: Energy L2, register: holding, address: 202, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: energie_l3, name: Energie L3, name_en: Energy L3, register: holding, address: 204, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: leistung_l1, name: Leistung L1, name_en: Power L1, register: holding, address: 206, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: leistung_l2, name: Leistung L2, name_en: Power L2, register: holding, address: 208, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: leistung_l3, name: Leistung L3, name_en: Power L3, register: holding, address: 210, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, address: 212, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, address: 214, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, address: 216, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: energie_gesamt, name: Energie gesamt, name_en: Total energy, register: holding, address: 218, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: leistung_gesamt, name: Leistung gesamt*, name_en: Total power*, register: holding, address: 220, type: uint32, unit: W, device_class: power, state_class: measurement, poll: fast}
+    - {id: spannung_l1, name: Spannung L1*, name_en: Voltage L1*, register: holding, address: 222, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l2, name: Spannung L2*, name_en: Voltage L2*, register: holding, address: 224, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l3, name: Spannung L3*, name_en: Voltage L3*, register: holding, address: 226, type: uint32, unit: V, device_class: voltage, state_class: measurement}
 
     # --- Lastmanagement ------------------------------------------------------
     - id: dlm_modus
       name: Lastmanagement-Modus
+      name_en: Load management mode
       register: holding
       address: 600
       type: uint16
@@ -107,15 +110,16 @@ profile:
                 3: Slave (Master automatisch), 4: Slave (Master feste IP)}
 
     # --- Ladevorgang ---------------------------------------------------------
-    - {id: signalisierter_strom, name: Signalisierter Strom, register: holding, address: 706, type: uint16, unit: A, device_class: current, state_class: measurement}
-    - {id: mindeststrom, name: Mindeststrom, register: holding, address: 712, type: uint16, unit: A, device_class: current, poll: slow}
-    - {id: max_strom_fahrzeug, name: Maximalstrom Fahrzeug/Kabel*, register: holding, address: 715, type: uint16, unit: A, device_class: current}
-    - {id: geladene_energie, name: Geladene Energie (Ladevorgang)*, register: holding, address: 716, type: uint32, unit: Wh, device_class: energy, state_class: total}
-    - {id: ladedauer, name: Ladedauer*, register: holding, address: 718, type: uint32, unit: s, device_class: duration, state_class: measurement}
+    - {id: signalisierter_strom, name: Signalisierter Strom, name_en: Signalled current, register: holding, address: 706, type: uint16, unit: A, device_class: current, state_class: measurement}
+    - {id: mindeststrom, name: Mindeststrom, name_en: Minimum current, register: holding, address: 712, type: uint16, unit: A, device_class: current, poll: slow}
+    - {id: max_strom_fahrzeug, name: Maximalstrom Fahrzeug/Kabel*, name_en: Maximum current vehicle/cable*, register: holding, address: 715, type: uint16, unit: A, device_class: current}
+    - {id: geladene_energie, name: Geladene Energie (Ladevorgang)*, name_en: Charged energy (session)*, register: holding, address: 716, type: uint32, unit: Wh, device_class: energy, state_class: total}
+    - {id: ladedauer, name: Ladedauer*, name_en: Charging duration*, register: holding, address: 718, type: uint32, unit: s, device_class: duration, state_class: measurement}
 
     # --- Vorgabe Energiemanager (einziger schreibbarer Punkt) ----------------
     - id: hems_stromgrenze
       name: Stromgrenze Energiemanager (0 = Pause)
+      name_en: Energy manager current limit (0 = pause)
       register: holding
       address: 1000
       type: uint16

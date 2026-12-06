@@ -137,7 +137,7 @@ class MqttPublisher:
             return
         info = self._device_info.get(device_id)
         for topic, payload in device_discovery(
-            self.topics, self.cfg.discovery_prefix, *entry, info
+            self.topics, self.cfg.discovery_prefix, *entry, info, self.cfg.language
         ):
             message = _Message(json.dumps(payload, ensure_ascii=False), retain=True, qos=1)
             self._queue(topic, message)
@@ -330,7 +330,9 @@ class MqttPublisher:
 
     async def _send_discovery(self, client: aiomqtt.Client) -> None:
         count = 0
-        for topic, payload in bridge_discovery(self.topics, self.cfg.discovery_prefix):
+        for topic, payload in bridge_discovery(
+            self.topics, self.cfg.discovery_prefix, self.cfg.language
+        ):
             await client.publish(topic, json.dumps(payload, ensure_ascii=False), qos=1, retain=True)
             count += 1
         for device, profile in self.devices:
@@ -340,6 +342,7 @@ class MqttPublisher:
                 device,
                 profile,
                 self._device_info.get(device.id),
+                self.cfg.language,
             ):
                 await client.publish(
                     topic, json.dumps(payload, ensure_ascii=False), qos=1, retain=True

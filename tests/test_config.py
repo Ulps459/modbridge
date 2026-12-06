@@ -465,3 +465,14 @@ def test_mqtt_tls_from_file_or_environment():
     assert parse_config(base, {"MQTT_TLS": "1", "MQTT_TLS_INSECURE": "true"}).mqtt.tls_insecure
     explicit = {"mqtt": {"host": "broker", "tls": False}, "devices": []}
     assert parse_config(explicit, {"MQTT_TLS": "1"}).mqtt.tls is False  # the file decides
+
+
+def test_entity_language_from_file_or_environment():
+    base = {"mqtt": {"host": "broker"}, "devices": []}
+    assert parse_config(base, {}).mqtt.language == "de"
+    assert parse_config(base, {"MODBRIDGE_LANGUAGE": "EN"}).mqtt.language == "en"
+    assert parse_config(base, {"MODBRIDGE_LANGUAGE": "fr"}).mqtt.language == "de"  # unknown
+    explicit = {"mqtt": {"host": "broker", "language": "de"}, "devices": []}
+    assert parse_config(explicit, {"MODBRIDGE_LANGUAGE": "en"}).mqtt.language == "de"
+    with pytest.raises(ConfigError, match="language"):
+        parse_config({"mqtt": {"host": "broker", "language": "fr"}, "devices": []}, {})

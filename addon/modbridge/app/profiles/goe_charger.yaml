@@ -50,67 +50,71 @@ profile:
     # --- Zustand (Input-Register) -----------------------------------------
     - id: fahrzeug_status
       name: Fahrzeugstatus
+      name_en: Vehicle status
       register: input
       address: 100
       type: uint16
       options: {0: Unbekannt / Fehler, 1: Bereit – kein Fahrzeug, 2: Fahrzeug lädt, 3: Warte auf Fahrzeug, 4: Laden beendet – Fahrzeug verbunden}
-    - {id: kabel_codierung, name: Kabel-Codierung, register: input, address: 101, type: uint16, unit: A, device_class: current}
-    - {id: firmware, name: Firmware, register: input, address: 105, type: string, length: 2, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: kabel_codierung, name: Kabel-Codierung, name_en: Cable coding, register: input, address: 101, type: uint16, unit: A, device_class: current}
+    - {id: firmware, name: Firmware, name_en: Firmware, register: input, address: 105, type: string, length: 2, poll: slow, entity_category: diagnostic, device_info: sw_version}
     - id: fehler
       name: Fehler
+      name_en: Error
       register: input
       address: 107
       type: uint16
       # Liste: 1 RCCB, 3 PHASE, 8 NO_GROUND, 10 und sonst: INTERNAL – als Zahl belassen
 
     # --- Messwerte ----------------------------------------------------------
-    - {id: spannung_l1, name: Spannung L1, register: input, address: 108, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: spannung_l2, name: Spannung L2, register: input, address: 110, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: spannung_l3, name: Spannung L3, register: input, address: 112, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: strom_l1, name: Strom L1, register: input, address: 114, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: strom_l2, name: Strom L2, register: input, address: 116, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: strom_l3, name: Strom L3, register: input, address: 118, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: leistung, name: Ladeleistung, register: input, address: 120, type: uint32, scale: 0.01, unit: W, device_class: power, state_class: measurement, precision: 0, poll: fast}
-    - {id: energie_gesamt, name: Energie gesamt, register: input, address: 128, type: uint32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, precision: 1, poll: slow}
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: input, address: 108, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: input, address: 110, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: input, address: 112, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: input, address: 114, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: input, address: 116, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: input, address: 118, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: leistung, name: Ladeleistung, name_en: Charging power, register: input, address: 120, type: uint32, scale: 0.01, unit: W, device_class: power, state_class: measurement, precision: 0, poll: fast}
+    - {id: energie_gesamt, name: Energie gesamt, name_en: Total energy, register: input, address: 128, type: uint32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, precision: 1, poll: slow}
     # Liste: „Deka-Watt-Sekunden“ (10 Ws) → kWh
-    - {id: energie_ladung, name: Energie dieser Ladung, register: input, address: 132, type: uint32, scale: 2.7777778e-06, unit: kWh, device_class: energy, precision: 3}
-    - {id: spannung_n, name: Spannung N, register: input, address: 144, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: leistung_l1, name: Leistung L1, register: input, address: 146, type: uint32, scale: 0.1, unit: kW, device_class: power, state_class: measurement, precision: 1}
-    - {id: leistung_l2, name: Leistung L2, register: input, address: 148, type: uint32, scale: 0.1, unit: kW, device_class: power, state_class: measurement, precision: 1}
-    - {id: leistung_l3, name: Leistung L3, register: input, address: 150, type: uint32, scale: 0.1, unit: kW, device_class: power, state_class: measurement, precision: 1}
-    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, register: input, address: 152, type: uint32, unit: "%", device_class: power_factor, state_class: measurement}
-    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, register: input, address: 154, type: uint32, unit: "%", device_class: power_factor, state_class: measurement}
-    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, register: input, address: 156, type: uint32, unit: "%", device_class: power_factor, state_class: measurement}
+    - {id: energie_ladung, name: Energie dieser Ladung, name_en: Energy this charging session, register: input, address: 132, type: uint32, scale: 2.7777778e-06, unit: kWh, device_class: energy, precision: 3}
+    - {id: spannung_n, name: Spannung N, name_en: Voltage N, register: input, address: 144, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: leistung_l1, name: Leistung L1, name_en: Power L1, register: input, address: 146, type: uint32, scale: 0.1, unit: kW, device_class: power, state_class: measurement, precision: 1}
+    - {id: leistung_l2, name: Leistung L2, name_en: Power L2, register: input, address: 148, type: uint32, scale: 0.1, unit: kW, device_class: power, state_class: measurement, precision: 1}
+    - {id: leistung_l3, name: Leistung L3, name_en: Power L3, register: input, address: 150, type: uint32, scale: 0.1, unit: kW, device_class: power, state_class: measurement, precision: 1}
+    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, name_en: Power factor L1, register: input, address: 152, type: uint32, unit: "%", device_class: power_factor, state_class: measurement}
+    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, name_en: Power factor L2, register: input, address: 154, type: uint32, unit: "%", device_class: power_factor, state_class: measurement}
+    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, name_en: Power factor L3, register: input, address: 156, type: uint32, unit: "%", device_class: power_factor, state_class: measurement}
 
-    - {id: laden_erlaubt, name: Laden erlaubt, register: input, address: 200, type: uint16, options: {0: Nein, 1: Ja}}
-    - {id: adapter, name: Adapter, register: input, address: 202, type: uint16, options: {0: Kein Adapter, 1: 16-A-Adapter}, poll: slow}
-    - {id: freigeschaltet_durch, name: Freigeschaltet durch RFID-Karte, register: input, address: 203, type: uint16}
+    - {id: laden_erlaubt, name: Laden erlaubt, name_en: Charging allowed, register: input, address: 200, type: uint16, options: {0: Nein, 1: Ja}}
+    - {id: adapter, name: Adapter, name_en: Adapter, register: input, address: 202, type: uint16, options: {0: Kein Adapter, 1: 16-A-Adapter}, poll: slow}
+    - {id: freigeschaltet_durch, name: Freigeschaltet durch RFID-Karte, name_en: Unlocked by RFID card, register: input, address: 203, type: uint16}
     - id: phasen
       name: Phasen
+      name_en: Phases
       register: input
       address: 205
       type: bitfield
       bits:
-        0: {id: phase1_nach_schuetz, name: Phase 1 nach dem Schütz}
-        1: {id: phase2_nach_schuetz, name: Phase 2 nach dem Schütz}
-        2: {id: phase3_nach_schuetz, name: Phase 3 nach dem Schütz}
-        3: {id: phase1_vor_schuetz, name: Phase 1 vor dem Schütz}
-        4: {id: phase2_vor_schuetz, name: Phase 2 vor dem Schütz}
-        5: {id: phase3_vor_schuetz, name: Phase 3 vor dem Schütz}
-    - {id: seriennummer, name: Seriennummer, register: input, address: 304, type: string, length: 6, poll: slow, entity_category: diagnostic, device_info: serial_number}
+        0: {id: phase1_nach_schuetz, name: Phase 1 nach dem Schütz, name_en: Phase 1 after contactor}
+        1: {id: phase2_nach_schuetz, name: Phase 2 nach dem Schütz, name_en: Phase 2 after contactor}
+        2: {id: phase3_nach_schuetz, name: Phase 3 nach dem Schütz, name_en: Phase 3 after contactor}
+        3: {id: phase1_vor_schuetz, name: Phase 1 vor dem Schütz, name_en: Phase 1 before contactor}
+        4: {id: phase2_vor_schuetz, name: Phase 2 vor dem Schütz, name_en: Phase 2 before contactor}
+        5: {id: phase3_vor_schuetz, name: Phase 3 vor dem Schütz, name_en: Phase 3 before contactor}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: input, address: 304, type: string, length: 6, poll: slow, entity_category: diagnostic, device_info: serial_number}
 
     # --- Einstellungen (Holding-Register), nur lesbar -----------------------
-    - {id: zugangskontrolle, name: Zugangskontrolle, register: holding, address: 201, type: uint16, options: {0: Offen, 1: RFID / App nötig, 2: Strompreis / automatisch, 3: Zeitplan}, poll: slow}
-    - {id: kabelverriegelung, name: Kabelverriegelung, register: holding, address: 204, type: uint16, options: {0: Verriegelt solange Fahrzeug verbunden, 1: Nach dem Laden entriegeln, 2: Immer verriegelt}, poll: slow}
-    - {id: strom_maximum, name: Maximaler Strom (absolut), register: holding, address: 211, type: uint16, unit: A, device_class: current, poll: slow}
-    - {id: cloud_deaktiviert, name: Cloud deaktiviert, register: holding, address: 217, type: uint16, options: {0: Cloud aktiv, 1: Cloud deaktiviert}, poll: slow}
-    - {id: ladestrom_gespeichert, name: Ladestrom (dauerhaft gespeichert), register: holding, address: 300, type: uint16, unit: A, device_class: current}
+    - {id: zugangskontrolle, name: Zugangskontrolle, name_en: Access control, register: holding, address: 201, type: uint16, options: {0: Offen, 1: RFID / App nötig, 2: Strompreis / automatisch, 3: Zeitplan}, poll: slow}
+    - {id: kabelverriegelung, name: Kabelverriegelung, name_en: Cable lock, register: holding, address: 204, type: uint16, options: {0: Verriegelt solange Fahrzeug verbunden, 1: Nach dem Laden entriegeln, 2: Immer verriegelt}, poll: slow}
+    - {id: strom_maximum, name: Maximaler Strom (absolut), name_en: Maximum current (absolute), register: holding, address: 211, type: uint16, unit: A, device_class: current, poll: slow}
+    - {id: cloud_deaktiviert, name: Cloud deaktiviert, name_en: Cloud disabled, register: holding, address: 217, type: uint16, options: {0: Cloud aktiv, 1: Cloud deaktiviert}, poll: slow}
+    - {id: ladestrom_gespeichert, name: Ladestrom (dauerhaft gespeichert), name_en: Charging current (stored permanently), register: holding, address: 300, type: uint16, unit: A, device_class: current}
     # Werte 0, 1, 2 (ab Firmware 55.5); Bedeutung steht nicht in der Modbus-Doku
-    - {id: phasenumschaltung, name: Phasenumschaltung (Modus), register: holding, address: 332, type: uint16, poll: slow}
+    - {id: phasenumschaltung, name: Phasenumschaltung (Modus), name_en: Phase switching (mode), register: holding, address: 332, type: uint16, poll: slow}
 
     # --- Schreibbar -----------------------------------------------------------
     - id: ladestrom
       name: Ladestrom (flüchtig)
+      name_en: Charging current (volatile)
       register: holding
       address: 299
       type: uint16
@@ -124,6 +128,7 @@ profile:
         readback: true
     - id: ladefreigabe
       name: Ladefreigabe
+      name_en: Charging enable
       register: holding
       address: 337
       type: uint16

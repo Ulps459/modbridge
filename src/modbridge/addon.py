@@ -134,6 +134,7 @@ def prepare_environment(
     env["MODBRIDGE_CONFIG_DIR"] = str(config_dir)
     env["LOG_LEVEL"] = str(options.get("log_level", "info")).upper()
     env["DRY_RUN"] = "1" if options.get("dry_run", True) else "0"
+    env["MODBRIDGE_LANGUAGE"] = str(options.get("language") or "de")
     env["WEB_MODE"] = "ingress"
     env["WEB_HOST"] = "0.0.0.0"
     env["WEB_PORT"] = str(INGRESS_PORT)

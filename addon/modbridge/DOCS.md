@@ -112,6 +112,7 @@ mitgelieferte Profile mit gleicher `id`.
 |---|---|
 | `log_level` | Detailgrad des Protokolls (`debug`, `info`, `warning`, `error`) |
 | `dry_run` | **Standard: an.** Schreibbefehle werden geprüft und protokolliert, aber nicht auf Geräte geschrieben. |
+| `language` | Sprache der Entitätsnamen in Home Assistant: `de` (Standard) oder `en`. Englisch gilt für Punkte, die im Profil einen englischen Namen haben (`name_en`, auf der Geräteseite „Bezeichnung englisch“); sonst bleibt der deutsche Name. Kennungen, Topics und Auswahltexte ändern sich nicht. Ein Wechsel benennt in Home Assistant nur Entitäten um, deren Namen man dort nicht selbst geändert hat. |
 
 ## Modbus-Proxy: andere Programme lesen mit
 
@@ -230,6 +231,7 @@ Auf der Geräteseite lässt sich je Punkt einstellen:
   braucht. Sie werden weiter abgefragt und stehen in modbridge; in Home Assistant schaltet
   man sie bei Bedarf unter *Einstellungen → Geräte → Entität → aktivieren* ein. Die
   Einstellung wirkt nur für Entitäten, die Home Assistant noch nicht kennt.
+- **Bezeichnung englisch (HA):** Name der Entität, wenn die Option `language` auf `en` steht.
 - In der Profildatei zusätzlich `device_info:` (`sw_version`, `hw_version`,
   `serial_number`) bei Textpunkten: Der gelesene Wert erscheint in der Geräteinfo.
 
@@ -279,7 +281,8 @@ Automationen verwenden; schreibbare Punkte über die üblichen Aktionen (`number
 - Modbus TCP ist unverschlüsselt und kennt keine Anmeldung – nur im eigenen Netz betreiben.
 - Viele Geräte erlauben nur **eine** Modbus-Verbindung. Andere Programme müssen dann über
   den Modbus-Proxy von modbridge lesen; der Proxy schreibt nicht.
-- Oberfläche, Meldungen und Entitätsnamen sind **deutsch**.
+- Oberfläche und Meldungen sind **deutsch**. Entitätsnamen gibt es über die Option
+  `language` auch englisch; Auswahltexte (z. B. Betriebsarten) bleiben deutsch.
 - Unterstützt werden `amd64` und `aarch64` (z. B. Raspberry Pi 4/5 mit 64 Bit).
 - Geschrieben werden nur einzelne Punkte mit Grenzen oder erlaubten Werten; Bitfelder und
   `int8` sind nur lesbar.
@@ -295,6 +298,13 @@ Automationen verwenden; schreibbare Punkte über die üblichen Aktionen (`number
    Gerät „modbridge“ (oder ein nicht gelöschtes Gerät) stehen: dort öffnen und
    **Gerät löschen**.
 5. Das Repository unter **Apps → ⋮ → Repositorys** bei Bedarf wieder austragen.
+
+## Diagnose für Fehlermeldungen
+
+In der Übersicht unter **Diagnose** lässt sich eine Datei mit Zustand und Einrichtung
+herunterladen. Adressen (IP, Hostname, MAC), Namen, Benutzer und Passwörter sind darin
+geschwärzt, Messwerte sind nicht enthalten. Eigene Profile stehen mit ihren Registern
+drin, weil eine Fehlermeldung sie braucht. Vor dem Weitergeben trotzdem kurz durchsehen.
 
 ## Fehlerbehebung
 

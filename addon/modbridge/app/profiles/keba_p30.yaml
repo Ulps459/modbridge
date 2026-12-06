@@ -48,33 +48,36 @@ profile:
   points:
     - id: ladezustand
       name: Ladezustand
+      name_en: Charging state
       register: holding
       address: 1000
       type: uint32
       options: {0: Startet, 1: Nicht bereit, 2: Bereit – wartet auf Fahrzeug, 3: Lädt, 4: Fehler, 5: Unterbrochen}
     - id: kabelzustand
       name: Kabelzustand
+      name_en: Cable state
       register: holding
       address: 1004
       type: uint32
       options: {0: Kein Kabel, 1: Kabel an der Ladestation, 3: Kabel an der Ladestation – verriegelt, 5: Kabel an Ladestation und Fahrzeug, 7: Kabel an Ladestation und Fahrzeug – verriegelt}
     # 0 = kein Fehler; sonst dezimal → hexadezimal lesen (z. B. 262144 = 0x40000 = Fehlergruppe 4)
-    - {id: fehlercode, name: Fehlercode, register: holding, address: 1006, type: uint32}
-    - {id: strom_l1, name: Strom L1, register: holding, address: 1008, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l2, name: Strom L2, register: holding, address: 1010, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l3, name: Strom L3, register: holding, address: 1012, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: seriennummer, name: Seriennummer, register: holding, address: 1014, type: uint32, poll: slow, entity_category: diagnostic}
-    - {id: leistung, name: Ladeleistung, register: holding, address: 1020, type: uint32, scale: 0.001, unit: W, device_class: power, state_class: measurement, precision: 0}
-    - {id: energie_gesamt, name: Energie gesamt, register: holding, address: 1036, type: uint32, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, precision: 3, poll: slow}
-    - {id: spannung_l1, name: Spannung L1, register: holding, address: 1040, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: spannung_l2, name: Spannung L2, register: holding, address: 1042, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: spannung_l3, name: Spannung L3, register: holding, address: 1044, type: uint32, unit: V, device_class: voltage, state_class: measurement}
-    - {id: leistungsfaktor, name: Leistungsfaktor, register: holding, address: 1046, type: uint32, scale: 0.1, unit: "%", device_class: power_factor, state_class: measurement, precision: 1}
-    - {id: ladestrom_maximum, name: Maximaler Ladestrom, register: holding, address: 1100, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1}
-    - {id: strom_hardware_maximum, name: Maximal unterstützter Strom, register: holding, address: 1110, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1, poll: slow}
-    - {id: energie_ladung, name: Energie dieser Ladung, register: holding, address: 1502, type: uint32, scale: 0.0001, unit: kWh, device_class: energy, precision: 3}
+    - {id: fehlercode, name: Fehlercode, name_en: Error code, register: holding, address: 1006, type: uint32}
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, address: 1008, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, address: 1010, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, address: 1012, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, address: 1014, type: uint32, poll: slow, entity_category: diagnostic}
+    - {id: leistung, name: Ladeleistung, name_en: Charging power, register: holding, address: 1020, type: uint32, scale: 0.001, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: energie_gesamt, name: Energie gesamt, name_en: Total energy, register: holding, address: 1036, type: uint32, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, precision: 3, poll: slow}
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, address: 1040, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, address: 1042, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, address: 1044, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: holding, address: 1046, type: uint32, scale: 0.1, unit: "%", device_class: power_factor, state_class: measurement, precision: 1}
+    - {id: ladestrom_maximum, name: Maximaler Ladestrom, name_en: Maximum charging current, register: holding, address: 1100, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1}
+    - {id: strom_hardware_maximum, name: Maximal unterstützter Strom, name_en: Maximum supported current, register: holding, address: 1110, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1, poll: slow}
+    - {id: energie_ladung, name: Energie dieser Ladung, name_en: Energy this charging session, register: holding, address: 1502, type: uint32, scale: 0.0001, unit: kWh, device_class: energy, precision: 3}
     - id: phasenumschaltung_quelle
       name: Phasenumschaltung Quelle
+      name_en: Phase switching source
       register: holding
       address: 1550
       type: uint32
@@ -82,16 +85,18 @@ profile:
       options: {0: Keine, 1: OCPP, 2: REST-API, 3: Modbus TCP, 4: UDP}
     - id: phasenumschaltung_zustand
       name: Phasenumschaltung Zustand
+      name_en: Phase switching state
       register: holding
       address: 1552
       type: uint32
       options: {1: 1-phasig, 3: 3-phasig möglich}
-    - {id: failsafe_strom, name: Failsafe-Strom, register: holding, address: 1600, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1, poll: slow}
-    - {id: failsafe_timeout, name: Failsafe-Timeout, register: holding, address: 1602, type: uint32, unit: s, device_class: duration, poll: slow}
+    - {id: failsafe_strom, name: Failsafe-Strom, name_en: Failsafe current, register: holding, address: 1600, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1, poll: slow}
+    - {id: failsafe_timeout, name: Failsafe-Timeout, name_en: Failsafe timeout, register: holding, address: 1602, type: uint32, unit: s, device_class: duration, poll: slow}
 
     # --- Steuerung: nur schreibbar (write only), kein Rücklesen möglich --------
     - id: ladestrom_vorgabe
       name: Ladestrom-Vorgabe
+      name_en: Charging current setpoint
       register: holding
       address: 5004
       type: uint16
@@ -105,6 +110,7 @@ profile:
         rate_limit: 5s
     - id: ladefreigabe
       name: Ladefreigabe
+      name_en: Charging enable
       register: holding
       address: 5014
       type: uint16

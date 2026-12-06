@@ -183,3 +183,33 @@ def test_device_info_in_every_entity(demo_profile):
     for payload in configs.values():
         assert payload["device"]["serial_number"] == "WP-123"
         assert payload["device"]["sw_version"] == "1.2"
+
+
+def test_english_entity_names(demo_profile):
+    from modbridge.mqtt.discovery import bridge_discovery
+
+    points = [
+        p.model_copy(update={"name_en": "Flow temperature"}) if p.id == "vorlauf_temp" else p
+        for p in demo_profile.points
+    ]
+    profile = demo_profile.model_copy(update={"points": points})
+    german = dict(device_discovery(T, "homeassistant", DEVICE, profile))
+    english = dict(device_discovery(T, "homeassistant", DEVICE, profile, None, "en"))
+
+    assert cfg(german, "sensor", "vorlauf_temp")["name"] == "Vorlauftemperatur"
+    assert cfg(english, "sensor", "vorlauf_temp")["name"] == "Flow temperature"
+    assert cfg(english, "binary_sensor", "diag_connected")["name"] == "Connection"
+    assert cfg(english, "sensor", "diag_errors")["name"] == "Error count"
+    # only names change: same topics, same unique ids -> entities are kept in Home Assistant
+    assert set(german) == set(english)
+    assert all(german[t]["unique_id"] == english[t]["unique_id"] for t in german)
+
+    names = {p["unique_id"]: p["name"] for _, p in bridge_discovery(T, "homeassistant", "en")}
+    assert names["modbridge_bridge_write_lock"] == "Write lock"
+
+
+def test_english_falls_back_to_german_without_translation(demo_profile):
+    points = [p.model_copy(update={"name_en": None}) for p in demo_profile.points]
+    profile = demo_profile.model_copy(update={"points": points})
+    english = dict(device_discovery(T, "homeassistant", DEVICE, profile, None, "en"))
+    assert cfg(english, "sensor", "ruecklauf_temp")["name"] == "Rücklauftemperatur"

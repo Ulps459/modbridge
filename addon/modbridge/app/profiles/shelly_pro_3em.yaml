@@ -41,49 +41,49 @@ profile:
     gap_tolerance: 0
 
   points:
-    - {id: geraetemodell, name: Gerätemodell, register: input, address: 6, type: string, length: 10, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: input, address: 6, type: string, length: 10, poll: slow, entity_category: diagnostic}
 
     # --- Summen und Neutralleiter (EM) --------------------------------------
-    - {id: fehler_l1, name: Messfehler L1, register: input, address: 1002, type: bool, device_class: problem}
-    - {id: fehler_l2, name: Messfehler L2, register: input, address: 1003, type: bool, device_class: problem}
-    - {id: fehler_l3, name: Messfehler L3, register: input, address: 1004, type: bool, device_class: problem}
-    - {id: fehler_n, name: Messfehler Neutralleiter, register: input, address: 1005, type: bool, device_class: problem}
-    - {id: fehler_drehfeld, name: Drehfeldfehler, register: input, address: 1006, type: bool, device_class: problem}
-    - {id: strom_n, name: Strom Neutralleiter, register: input, address: 1007, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_gesamt, name: Strom gesamt, register: input, address: 1011, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: leistung_gesamt, name: Wirkleistung gesamt, register: input, address: 1013, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: scheinleistung_gesamt, name: Scheinleistung gesamt, register: input, address: 1015, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: fehler_l1, name: Messfehler L1, name_en: Measurement error L1, register: input, address: 1002, type: bool, device_class: problem}
+    - {id: fehler_l2, name: Messfehler L2, name_en: Measurement error L2, register: input, address: 1003, type: bool, device_class: problem}
+    - {id: fehler_l3, name: Messfehler L3, name_en: Measurement error L3, register: input, address: 1004, type: bool, device_class: problem}
+    - {id: fehler_n, name: Messfehler Neutralleiter, name_en: Measurement error neutral, register: input, address: 1005, type: bool, device_class: problem}
+    - {id: fehler_drehfeld, name: Drehfeldfehler, name_en: Phase sequence error, register: input, address: 1006, type: bool, device_class: problem}
+    - {id: strom_n, name: Strom Neutralleiter, name_en: Neutral current, register: input, address: 1007, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_gesamt, name: Strom gesamt, name_en: Total current, register: input, address: 1011, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_gesamt, name: Wirkleistung gesamt, name_en: Total active power, register: input, address: 1013, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_gesamt, name: Scheinleistung gesamt, name_en: Total apparent power, register: input, address: 1015, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
 
     # --- Phase A (L1) -------------------------------------------------------
-    - {id: spannung_l1, name: Spannung L1, register: input, address: 1020, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
-    - {id: strom_l1, name: Strom L1, register: input, address: 1022, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: leistung_l1, name: Wirkleistung L1, register: input, address: 1024, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: scheinleistung_l1, name: Scheinleistung L1, register: input, address: 1026, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
-    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, register: input, address: 1028, type: float32, state_class: measurement, precision: 2}
-    - {id: frequenz_l1, name: Frequenz L1, register: input, address: 1033, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: input, address: 1020, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: input, address: 1022, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_l1, name: Wirkleistung L1, name_en: Active power L1, register: input, address: 1024, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_l1, name: Scheinleistung L1, name_en: Apparent power L1, register: input, address: 1026, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, name_en: Power factor L1, register: input, address: 1028, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_l1, name: Frequenz L1, name_en: Frequency L1, register: input, address: 1033, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
 
     # --- Phase B (L2) -------------------------------------------------------
-    - {id: spannung_l2, name: Spannung L2, register: input, address: 1040, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
-    - {id: strom_l2, name: Strom L2, register: input, address: 1042, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: leistung_l2, name: Wirkleistung L2, register: input, address: 1044, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: scheinleistung_l2, name: Scheinleistung L2, register: input, address: 1046, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
-    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, register: input, address: 1048, type: float32, state_class: measurement, precision: 2}
-    - {id: frequenz_l2, name: Frequenz L2, register: input, address: 1053, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: input, address: 1040, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: input, address: 1042, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_l2, name: Wirkleistung L2, name_en: Active power L2, register: input, address: 1044, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_l2, name: Scheinleistung L2, name_en: Apparent power L2, register: input, address: 1046, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, name_en: Power factor L2, register: input, address: 1048, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_l2, name: Frequenz L2, name_en: Frequency L2, register: input, address: 1053, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
 
     # --- Phase C (L3) -------------------------------------------------------
-    - {id: spannung_l3, name: Spannung L3, register: input, address: 1060, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
-    - {id: strom_l3, name: Strom L3, register: input, address: 1062, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: leistung_l3, name: Wirkleistung L3, register: input, address: 1064, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: scheinleistung_l3, name: Scheinleistung L3, register: input, address: 1066, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
-    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, register: input, address: 1068, type: float32, state_class: measurement, precision: 2}
-    - {id: frequenz_l3, name: Frequenz L3, register: input, address: 1073, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: input, address: 1060, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: input, address: 1062, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_l3, name: Wirkleistung L3, name_en: Active power L3, register: input, address: 1064, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_l3, name: Scheinleistung L3, name_en: Apparent power L3, register: input, address: 1066, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, name_en: Power factor L3, register: input, address: 1068, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_l3, name: Frequenz L3, name_en: Frequency L3, register: input, address: 1073, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
 
     # --- Energiezähler (EMData), Dauerzähler in Wh --------------------------
-    - {id: energie_bezug, name: Energie Bezug gesamt, register: input, address: 1162, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: energie_einspeisung, name: Energie Einspeisung gesamt, register: input, address: 1164, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: energie_bezug_l1, name: Energie Bezug L1, register: input, address: 1182, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: energie_einspeisung_l1, name: Energie Einspeisung L1, register: input, address: 1184, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: energie_bezug_l2, name: Energie Bezug L2, register: input, address: 1202, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: energie_einspeisung_l2, name: Energie Einspeisung L2, register: input, address: 1204, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: energie_bezug_l3, name: Energie Bezug L3, register: input, address: 1222, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: energie_einspeisung_l3, name: Energie Einspeisung L3, register: input, address: 1224, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_bezug, name: Energie Bezug gesamt, name_en: Total energy import, register: input, address: 1162, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung, name: Energie Einspeisung gesamt, name_en: Total energy feed-in, register: input, address: 1164, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_bezug_l1, name: Energie Bezug L1, name_en: Energy import L1, register: input, address: 1182, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_l1, name: Energie Einspeisung L1, name_en: Energy feed-in L1, register: input, address: 1184, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_bezug_l2, name: Energie Bezug L2, name_en: Energy import L2, register: input, address: 1202, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_l2, name: Energie Einspeisung L2, name_en: Energy feed-in L2, register: input, address: 1204, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_bezug_l3, name: Energie Bezug L3, name_en: Energy import L3, register: input, address: 1222, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_l3, name: Energie Einspeisung L3, name_en: Energy feed-in L3, register: input, address: 1224, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}

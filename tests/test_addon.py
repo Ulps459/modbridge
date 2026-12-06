@@ -176,3 +176,15 @@ def test_empty_mqtt_host_uses_the_supervisor(supervisor, tmp_path):
     env = {"SUPERVISOR_TOKEN": TOKEN}
     addon.prepare_environment(env, opts, supervisor["url"], tmp_path)
     assert env["MQTT_HOST"] == "core-mosquitto" and env["MQTT_USER"] == "addons"
+
+
+def test_entity_language_option(supervisor, tmp_path):
+    opts = tmp_path / "options.json"
+    opts.write_text('{"mqtt_host": "broker.lan", "language": "en"}', encoding="utf-8")
+    env = {"SUPERVISOR_TOKEN": TOKEN}
+    addon.prepare_environment(env, opts, supervisor["url"], tmp_path)
+    assert env["MODBRIDGE_LANGUAGE"] == "en"
+
+    opts.write_text('{"mqtt_host": "broker.lan"}', encoding="utf-8")  # option missing: German
+    addon.prepare_environment(env, opts, supervisor["url"], tmp_path)
+    assert env["MODBRIDGE_LANGUAGE"] == "de"

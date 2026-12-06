@@ -54,6 +54,8 @@ gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
 - Weboberfläche: Übersicht, Live-Werte, Register-Explorer, Netzwerk-Scanner, Import,
   Audit-Log – Geräte und Register lassen sich dort anlegen und bearbeiten
 - Sicherung und Wiederherstellung von Geräteliste und Profilen
+- Diagnose-Download für Fehlermeldungen, Adressen, Namen und Passwörter geschwärzt
+- Entitätsnamen deutsch oder englisch
 - MQTT wahlweise verschlüsselt (TLS)
 - Optionaler Modbus-Proxy (nur lesend) für weitere Programme
 - Eingebauter Simulator für Entwicklung und Tests

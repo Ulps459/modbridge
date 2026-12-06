@@ -40,24 +40,25 @@ profile:
 
   points:
     # --- Digitaleingänge I1–I8 (Grundgerät; je nach Variante/Erweiterung anpassen)
-    - {id: i1, name: Eingang I1, register: discrete_input, address: 1, type: bool, poll: fast}
-    - {id: i2, name: Eingang I2, register: discrete_input, address: 2, type: bool, poll: fast}
-    - {id: i3, name: Eingang I3, register: discrete_input, address: 3, type: bool, poll: fast}
-    - {id: i4, name: Eingang I4, register: discrete_input, address: 4, type: bool, poll: fast}
-    - {id: i5, name: Eingang I5, register: discrete_input, address: 5, type: bool, poll: fast}
-    - {id: i6, name: Eingang I6, register: discrete_input, address: 6, type: bool, poll: fast}
-    - {id: i7, name: Eingang I7, register: discrete_input, address: 7, type: bool, poll: fast}
-    - {id: i8, name: Eingang I8, register: discrete_input, address: 8, type: bool, poll: fast}
+    - {id: i1, name: Eingang I1, name_en: Input I1, register: discrete_input, address: 1, type: bool, poll: fast}
+    - {id: i2, name: Eingang I2, name_en: Input I2, register: discrete_input, address: 2, type: bool, poll: fast}
+    - {id: i3, name: Eingang I3, name_en: Input I3, register: discrete_input, address: 3, type: bool, poll: fast}
+    - {id: i4, name: Eingang I4, name_en: Input I4, register: discrete_input, address: 4, type: bool, poll: fast}
+    - {id: i5, name: Eingang I5, name_en: Input I5, register: discrete_input, address: 5, type: bool, poll: fast}
+    - {id: i6, name: Eingang I6, name_en: Input I6, register: discrete_input, address: 6, type: bool, poll: fast}
+    - {id: i7, name: Eingang I7, name_en: Input I7, register: discrete_input, address: 7, type: bool, poll: fast}
+    - {id: i8, name: Eingang I8, name_en: Input I8, register: discrete_input, address: 8, type: bool, poll: fast}
 
     # --- Digitalausgänge Q1–Q4 (Grundgerät), nur lesen
-    - {id: q1, name: Ausgang Q1, register: coil, address: 8193, type: bool, poll: fast}
-    - {id: q2, name: Ausgang Q2, register: coil, address: 8194, type: bool, poll: fast}
-    - {id: q3, name: Ausgang Q3, register: coil, address: 8195, type: bool, poll: fast}
-    - {id: q4, name: Ausgang Q4, register: coil, address: 8196, type: bool, poll: fast}
+    - {id: q1, name: Ausgang Q1, name_en: Output Q1, register: coil, address: 8193, type: bool, poll: fast}
+    - {id: q2, name: Ausgang Q2, name_en: Output Q2, register: coil, address: 8194, type: bool, poll: fast}
+    - {id: q3, name: Ausgang Q3, name_en: Output Q3, register: coil, address: 8195, type: bool, poll: fast}
+    - {id: q4, name: Ausgang Q4, name_en: Output Q4, register: coil, address: 8196, type: bool, poll: fast}
 
     # --- Variablenspeicher (Beispiel – Adresse und Bedeutung vom Nutzer)
     - id: vm_beispiel
       name: VM-Wort (TODO)
+      name_en: VM word (TODO)
       register: holding
       address: TODO
       type: int16

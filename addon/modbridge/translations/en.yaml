@@ -15,6 +15,9 @@ configuration:
   mqtt_port:
     name: MQTT port
     description: Only for your own MQTT server, usually 1883.
+  language:
+    name: Entity language
+    description: Language of the entity names in Home Assistant (de or en). English applies to points that have an English name in the profile; the modbridge web interface stays German. Entity IDs do not change.
   mqtt_user:
     name: MQTT user
     description: Only for your own MQTT server; empty if the broker needs no login.

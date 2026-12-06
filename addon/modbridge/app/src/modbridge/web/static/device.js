@@ -31,6 +31,7 @@ async function editPoint(pointId) {
 
   const id = h("input", { required: true, size: 20, pattern: "[a-z0-9_]+", value: raw.id || "", disabled: !!pointId });
   const name = h("input", { required: true, size: 28, value: raw.name || "" });
+  const nameEn = h("input", { size: 28, value: raw.name_en || "", placeholder: "optional" });
   const register = select(REGISTERS, raw.register || "holding");
   const address = h("input", { size: 8, required: !sunspec, disabled: sunspec, value: raw.address ?? "", placeholder: "Zahl oder TODO" });
   const type = select(sunspec ? ["", ...TYPES] : TYPES, raw.type || (sunspec ? "" : "int16"));
@@ -70,7 +71,7 @@ async function editPoint(pointId) {
     refresh();
   };
   const form = h("form", { class: "grid" },
-    MB.field("Bezeichnung", name), MB.field("ID", id),
+    MB.field("Bezeichnung", name), MB.field("ID", id), MB.field("Bezeichnung englisch (HA)", nameEn),
     MB.field("Registertyp", register), MB.field("Adresse", address), MB.field("Datentyp", type),
     MB.field("Länge (Register)", length), MB.field("Faktor (scale)", scale), MB.field("Offset", offset),
     MB.field("Einheit", unit), MB.field("Nachkommastellen", precision),
@@ -90,7 +91,7 @@ async function editPoint(pointId) {
     ev.preventDefault();
     const rw = access.value !== "r";
     const point = {
-      name: name.value.trim(), register: register.value,
+      name: name.value.trim(), name_en: textOrNull(nameEn), register: register.value,
       length: numOrNull(length), scale: numOrNull(scale), offset: numOrNull(offset),
       unit: textOrNull(unit), device_class: textOrNull(deviceClass), state_class: stateClass.value || null,
       entity_category: category.value || null, enabled_by_default: enabled.value === "0" ? false : null,

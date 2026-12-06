@@ -11,7 +11,8 @@ entities – and writes commands back to the devices behind several safety check
 in the network speaks Modbus; Home Assistant, Node-RED, n8n and others only use MQTT.
 
 > **Language:** the web interface, log messages and the in-app documentation are currently
-> German only. This page is a translation of the main README.
+> German only. Entity names in Home Assistant can be switched to English with the app option
+> `language: en`. This page is a translation of the main README.
 
 ![Overview with a device card](docs/uebersicht.jpg)
 
@@ -53,6 +54,8 @@ plant – cause damage to property or injury.
 - Web interface: overview, live values, register explorer, network scanner, import,
   audit log – devices and registers can be created and edited there
 - Backup and restore of the device list and profiles
+- Diagnostics download for bug reports with addresses, names and passwords redacted
+- Entity names in German or English
 - MQTT optionally encrypted (TLS)
 - Optional read-only Modbus proxy for other programs
 - Built-in simulator for development and tests

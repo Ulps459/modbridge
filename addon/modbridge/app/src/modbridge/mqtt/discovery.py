@@ -23,6 +23,24 @@ ORIGIN = {"name": "modbridge", "sw": __version__}
 BRIDGE_IDENTIFIER = "modbridge_bridge"
 DeviceInfo = Mapping[str, str]  # sw_version / hw_version / serial_number read from the device
 
+# names of the entities modbridge adds itself, per language
+TEXTS = {
+    "de": {
+        "connected": "Verbindung",
+        "errors": "Fehlerzähler",
+        "latency": "Latenz",
+        "write_lock": "Schreibschutz",
+        "dry_run": "Dry-Run (Testmodus)",
+    },
+    "en": {
+        "connected": "Connection",
+        "errors": "Error count",
+        "latency": "Latency",
+        "write_lock": "Write lock",
+        "dry_run": "Dry run (test mode)",
+    },
+}
+
 
 def discovery_topic(prefix: str, component: str, device_id: str, object_id: str) -> str:
     return f"{prefix}/{component}/modbridge_{device_id}/{object_id}/config"
@@ -68,6 +86,7 @@ def point_configs(
     profile: Profile,
     point: Point,
     info: DeviceInfo | None = None,
+    language: str = "de",
 ) -> list[tuple[str, str, dict[str, Any]]]:
     """(component, object_id, payload) for one point; several for bitfields."""
     dev = device.id
@@ -87,7 +106,7 @@ def point_configs(
         result = []
         for bit in point.bits.values():
             bit_payload = {
-                "name": bit.name,
+                "name": bit.label(language),
                 "unique_id": f"modbridge_{dev}_{bit.id}",
                 "state_topic": topics.state(dev, bit.id),
                 "payload_on": ON,
@@ -100,7 +119,7 @@ def point_configs(
         return result
 
     payload: dict[str, Any] = {
-        "name": point.name,
+        "name": point.label(language),
         "unique_id": f"modbridge_{dev}_{point.id}",
         "state_topic": topics.state(dev, point.id),
         **common,
@@ -149,9 +168,14 @@ def point_configs(
 
 
 def diagnostic_configs(
-    topics: Topics, device: DeviceConfig, profile: Profile, info: DeviceInfo | None = None
+    topics: Topics,
+    device: DeviceConfig,
+    profile: Profile,
+    info: DeviceInfo | None = None,
+    language: str = "de",
 ) -> list[tuple[str, str, dict[str, Any]]]:
     dev = device.id
+    text = TEXTS[language]
     common = {
         "device": _device_block(device, profile, info),
         "origin": ORIGIN,
@@ -165,7 +189,7 @@ def diagnostic_configs(
             "binary_sensor",
             "diag_connected",
             {
-                "name": "Verbindung",
+                "name": text["connected"],
                 "unique_id": f"modbridge_{dev}_diag_connected",
                 "device_class": "connectivity",
                 "value_template": "{{ 'ON' if value_json.connected else 'OFF' }}",
@@ -178,7 +202,7 @@ def diagnostic_configs(
             "sensor",
             "diag_errors",
             {
-                "name": "Fehlerzähler",
+                "name": text["errors"],
                 "unique_id": f"modbridge_{dev}_diag_errors",
                 "value_template": "{{ value_json.errors }}",
                 "state_class": "total_increasing",
@@ -190,7 +214,7 @@ def diagnostic_configs(
             "sensor",
             "diag_latency",
             {
-                "name": "Latenz",
+                "name": text["latency"],
                 "unique_id": f"modbridge_{dev}_diag_latency",
                 "value_template": "{{ value_json.latency_ms }}",
                 "unit_of_measurement": "ms",
@@ -208,22 +232,27 @@ def device_discovery(
     device: DeviceConfig,
     profile: Profile,
     info: DeviceInfo | None = None,
+    language: str = "de",
 ) -> list[tuple[str, dict[str, Any]]]:
     """All discovery messages (topic, payload) for one device.
 
     `info`: firmware / serial number read from the device (points with `device_info`).
+    `language`: "de" or "en" for the entity names; ids and topics never depend on it.
     """
     configs = []
     for point in profile.points:
         if point.is_todo:
             continue
-        configs.extend(point_configs(topics, device, profile, point, info))
-    configs.extend(diagnostic_configs(topics, device, profile, info))
+        configs.extend(point_configs(topics, device, profile, point, info, language))
+    configs.extend(diagnostic_configs(topics, device, profile, info, language))
     return [(discovery_topic(prefix, c, device.id, oid), payload) for c, oid, payload in configs]
 
 
-def bridge_discovery(topics: Topics, prefix: str) -> list[tuple[str, dict[str, Any]]]:
+def bridge_discovery(
+    topics: Topics, prefix: str, language: str = "de"
+) -> list[tuple[str, dict[str, Any]]]:
     """The gateway itself as HA device: write lock switch and dry-run indicator."""
+    text = TEXTS[language]
     device = {
         "identifiers": [BRIDGE_IDENTIFIER],
         "name": "modbridge",
@@ -236,7 +265,7 @@ def bridge_discovery(topics: Topics, prefix: str) -> list[tuple[str, dict[str, A
         (
             f"{prefix}/switch/modbridge_bridge/write_lock/config",
             {
-                "name": "Schreibschutz",
+                "name": text["write_lock"],
                 "unique_id": "modbridge_bridge_write_lock",
                 "state_topic": topics.write_lock,
                 "command_topic": topics.write_lock_command,
@@ -252,7 +281,7 @@ def bridge_discovery(topics: Topics, prefix: str) -> list[tuple[str, dict[str, A
         (
             f"{prefix}/binary_sensor/modbridge_bridge/dry_run/config",
             {
-                "name": "Dry-Run (Testmodus)",
+                "name": text["dry_run"],
                 "unique_id": "modbridge_bridge_dry_run",
                 "state_topic": topics.dry_run,
                 "payload_on": ON,

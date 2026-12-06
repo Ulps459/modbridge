@@ -50,42 +50,43 @@ profile:
 
   points:
     # --- Modell 1: Common -------------------------------------------------
-    - {id: hersteller, name: Hersteller, register: holding, sunspec_model: 1, field: Mn, poll: slow, entity_category: diagnostic}
-    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
-    - {id: firmware, name: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow, entity_category: diagnostic, device_info: sw_version}
-    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
+    - {id: hersteller, name: Hersteller, name_en: Manufacturer, register: holding, sunspec_model: 1, field: Mn, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
+    - {id: firmware, name: Firmware, name_en: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
 
     # --- Modell 113: Wechselrichter dreiphasig (float) --------------------
-    - {id: ac_leistung, name: AC-Leistung, register: holding, sunspec_model: 113, field: W,
+    - {id: ac_leistung, name: AC-Leistung, name_en: AC power, register: holding, sunspec_model: 113, field: W,
        device_class: power, state_class: measurement, poll: fast, precision: 0}
-    - {id: ac_strom, name: AC-Strom gesamt, register: holding, sunspec_model: 113, field: A,
+    - {id: ac_strom, name: AC-Strom gesamt, name_en: Total AC current, register: holding, sunspec_model: 113, field: A,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l1, name: Strom L1, register: holding, sunspec_model: 113, field: AphA,
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, sunspec_model: 113, field: AphA,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l2, name: Strom L2, register: holding, sunspec_model: 113, field: AphB,
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, sunspec_model: 113, field: AphB,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: strom_l3, name: Strom L3, register: holding, sunspec_model: 113, field: AphC,
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, sunspec_model: 113, field: AphC,
        device_class: current, state_class: measurement, precision: 2}
-    - {id: spannung_l1, name: Spannung L1, register: holding, sunspec_model: 113, field: PhVphA,
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, sunspec_model: 113, field: PhVphA,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: spannung_l2, name: Spannung L2, register: holding, sunspec_model: 113, field: PhVphB,
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, sunspec_model: 113, field: PhVphB,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: spannung_l3, name: Spannung L3, register: holding, sunspec_model: 113, field: PhVphC,
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, sunspec_model: 113, field: PhVphC,
        device_class: voltage, state_class: measurement, precision: 1}
-    - {id: frequenz, name: Netzfrequenz, register: holding, sunspec_model: 113, field: Hz,
+    - {id: frequenz, name: Netzfrequenz, name_en: Grid frequency, register: holding, sunspec_model: 113, field: Hz,
        device_class: frequency, state_class: measurement, precision: 2}
-    - {id: scheinleistung, name: Scheinleistung, register: holding, sunspec_model: 113, field: VA,
+    - {id: scheinleistung, name: Scheinleistung, name_en: Apparent power, register: holding, sunspec_model: 113, field: VA,
        device_class: apparent_power, state_class: measurement, precision: 0}
-    - {id: blindleistung, name: Blindleistung, register: holding, sunspec_model: 113, field: VAr,
+    - {id: blindleistung, name: Blindleistung, name_en: Reactive power, register: holding, sunspec_model: 113, field: VAr,
        device_class: reactive_power, state_class: measurement, precision: 0}
-    - {id: leistungsfaktor, name: Leistungsfaktor, register: holding, sunspec_model: 113, field: PF,
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: holding, sunspec_model: 113, field: PF,
        state_class: measurement, precision: 2}
-    - {id: energie_gesamt, name: Erzeugte Energie gesamt, register: holding, sunspec_model: 113,
+    - {id: energie_gesamt, name: Erzeugte Energie gesamt, name_en: Total energy produced, register: holding, sunspec_model: 113,
        field: WH, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
-    - {id: dc_leistung, name: DC-Leistung gesamt, register: holding, sunspec_model: 113, field: DCW,
+    - {id: dc_leistung, name: DC-Leistung gesamt, name_en: Total DC power, register: holding, sunspec_model: 113, field: DCW,
        device_class: power, state_class: measurement, precision: 0}
     - id: betriebszustand
       name: Betriebszustand
+      name_en: Operating state
       register: holding
       sunspec_model: 113
       field: St
@@ -93,52 +94,53 @@ profile:
                 6: Schaltet ab, 7: Fehler, 8: Standby}
 
     # --- Modell 120: Leistungsschild --------------------------------------
-    - {id: nennleistung, name: Nennleistung, register: holding, sunspec_model: 120, field: WRtg,
+    - {id: nennleistung, name: Nennleistung, name_en: Rated power, register: holding, sunspec_model: 120, field: WRtg,
        device_class: power, poll: slow}
 
     # --- Modell 124: Speicher (nur mit Batterie) --------------------------
-    - {id: batterie_ladezustand, name: Batterie-Ladezustand, register: holding, sunspec_model: 124,
+    - {id: batterie_ladezustand, name: Batterie-Ladezustand, name_en: Battery state of charge, register: holding, sunspec_model: 124,
        field: ChaState, unit: "%", device_class: battery, state_class: measurement, precision: 1}
     - id: batterie_status
       name: Batterie-Status
+      name_en: Battery status
       register: holding
       sunspec_model: 124
       field: ChaSt
       options: {1: Nicht verfügbar, 2: Leer, 3: Entlädt, 4: Lädt, 5: Voll, 6: Halten, 7: Test}
-    - {id: batterie_leistung_max, name: Batterie Bezugsleistung (WChaMax), register: holding,
+    - {id: batterie_leistung_max, name: Batterie Bezugsleistung (WChaMax), name_en: Battery reference power (WChaMax), register: holding,
        sunspec_model: 124, field: WChaMax, device_class: power, poll: slow}
-    - {id: batterie_mindestreserve, name: Batterie Mindestladestand, register: holding,
+    - {id: batterie_mindestreserve, name: Batterie Mindestladestand, name_en: Battery minimum state of charge, register: holding,
        sunspec_model: 124, field: MinRsvPct, unit: "%", poll: slow, precision: 1}
 
     # --- Modell 160: DC-Eingänge (ein Block je Eingang) -------------------
-    - {id: mpp1_leistung, name: MPP1 Leistung, register: holding, sunspec_model: 160,
+    - {id: mpp1_leistung, name: MPP1 Leistung, name_en: MPP1 power, register: holding, sunspec_model: 160,
        sunspec_index: 1, field: DCW, device_class: power, state_class: measurement, precision: 0}
-    - {id: mpp1_spannung, name: MPP1 Spannung, register: holding, sunspec_model: 160,
+    - {id: mpp1_spannung, name: MPP1 Spannung, name_en: MPP1 voltage, register: holding, sunspec_model: 160,
        sunspec_index: 1, field: DCV, device_class: voltage, state_class: measurement, precision: 1}
-    - {id: mpp1_strom, name: MPP1 Strom, register: holding, sunspec_model: 160,
+    - {id: mpp1_strom, name: MPP1 Strom, name_en: MPP1 current, register: holding, sunspec_model: 160,
        sunspec_index: 1, field: DCA, device_class: current, state_class: measurement, precision: 2}
-    - {id: mpp1_energie, name: MPP1 Energie gesamt, register: holding, sunspec_model: 160,
+    - {id: mpp1_energie, name: MPP1 Energie gesamt, name_en: MPP1 total energy, register: holding, sunspec_model: 160,
        sunspec_index: 1, field: DCWH, device_class: energy, state_class: total_increasing,
        poll: slow}
-    - {id: mpp2_leistung, name: MPP2 Leistung, register: holding, sunspec_model: 160,
+    - {id: mpp2_leistung, name: MPP2 Leistung, name_en: MPP2 power, register: holding, sunspec_model: 160,
        sunspec_index: 2, field: DCW, device_class: power, state_class: measurement, precision: 0}
-    - {id: mpp2_spannung, name: MPP2 Spannung, register: holding, sunspec_model: 160,
+    - {id: mpp2_spannung, name: MPP2 Spannung, name_en: MPP2 voltage, register: holding, sunspec_model: 160,
        sunspec_index: 2, field: DCV, device_class: voltage, state_class: measurement, precision: 1}
-    - {id: mpp2_strom, name: MPP2 Strom, register: holding, sunspec_model: 160,
+    - {id: mpp2_strom, name: MPP2 Strom, name_en: MPP2 current, register: holding, sunspec_model: 160,
        sunspec_index: 2, field: DCA, device_class: current, state_class: measurement, precision: 2}
-    - {id: mpp2_energie, name: MPP2 Energie gesamt, register: holding, sunspec_model: 160,
+    - {id: mpp2_energie, name: MPP2 Energie gesamt, name_en: MPP2 total energy, register: holding, sunspec_model: 160,
        sunspec_index: 2, field: DCWH, device_class: energy, state_class: total_increasing,
        poll: slow}
     # Nur mit Speicher: Block 3 = Laden, Block 4 = Entladen
-    - {id: batterie_ladeleistung, name: Batterie Ladeleistung, register: holding,
+    - {id: batterie_ladeleistung, name: Batterie Ladeleistung, name_en: Battery charging power, register: holding,
        sunspec_model: 160, sunspec_index: 3, field: DCW, device_class: power,
        state_class: measurement, poll: fast, precision: 0}
-    - {id: batterie_entladeleistung, name: Batterie Entladeleistung, register: holding,
+    - {id: batterie_entladeleistung, name: Batterie Entladeleistung, name_en: Battery discharging power, register: holding,
        sunspec_model: 160, sunspec_index: 4, field: DCW, device_class: power,
        state_class: measurement, poll: fast, precision: 0}
-    - {id: batterie_energie_geladen, name: Batterie Energie geladen, register: holding,
+    - {id: batterie_energie_geladen, name: Batterie Energie geladen, name_en: Battery energy charged, register: holding,
        sunspec_model: 160, sunspec_index: 3, field: DCWH, device_class: energy,
        state_class: total_increasing, poll: slow}
-    - {id: batterie_energie_entladen, name: Batterie Energie entladen, register: holding,
+    - {id: batterie_energie_entladen, name: Batterie Energie entladen, name_en: Battery energy discharged, register: holding,
        sunspec_model: 160, sunspec_index: 4, field: DCWH, device_class: energy,
        state_class: total_increasing, poll: slow}

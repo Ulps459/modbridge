@@ -48,49 +48,49 @@ profile:
 
   points:
     # --- Temperaturen (Input-Register, s16, Faktor 10) ----------------------
-    - {id: aussentemperatur, name: Außentemperatur (BT1), register: input, address: 1, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: vorlauf, name: Vorlauf (BT2), register: input, address: 5, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: ruecklauf, name: Rücklauf (BT3), register: input, address: 7, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: warmwasser_oben, name: Warmwasser oben (BT7), register: input, address: 8, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: warmwasser_ladung, name: Warmwasser Bereitung (BT6), register: input, address: 9, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: sole_ein, name: Sole ein (BT10), register: input, address: 10, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: sole_aus, name: Sole aus (BT11), register: input, address: 11, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: kondensator_vorlauf, name: Kondensator Vorlauf (BT12), register: input, address: 12, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: heissgas, name: Heißgas (BT14), register: input, address: 13, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: fluessigkeitsleitung, name: Flüssigkeitsleitung (BT15), register: input, address: 14, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: sauggas, name: Sauggas (BT17), register: input, address: 16, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: raumtemperatur_1, name: Raumtemperatur 1 (BT50), register: input, address: 26, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: vorlauf_extern, name: Externer Vorlauf (BT25), register: input, address: 39, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: verdichterfuehler, name: Verdichterfühler (EB100-BT29), register: input, address: 86, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: vorlauf_soll, name: Berechneter Vorlauf, register: input, address: 1017, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
-    - {id: vorlauf_soll_kuehlung, name: Berechneter Vorlauf Kühlung, register: input, address: 1567, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: aussentemperatur, name: Außentemperatur (BT1), name_en: Outdoor temperature (BT1), register: input, address: 1, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: vorlauf, name: Vorlauf (BT2), name_en: Flow (BT2), register: input, address: 5, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: ruecklauf, name: Rücklauf (BT3), name_en: Return (BT3), register: input, address: 7, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: warmwasser_oben, name: Warmwasser oben (BT7), name_en: Hot water top (BT7), register: input, address: 8, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: warmwasser_ladung, name: Warmwasser Bereitung (BT6), name_en: Hot water charging (BT6), register: input, address: 9, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: sole_ein, name: Sole ein (BT10), name_en: Brine in (BT10), register: input, address: 10, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: sole_aus, name: Sole aus (BT11), name_en: Brine out (BT11), register: input, address: 11, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: kondensator_vorlauf, name: Kondensator Vorlauf (BT12), name_en: Condenser flow (BT12), register: input, address: 12, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: heissgas, name: Heißgas (BT14), name_en: Hot gas (BT14), register: input, address: 13, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: fluessigkeitsleitung, name: Flüssigkeitsleitung (BT15), name_en: Liquid line (BT15), register: input, address: 14, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: sauggas, name: Sauggas (BT17), name_en: Suction gas (BT17), register: input, address: 16, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: raumtemperatur_1, name: Raumtemperatur 1 (BT50), name_en: Room temperature 1 (BT50), register: input, address: 26, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: vorlauf_extern, name: Externer Vorlauf (BT25), name_en: External flow (BT25), register: input, address: 39, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: verdichterfuehler, name: Verdichterfühler (EB100-BT29), name_en: Compressor sensor (EB100-BT29), register: input, address: 86, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: vorlauf_soll, name: Berechneter Vorlauf, name_en: Calculated flow temperature, register: input, address: 1017, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: vorlauf_soll_kuehlung, name: Berechneter Vorlauf Kühlung, name_en: Calculated flow temperature cooling, register: input, address: 1567, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
 
     # --- Verdichter und Pumpen ----------------------------------------------
-    - {id: verdichterfrequenz, name: Verdichterfrequenz, register: input, address: 1046, type: uint16, scale: 0.1, unit: Hz, device_class: frequency, state_class: measurement, precision: 1}
-    - {id: verdichterstarts, name: Verdichterstarts, register: input, address: 1083, type: int32, state_class: total_increasing, poll: slow}
-    - {id: verdichter_status, name: Verdichter, register: input, address: 1100, type: uint16, options: {0: Aus, 1: Ein}}
-    - {id: heizkreispumpe, name: Heizkreispumpe Drehzahl (GP1), register: input, address: 1102, type: uint16, unit: "%", state_class: measurement}
-    - {id: solepumpe, name: Solepumpe Drehzahl (GP2), register: input, address: 1104, type: uint16, unit: "%", state_class: measurement}
-    - {id: durchfluss, name: Durchfluss (BF1), register: input, address: 40, type: int16, scale: 0.1, unit: l/min, state_class: measurement, precision: 1}
+    - {id: verdichterfrequenz, name: Verdichterfrequenz, name_en: Compressor frequency, register: input, address: 1046, type: uint16, scale: 0.1, unit: Hz, device_class: frequency, state_class: measurement, precision: 1}
+    - {id: verdichterstarts, name: Verdichterstarts, name_en: Compressor starts, register: input, address: 1083, type: int32, state_class: total_increasing, poll: slow}
+    - {id: verdichter_status, name: Verdichter, name_en: Compressor, register: input, address: 1100, type: uint16, options: {0: Aus, 1: Ein}}
+    - {id: heizkreispumpe, name: Heizkreispumpe Drehzahl (GP1), name_en: Heating circuit pump speed (GP1), register: input, address: 1102, type: uint16, unit: "%", state_class: measurement}
+    - {id: solepumpe, name: Solepumpe Drehzahl (GP2), name_en: Brine pump speed (GP2), register: input, address: 1104, type: uint16, unit: "%", state_class: measurement}
+    - {id: durchfluss, name: Durchfluss (BF1), name_en: Flow rate (BF1), register: input, address: 40, type: int16, scale: 0.1, unit: l/min, state_class: measurement, precision: 1}
 
     # --- Strom, Energie, Betrieb --------------------------------------------
-    - {id: strom_be1, name: Strom BE1, register: input, address: 50, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: strom_be2, name: Strom BE2, register: input, address: 48, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: strom_be3, name: Strom BE3, register: input, address: 46, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
-    - {id: energiezaehler_be7, name: Impuls-Energiezähler (BE7/BF3), register: input, address: 396, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
-    - {id: energiezaehler_be6, name: Impuls-Energiezähler (BE6/BF2), register: input, address: 398, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
-    - {id: laufzeit_zusatzheizung, name: Laufzeit Zusatzheizung, register: input, address: 1025, type: int32, scale: 0.1, unit: h, device_class: duration, state_class: total_increasing, poll: slow, precision: 1}
-    - {id: betriebsprioritaet, name: Betriebspriorität, register: input, address: 1028, type: uint16, options: {10: Aus, 20: Warmwasser, 30: Heizung, 40: Pool, 60: Kühlung}}
-    - {id: zusatzheizung_stufen, name: Zusatzheizung Stufen, register: input, address: 1029, type: uint16, state_class: measurement}
+    - {id: strom_be1, name: Strom BE1, name_en: Current BE1, register: input, address: 50, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: strom_be2, name: Strom BE2, name_en: Current BE2, register: input, address: 48, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: strom_be3, name: Strom BE3, name_en: Current BE3, register: input, address: 46, type: uint32, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: energiezaehler_be7, name: Impuls-Energiezähler (BE7/BF3), name_en: Pulse energy meter (BE7/BF3), register: input, address: 396, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: energiezaehler_be6, name: Impuls-Energiezähler (BE6/BF2), name_en: Pulse energy meter (BE6/BF2), register: input, address: 398, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: laufzeit_zusatzheizung, name: Laufzeit Zusatzheizung, name_en: Auxiliary heater runtime, register: input, address: 1025, type: int32, scale: 0.1, unit: h, device_class: duration, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: betriebsprioritaet, name: Betriebspriorität, name_en: Operating priority, register: input, address: 1028, type: uint16, options: {10: Aus, 20: Warmwasser, 30: Heizung, 40: Pool, 60: Kühlung}}
+    - {id: zusatzheizung_stufen, name: Zusatzheizung Stufen, name_en: Auxiliary heater steps, register: input, address: 1029, type: uint16, state_class: measurement}
 
     # --- Einstellwerte (Holding-Register, hier nur lesbar) ------------------
-    - {id: gradminuten, name: Gradminuten, register: holding, address: 18, type: int16, scale: 0.1, state_class: measurement, precision: 1}
-    - {id: gradminuten_kuehlung, name: Gradminuten Kühlung, register: holding, address: 20, type: int16, state_class: measurement}
-    - {id: heizkurve, name: Heizkurve, register: holding, address: 26, type: int16, poll: slow}
-    - {id: parallelverschiebung, name: Parallelverschiebung Heizkurve, register: holding, address: 30, type: int16, poll: slow}
-    - {id: vorlauf_min, name: Vorlauf min., register: holding, address: 34, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1}
-    - {id: vorlauf_max, name: Vorlauf max., register: holding, address: 38, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1}
-    - {id: warmwasserbedarf, name: Warmwasserbedarf, register: holding, address: 56, type: int16, poll: slow, options: {0: Klein, 1: Mittel, 2: Groß, 3: Smart Control}}
-    - {id: gradminuten_start_zusatzheizung, name: Gradminuten Start Zusatzheizung, register: holding, address: 97, type: int16, poll: slow}
-    - {id: gradminuten_start_verdichter, name: Gradminuten Start Verdichter, register: holding, address: 159, type: int16, poll: slow}
-    - {id: betriebsmodus, name: Betriebsmodus, register: holding, address: 237, type: uint16, options: {0: Auto, 1: Manuell, 2: Nur Zusatzheizung}}
+    - {id: gradminuten, name: Gradminuten, name_en: Degree minutes, register: holding, address: 18, type: int16, scale: 0.1, state_class: measurement, precision: 1}
+    - {id: gradminuten_kuehlung, name: Gradminuten Kühlung, name_en: Degree minutes cooling, register: holding, address: 20, type: int16, state_class: measurement}
+    - {id: heizkurve, name: Heizkurve, name_en: Heating curve, register: holding, address: 26, type: int16, poll: slow}
+    - {id: parallelverschiebung, name: Parallelverschiebung Heizkurve, name_en: Heating curve offset, register: holding, address: 30, type: int16, poll: slow}
+    - {id: vorlauf_min, name: Vorlauf min., name_en: Flow min., register: holding, address: 34, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1}
+    - {id: vorlauf_max, name: Vorlauf max., name_en: Flow max., register: holding, address: 38, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1}
+    - {id: warmwasserbedarf, name: Warmwasserbedarf, name_en: Hot water demand, register: holding, address: 56, type: int16, poll: slow, options: {0: Klein, 1: Mittel, 2: Groß, 3: Smart Control}}
+    - {id: gradminuten_start_zusatzheizung, name: Gradminuten Start Zusatzheizung, name_en: Degree minutes start auxiliary heater, register: holding, address: 97, type: int16, poll: slow}
+    - {id: gradminuten_start_verdichter, name: Gradminuten Start Verdichter, name_en: Degree minutes start compressor, register: holding, address: 159, type: int16, poll: slow}
+    - {id: betriebsmodus, name: Betriebsmodus, name_en: Operating mode, register: holding, address: 237, type: uint16, options: {0: Auto, 1: Manuell, 2: Nur Zusatzheizung}}

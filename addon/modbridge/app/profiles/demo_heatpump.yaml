@@ -23,6 +23,7 @@ profile:
     # --- Messwerte (Input-Register) ---------------------------------------
     - id: aussen_temp
       name: Außentemperatur
+      name_en: Outdoor temperature
       register: input
       address: 0
       type: int16
@@ -35,6 +36,7 @@ profile:
 
     - id: vorlauf_temp
       name: Vorlauftemperatur
+      name_en: Flow temperature
       register: input
       address: 1
       type: int16
@@ -47,6 +49,7 @@ profile:
 
     - id: ruecklauf_temp
       name: Rücklauftemperatur
+      name_en: Return temperature
       register: input
       address: 2
       type: int16
@@ -59,6 +62,7 @@ profile:
 
     - id: warmwasser_temp
       name: Warmwassertemperatur
+      name_en: Hot water temperature
       register: input
       address: 3
       type: int16
@@ -71,6 +75,7 @@ profile:
 
     - id: hochdruck
       name: Hochdruck
+      name_en: High pressure
       register: input
       address: 5
       type: uint16
@@ -83,6 +88,7 @@ profile:
 
     - id: el_leistung
       name: Elektrische Leistung
+      name_en: Electrical power
       register: input
       address: 10
       type: uint16
@@ -93,6 +99,7 @@ profile:
 
     - id: th_leistung
       name: Thermische Leistung
+      name_en: Thermal power
       register: input
       address: 12
       type: float32
@@ -104,6 +111,7 @@ profile:
 
     - id: betriebsstunden
       name: Betriebsstunden Verdichter
+      name_en: Compressor operating hours
       register: input
       address: 14
       type: uint32
@@ -114,6 +122,7 @@ profile:
 
     - id: energie_el
       name: Elektrische Energie gesamt
+      name_en: Total electrical energy
       register: input
       address: 16
       type: uint64
@@ -126,6 +135,7 @@ profile:
 
     - id: betriebszustand
       name: Betriebszustand
+      name_en: Operating state
       register: input
       address: 30
       type: uint16
@@ -134,18 +144,20 @@ profile:
 
     - id: stoerung_bits
       name: Störmeldungen
+      name_en: Fault messages
       register: input
       address: 31
       type: bitfield
       poll: normal
       bits:
-        0: {id: hd_stoerung, name: Hochdruckstörung, device_class: problem}
-        1: {id: nd_stoerung, name: Niederdruckstörung, device_class: problem}
-        2: {id: fuehler_stoerung, name: Fühlerstörung, device_class: problem}
-        3: {id: durchfluss_ok, name: Durchfluss in Ordnung, invert: true}
+        0: {id: hd_stoerung, name: Hochdruckstörung, name_en: High-pressure fault, device_class: problem}
+        1: {id: nd_stoerung, name: Niederdruckstörung, name_en: Low-pressure fault, device_class: problem}
+        2: {id: fuehler_stoerung, name: Fühlerstörung, name_en: Sensor fault, device_class: problem}
+        3: {id: durchfluss_ok, name: Durchfluss in Ordnung, name_en: Flow OK, invert: true}
 
     - id: seriennummer
       name: Seriennummer
+      name_en: Serial number
       register: input
       address: 40
       type: string
@@ -157,6 +169,7 @@ profile:
     # Beispiel für eine noch unbekannte Adresse: wird geladen, aber übersprungen.
     - id: verdichter_drehzahl
       name: Verdichterdrehzahl
+      name_en: Compressor speed
       register: input
       address: TODO
       type: uint16
@@ -165,6 +178,7 @@ profile:
     # --- Einstellungen (Holding-Register) ---------------------------------
     - id: betriebsart
       name: Betriebsart
+      name_en: Operating mode
       register: holding
       address: 100
       type: uint16
@@ -177,6 +191,7 @@ profile:
 
     - id: heiz_sollwert
       name: Heizungs-Sollwert
+      name_en: Heating setpoint
       register: holding
       address: 101
       type: int16
@@ -192,6 +207,7 @@ profile:
 
     - id: ww_sollwert
       name: Warmwasser-Sollwert
+      name_en: Hot water setpoint
       register: holding
       address: 102
       type: int16
@@ -207,6 +223,7 @@ profile:
 
     - id: heizkurve
       name: Heizkurve Steilheit
+      name_en: Heating curve slope
       register: holding
       address: 103
       type: uint16
@@ -219,6 +236,7 @@ profile:
 
     - id: evu_sperre
       name: EVU-Sperre
+      name_en: Utility lockout
       register: holding
       address: 110
       type: bool
@@ -228,6 +246,7 @@ profile:
 
     - id: firmware
       name: Firmware-Version
+      name_en: Firmware version
       register: holding
       address: 120
       type: uint32
@@ -238,6 +257,7 @@ profile:
     # Gerätelogik überwacht. In HA nur als Sensor sichtbar.
     - id: watchdog_zaehler
       name: Watchdog-Zähler
+      name_en: Watchdog counter
       register: holding
       address: 130
       type: uint16
@@ -252,6 +272,7 @@ profile:
     # --- Bits (Coils / Discrete Inputs) -----------------------------------
     - id: ww_boost
       name: Warmwasser-Boost
+      name_en: Hot water boost
       register: coil
       address: 0
       type: bool
@@ -259,6 +280,7 @@ profile:
 
     - id: verdichter_laeuft
       name: Verdichter läuft
+      name_en: Compressor running
       register: discrete_input
       address: 0
       type: bool
@@ -266,6 +288,7 @@ profile:
 
     - id: abtauung_aktiv
       name: Abtauung aktiv
+      name_en: Defrost active
       register: discrete_input
       address: 1
       type: bool

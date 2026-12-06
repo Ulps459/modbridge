@@ -40,6 +40,7 @@ profile:
       poll: normal                    # Poll-Klasse aus devices.yaml (fast/normal/slow)
       precision: 1                    # Nachkommastellen
       # Optional für Home Assistant:
+      # name_en: Example temperature  # Entitätsname bei Option language: en
       # entity_category: diagnostic   # diagnostic | config (config nur bei schreibbaren Punkten)
       # enabled_by_default: false     # Entität ist aus, bis man sie in HA einschaltet
       # device_info: serial_number    # nur Textpunkte: sw_version | hw_version | serial_number

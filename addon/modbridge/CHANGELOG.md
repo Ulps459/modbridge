@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.13.0
+
+- **Diagnose herunterladen** (Übersicht): Zustand und Einrichtung als Datei für
+  Fehlermeldungen. Adressen, Namen, Benutzer und Passwörter sind geschwärzt, Messwerte
+  sind nicht enthalten.
+- **Entitätsnamen auf Englisch:** neue Option `language` (`de`/`en`). Punkte können einen
+  englischen Namen bekommen (`name_en`, auf der Geräteseite „Bezeichnung englisch“); die
+  mitgelieferten Profile bringen ihn mit. Kennungen und Topics ändern sich nicht.
+- Intern: strenge Typprüfung und Testabdeckung von 95 %, beides wird auf GitHub bei jedem
+  Hochladen geprüft.
+
 ## 0.12.0
 
 Angleichung an die Qualitätsregeln von Home Assistant (soweit sie auf eine App passen).
