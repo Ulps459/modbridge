@@ -102,7 +102,7 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-@pytest.mark.parametrize("pid", ["kostal_ksem", "weider_wp"])
+@pytest.mark.parametrize("pid", ["kostal_ksem", "weider_wp", "mennekes_ecu", "komfovent_c6"])
 async def test_profile_blocks_readable_in_simulator(pid):
     profile = _load(pid)
     device = SimulatedDevice(profile, seed=3)
@@ -123,7 +123,8 @@ async def test_profile_blocks_readable_in_simulator(pid):
                 rr = await client.read_holding_registers(b.start, count=b.count, device_id=unit)
                 assert not rr.isError(), (pid, b.start, rr)
                 for pt in b.points:
-                    decode_point(pt, profile.defaults, b.slice_for(pt, 0, rr.registers))
+                    base = profile.defaults.address_base
+                    decode_point(pt, profile.defaults, b.slice_for(pt, base, rr.registers))
                     decoded += 1
         assert decoded == len(profile.active_points)
     finally:
@@ -326,3 +327,47 @@ async def test_fronius_profiles_read_a_simulated_float_device(pid, models, power
         await client.close()
         with contextlib.suppress(Exception):
             await server.shutdown()
+
+
+# --- MENNEKES/Bender, Komfovent (from manufacturer documents, not verified on a device) ---
+
+
+def test_mennekes_ecu_writes_only_the_hems_current_limit():
+    p = _load("mennekes_ecu")
+    assert (p.defaults.byte_order, p.defaults.word_order) == ("big", "big")  # spec, chapter 3
+    assert all(pt.register_type.value == "holding" for pt in p.points)
+    rw = [pt for pt in p.points if pt.access == "rw"]
+    assert [pt.id for pt in rw] == ["hems_stromgrenze"]
+    hems = rw[0]
+    assert (hems.address, hems.write.min, hems.write.max, hems.write.readback) == (
+        1000,
+        0,
+        32,
+        True,
+    )
+    expected = {
+        "ladepunkt_status": 104,
+        "fahrzeugstatus": 122,
+        "energie_l1": 200,
+        "strom_l3": 216,
+        "energie_gesamt": 218,
+        "spannung_l3": 226,
+        "signalisierter_strom": 706,
+        "geladene_energie": 716,
+    }
+    assert {k: _addr(p, k) for k in expected} == expected
+    # error codes (own byte order) and IdTag registers are left out
+    assert not any(105 <= pt.address <= 112 or pt.address >= 1110 for pt in p.points)
+
+
+def test_komfovent_c6_is_read_only_until_the_address_counting_is_confirmed():
+    p = _load("komfovent_c6")
+    assert p.defaults.address_base == 1  # table counts register numbers from 1
+    assert all(pt.access == "r" and pt.register_type.value == "holding" for pt in p.points)
+    pts = {pt.id: pt for pt in p.points}
+    assert pts["aussen_temperatur"].address == 904
+    assert pts["aussen_temperatur"].protocol_address(1) == 903
+    assert (pts["zuluft_menge"].address, pts["zuluft_menge"].register_count) == (906, 2)
+    assert pts["energie_geraet_gesamt"].address == 931
+    assert pts["status"].bits[11].id == "status_alarm_f"
+    assert max(pt.address for pt in p.points) < 1000  # no reset/calibration registers

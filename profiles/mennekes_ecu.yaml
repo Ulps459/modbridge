@@ -1,0 +1,129 @@
+# ============================================================================
+#  MENNEKES AMTRON Professional / AMTRON Charge Control / AMEDIO Professional
+#  (Ladecontroller „ECU“, baugleich Bender CC612 / CC613) – Wallbox
+#
+#  Quelle: MENNEKES „ECU-BRx and ECU-BBx Modbus TCP Server Specification“,
+#          Rev. 1.07 (10.06.2022), von mennekes.de.
+#          Registerart (Holding) und Sammelabfragen aus Bender „Modbus TCP
+#          API“ (bender.de/docs/charge-controller), Stand 2026-12-06.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Weboberfläche der
+#  Ladestation vergleichen.
+#
+#    - In der Weboberfläche einschalten: „Modbus TCP Server“ = On,
+#      Registersatz („Register Address Set“) = MENNEKES bzw. Ebee/Bender,
+#      Port 502. Ab Software 5.12; mit * markierte Punkte erst ab 5.22.
+#    - Ladestation mit zwei Ladepunkten: zweiter Ladepunkt auf Port 503
+#      (Basis-Port + 1) – in modbridge als zweites Gerät anlegen.
+#    - Unit-ID: der Controller antwortet laut Unterlage auf jede ID 1–255.
+#    - Byte- und Wortreihenfolge laut Unterlage: High-Byte und High-Wort
+#      zuerst (big/big).
+#    - „Register Addr.“ ist unverändert als Adresse eingetragen. Die
+#      Unterlage sagt nicht ausdrücklich, ob ab 0 oder ab 1 gezählt wird:
+#      Zeigt z. B. „Signalisierter Strom“ Unsinn, im eigenen Profil
+#      `address_base: 1` setzen. Das VOR dem Freigeben des Schreibens prüfen.
+#    - Zählerwerte: 0xFFFFFFFF (4294967295) bedeutet „kein Zähler / nicht
+#      vorhanden“. Welche Werte kommen, hängt vom eingebauten Zähler ab
+#      (Tabelle in der Unterlage); teils steht die Gesamtenergie in
+#      „Energie L1“.
+#    - gap_tolerance 0: es werden nur dokumentierte Register gelesen.
+#
+#  Schreibbar ist bewusst nur ein Punkt:
+#    - hems_stromgrenze (HEMS_CURRENT_LIMIT, 1000): Stromvorgabe eines
+#      Energiemanagers in A; 0 = Ladung pausieren. Der tatsächlich
+#      signalisierte Strom (706) kann wegen Kabel oder Lastmanagement
+#      niedriger sein. Obergrenze hier 32 A (= Werkswert ab 5.22).
+#  CP_AVAILABILITY (124) ist nur lesbar: die Bedeutung von 0/1 ist je nach
+#  Softwarestand vertauscht. SAFE_CURRENT (131) und COMM_TIMEOUT (132) sind
+#  nur lesbar – die Unterlage nennt dafür keine Grenzwerte.
+#
+#  Nicht enthalten: Fehlercodes (105–112, eigene Byte-Reihenfolge),
+#  Lastmanagement-Register 610–635, ISO-15118-Abfahrtszeiten, Start-/Endzeit
+#  (BCD), IdTag lesen/schreiben (720–729, 1110–1119), EVCCID.
+# ============================================================================
+profile:
+  id: mennekes_ecu
+  manufacturer: MENNEKES
+  model: AMTRON Professional / Charge Control (ECU, Bender CC612/CC613)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- System --------------------------------------------------------------
+    - {id: firmware, name: Firmware, register: holding, address: 100, type: string, length: 2, poll: slow}
+    - {id: protokollversion, name: Modbus-Protokollversion, register: holding, address: 120, type: string, length: 2, poll: slow}
+    - {id: geraetemodell, name: Gerätemodell*, register: holding, address: 142, type: string, length: 10, poll: slow}
+    - id: ladepunkt_status
+      name: Ladepunkt-Status (OCPP)
+      register: holding
+      address: 104
+      type: uint16
+      options: {0: Verfügbar, 1: Belegt, 2: Reserviert, 3: Nicht verfügbar, 4: Störung,
+                5: Vorbereitung, 6: Lädt, 7: Pausiert (Ladestation), 8: Pausiert (Fahrzeug),
+                9: Beendet}
+    - id: fahrzeugstatus
+      name: Fahrzeugstatus (Control Pilot)
+      register: holding
+      address: 122
+      type: uint16
+      options: {1: A – kein Fahrzeug, 2: B – verbunden, 3: C – lädt, 4: D – lädt mit Lüftung,
+                5: E – Fehler}
+    - {id: ladepunkt_verfuegbarkeit, name: Ladepunkt-Verfügbarkeit (Rohwert), register: holding, address: 124, type: uint16}
+    - {id: sicherer_strom, name: Strom bei Kommunikationsausfall, register: holding, address: 131, type: uint16, unit: A, device_class: current, poll: slow}
+    - {id: kommunikations_timeout, name: Kommunikations-Timeout, register: holding, address: 132, type: uint16, poll: slow}
+    - {id: betreiber_stromgrenze, name: Stromgrenze Betreiber, register: holding, address: 134, type: uint16, unit: A, device_class: current, poll: slow}
+    - {id: stecker_verriegelt, name: Stecker verriegelt*, register: holding, address: 152, type: uint16, options: {0: Entriegelt, 1: Verriegelt}}
+
+    # --- Zähler (OCPP-Hauptzähler), 0xFFFFFFFF = nicht vorhanden --------------
+    - {id: energie_l1, name: Energie L1, register: holding, address: 200, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: energie_l2, name: Energie L2, register: holding, address: 202, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: energie_l3, name: Energie L3, register: holding, address: 204, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: leistung_l1, name: Leistung L1, register: holding, address: 206, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: leistung_l2, name: Leistung L2, register: holding, address: 208, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: leistung_l3, name: Leistung L3, register: holding, address: 210, type: uint32, unit: W, device_class: power, state_class: measurement}
+    - {id: strom_l1, name: Strom L1, register: holding, address: 212, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, register: holding, address: 214, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, register: holding, address: 216, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: energie_gesamt, name: Energie gesamt, register: holding, address: 218, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: leistung_gesamt, name: Leistung gesamt*, register: holding, address: 220, type: uint32, unit: W, device_class: power, state_class: measurement, poll: fast}
+    - {id: spannung_l1, name: Spannung L1*, register: holding, address: 222, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l2, name: Spannung L2*, register: holding, address: 224, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+    - {id: spannung_l3, name: Spannung L3*, register: holding, address: 226, type: uint32, unit: V, device_class: voltage, state_class: measurement}
+
+    # --- Lastmanagement ------------------------------------------------------
+    - id: dlm_modus
+      name: Lastmanagement-Modus
+      register: holding
+      address: 600
+      type: uint16
+      poll: slow
+      options: {0: Aus, 1: Master (mit internem Slave), 2: Master (allein),
+                3: Slave (Master automatisch), 4: Slave (Master feste IP)}
+
+    # --- Ladevorgang ---------------------------------------------------------
+    - {id: signalisierter_strom, name: Signalisierter Strom, register: holding, address: 706, type: uint16, unit: A, device_class: current, state_class: measurement}
+    - {id: mindeststrom, name: Mindeststrom, register: holding, address: 712, type: uint16, unit: A, device_class: current, poll: slow}
+    - {id: max_strom_fahrzeug, name: Maximalstrom Fahrzeug/Kabel*, register: holding, address: 715, type: uint16, unit: A, device_class: current}
+    - {id: geladene_energie, name: Geladene Energie (Ladevorgang)*, register: holding, address: 716, type: uint32, unit: Wh, device_class: energy, state_class: total}
+    - {id: ladedauer, name: Ladedauer*, register: holding, address: 718, type: uint32, unit: s, device_class: duration, state_class: measurement}
+
+    # --- Vorgabe Energiemanager (einziger schreibbarer Punkt) ----------------
+    - id: hems_stromgrenze
+      name: Stromgrenze Energiemanager (0 = Pause)
+      register: holding
+      address: 1000
+      type: uint16
+      unit: A
+      device_class: current
+      access: rw
+      write:
+        min: 0
+        max: 32
+        rate_limit: 5s
+        readback: true

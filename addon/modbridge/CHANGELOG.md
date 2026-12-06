@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.10.5
+
+Neue Geräteprofile aus Herstellerunterlagen (nicht am Gerät geprüft – Werte vor der
+Nutzung vergleichen):
+
+- `mennekes_ecu` – MENNEKES AMTRON Professional / Charge Control / AMEDIO Professional
+  (Ladecontroller baugleich Bender CC612/CC613). Schreibbar nur die Stromvorgabe des
+  Energiemanagers (0–32 A, 0 = Pause).
+- `komfovent_c6` – Komfovent C6 / C6M Lüftungsgerät, nur lesend.
+
 ## 0.10.4
 
 Neue Geräteprofile aus Herstellerunterlagen (nicht am Gerät geprüft – Werte vor der

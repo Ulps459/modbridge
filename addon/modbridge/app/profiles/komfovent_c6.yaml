@@ -1,0 +1,125 @@
+# ============================================================================
+#  Komfovent C6 / C6M (Lüftungsgerät, z. B. Domekt) – NUR LESEND
+#
+#  Quelle: Komfovent „Description of C6 / C6M controller Modbus“
+#          (MODBUS_connection_C6_EN.pdf, M-C6 / C6M_26-07, Tabelle 3),
+#          von komfovent.com. Gilt ab Controller-Firmware x.x.x.18.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit dem Bedienteil
+#  vergleichen.
+#
+#    - Modbus TCP ist am Netzwerkanschluss des Controllers erreichbar,
+#      Port 502. Funktionscodes 03, 06 und 16 (nur Holding-Register).
+#    - Die Unterlage verlangt mindestens 500 ms zwischen den Abfragen.
+#    - Die Tabelle nennt „Register number“ ab 1. Hier ist `address_base: 1`
+#      eingetragen (Registernummer 1 = Protokolladresse 0, übliche
+#      Modbus-Zählweise) – ausdrücklich beschrieben ist das NICHT. Stimmen
+#      Zuluft-/Außentemperatur nicht mit dem Bedienteil überein, im eigenen
+#      Profil `address_base: 0` setzen.
+#    - Unit-ID für Modbus TCP und die Wortreihenfolge der 32-Bit-Werte stehen
+#      nicht in der Unterlage. Eingetragen sind Unit-ID 1 und Big-Endian;
+#      zeigen Luftmengen/Energiewerte unsinnig große Zahlen,
+#      `word_order: little` setzen.
+#    - Luftmengen: Einheit je nach Geräteeinstellung m³/h oder l/s
+#      (Punkt „Luftmengen-Einheit“), deshalb hier ohne Einheit.
+#    - Abluftfeuchte: −100 = Wert unbestimmt, −32768 = Fühler nicht vorhanden.
+#    - gap_tolerance 0: es werden nur dokumentierte Register gelesen.
+#
+#  Alle Punkte sind nur lesbar. Die Unterlage nennt zwar Grenzwerte für
+#  Ein/Aus, Betriebsart und Sollwerte, aber solange die Zählweise der
+#  Adressen nicht am Gerät bestätigt ist, könnte ein Schreibzugriff das
+#  Nachbarregister treffen. Erst prüfen, dann im eigenen Profil freigeben.
+#
+#  Nicht enthalten: Zeitprogramme (300–599), Alarmhistorie (611–699),
+#  Netzwerk- und Reglereinstellungen, Zurücksetzen/Filterkalibrierung
+#  (1050/1051).
+# ============================================================================
+profile:
+  id: komfovent_c6
+  manufacturer: Komfovent
+  model: C6 / C6M
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 1
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- Betrieb -------------------------------------------------------------
+    - {id: ein_aus, name: Gerät, register: holding, address: 1, type: uint16, options: {0: Aus, 1: Ein}}
+    - {id: auto_steuerung, name: Auto-Steuerung durch, register: holding, address: 2, type: uint16, options: {0: Zeitprogramm, 1: Luftqualität}}
+    - {id: eco_modus, name: ECO-Modus, register: holding, address: 3, type: uint16, options: {0: Aus, 1: Ein}}
+    - {id: auto_modus, name: AUTO-Modus, register: holding, address: 4, type: uint16, options: {0: Aus, 1: Ein}}
+    - id: betriebsart
+      name: Betriebsart
+      register: holding
+      address: 5
+      type: uint16
+      options: {0: Standby, 1: Abwesend, 2: Normal, 3: Intensiv, 4: Boost, 5: Küche, 6: Kamin,
+                7: Übersteuerung, 8: Urlaub, 9: Luftqualität, 10: Aus}
+    - id: naechste_betriebsart
+      name: Nächste Betriebsart
+      register: holding
+      address: 7
+      type: uint16
+      poll: slow
+      options: {0: Standby, 1: Abwesend, 2: Normal, 3: Intensiv, 4: Boost, 5: Küche, 6: Kamin,
+                7: Übersteuerung, 8: Urlaub}
+    - {id: temperaturregelung, name: Temperaturregelung nach, register: holding, address: 11, type: uint16, poll: slow, options: {0: Zuluft, 1: Abluft, 2: Balance, 3: Raum}}
+    - {id: luftmengen_einheit, name: Luftmengen-Einheit, register: holding, address: 28, type: uint16, poll: slow, options: {0: m³/h, 1: l/s}}
+    - {id: sollwert_normal, name: Sollwert Betriebsart Normal, register: holding, address: 110, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1}
+    - {id: aktive_alarme, name: Aktive Alarme (Anzahl), register: holding, address: 600, type: uint16, state_class: measurement}
+
+    # --- Statusanzeige (Bitmaske) --------------------------------------------
+    - id: status
+      name: Status
+      register: holding
+      address: 900
+      type: bitfield
+      bits:
+        0: {id: status_startet, name: Startet}
+        1: {id: status_stoppt, name: Stoppt}
+        2: {id: status_ventilator, name: Ventilator läuft, device_class: running}
+        3: {id: status_rotor, name: Rotor läuft, device_class: running}
+        4: {id: status_heizen, name: Heizen}
+        5: {id: status_kuehlen, name: Kühlen}
+        6: {id: status_heizen_gesperrt, name: Heizen gesperrt}
+        7: {id: status_kuehlen_gesperrt, name: Kühlen gesperrt}
+        8: {id: status_luftmenge_reduziert, name: Luftmenge reduziert}
+        9: {id: status_freies_heizen, name: Freies Heizen}
+        10: {id: status_freies_kuehlen, name: Freies Kühlen}
+        11: {id: status_alarm_f, name: Alarm (Störung), device_class: problem}
+        12: {id: status_alarm_w, name: Alarm (Warnung), device_class: problem}
+
+    # --- Messwerte -----------------------------------------------------------
+    - {id: zuluft_temperatur, name: Zulufttemperatur, register: holding, address: 902, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: abluft_temperatur, name: Ablufttemperatur, register: holding, address: 903, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: aussen_temperatur, name: Außentemperatur, register: holding, address: 904, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: wasser_temperatur, name: Wassertemperatur, register: holding, address: 905, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: fortluft_temperatur, name: Fortlufttemperatur, register: holding, address: 961, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: abluft_feuchte, name: Abluftfeuchte, register: holding, address: 962, type: int16, unit: "%", device_class: humidity, state_class: measurement}
+    - {id: zuluft_menge, name: Zuluftmenge, register: holding, address: 906, type: uint32, state_class: measurement}
+    - {id: abluft_menge, name: Abluftmenge, register: holding, address: 908, type: uint32, state_class: measurement}
+    - {id: zuluft_ventilator, name: Zuluftventilator, register: holding, address: 910, type: uint16, scale: 0.1, unit: "%", state_class: measurement, precision: 1}
+    - {id: abluft_ventilator, name: Abluftventilator, register: holding, address: 911, type: uint16, scale: 0.1, unit: "%", state_class: measurement, precision: 1}
+    - {id: waermetauscher, name: Wärmetauscher, register: holding, address: 912, type: uint16, scale: 0.1, unit: "%", state_class: measurement, precision: 1}
+    - {id: elektroheizer, name: Elektroheizregister, register: holding, address: 913, type: uint16, scale: 0.1, unit: "%", state_class: measurement, precision: 1}
+    - {id: filterverschmutzung, name: Filterverschmutzung, register: holding, address: 917, type: uint16, unit: "%", state_class: measurement, poll: slow}
+    - {id: luftklappen, name: Luftklappen, register: holding, address: 918, type: uint16, unit: "%", state_class: measurement}
+
+    # --- Leistung und Energie ------------------------------------------------
+    - {id: leistungsaufnahme, name: Leistungsaufnahme, register: holding, address: 921, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: heizleistung, name: Heizleistung, register: holding, address: 922, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: waermerueckgewinnung, name: Wärmerückgewinnung, register: holding, address: 923, type: uint16, unit: W, device_class: power, state_class: measurement}
+    - {id: wirkungsgrad, name: Wirkungsgrad Wärmetauscher, register: holding, address: 924, type: uint16, unit: "%", state_class: measurement}
+    - {id: energieeinsparung, name: Energieeinsparung, register: holding, address: 925, type: uint16, unit: "%", state_class: measurement}
+    - {id: energie_geraet_gesamt, name: Energieverbrauch Gerät gesamt, register: holding, address: 931, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: energie_heizer_gesamt, name: Energieverbrauch Zusatzheizer gesamt, register: holding, address: 937, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: energie_rueckgewonnen_gesamt, name: Rückgewonnene Energie gesamt, register: holding, address: 943, type: uint32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow}
+
+    # --- Bedienteil ----------------------------------------------------------
+    - {id: bedienteil_temperatur, name: Bedienteil 1 Temperatur, register: holding, address: 946, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: bedienteil_feuchte, name: Bedienteil 1 Feuchte, register: holding, address: 947, type: int16, unit: "%", device_class: humidity, state_class: measurement}

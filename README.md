@@ -69,6 +69,10 @@ gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
 Voraussetzung: Home Assistant OS oder Supervised, ein MQTT-Broker (üblich ist die App
 **Mosquitto broker**) und die Integration **MQTT**.
 
+[![Repository in Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FUlps459%2Fmodbridge)
+
+Der Knopf trägt das Repository mit einem Klick ein. Von Hand geht es so:
+
 1. **Einstellungen → Apps → App installieren → ⋮ → Repositorys** und die Adresse dieses
    GitHub-Repositorys eintragen: `https://github.com/Ulps459/modbridge`
 2. **modbridge** auswählen und **Installieren**. Home Assistant baut das Image beim
@@ -126,6 +130,8 @@ Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht i
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, nicht am Gerät geprüft; nur lesbar |
 | `fronius_gen24` | Fronius GEN24 / GEN24 Plus (dreiphasig) | SunSpec (float), nicht am Gerät geprüft; nur lesbar |
 | `fronius_smart_meter` | Fronius Smart Meter am GEN24 | SunSpec (float), Unit-ID 200, nicht am Gerät geprüft; nur lesbar |
+| `mennekes_ecu` | MENNEKES AMTRON Professional / Charge Control (Bender CC612/CC613) | Spezifikation Rev. 1.07, nicht am Gerät geprüft; 1 Punkt schreibbar |
+| `komfovent_c6` | Komfovent C6 / C6M | Herstelleranleitung, nicht am Gerät geprüft; nur lesbar |
 
 Geräteprofile liegen in `profiles/`. Vorlage: `profiles/_template.yaml`.
 Eigene Profile in `/config/profiles/` überschreiben mitgelieferte mit gleicher `id`.
