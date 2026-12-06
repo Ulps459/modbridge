@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.10.4
+
+Neue Geräteprofile aus Herstellerunterlagen (nicht am Gerät geprüft – Werte vor der
+Nutzung vergleichen), alle nur lesend:
+
+- `shelly_pro_3em` – Shelly Pro 3EM (dreiphasig): Leistung, Strom, Spannung, Energie.
+- `nibe_s1155_s1255` – NIBE S1155 / S1255: Temperaturen, Verdichter, Pumpen, Einstellwerte.
+- `fronius_gen24` – Fronius GEN24 / GEN24 Plus (dreiphasig) über SunSpec, mit Speicherwerten.
+- `fronius_smart_meter` – Fronius Smart Meter am GEN24 (gleiche IP, Unit-ID 200).
+
+SunSpec kennt jetzt auch die Zählermodelle mit Gleitkommawerten (211–214).
+
 ## 0.10.3
 
 Neue Geräteprofile aus Herstellerunterlagen (nicht am Gerät geprüft – Werte vor der

@@ -183,3 +183,146 @@ def test_victron_gx_reads_the_system_service_only():
     assert all(800 <= pt.address <= 866 for pt in p.points)
     soc = next(pt for pt in p.points if pt.id == "batterie_soc")
     assert (soc.address, soc.unit) == (843, "%")
+
+
+# --- Shelly, NIBE, Fronius (from manufacturer documents, not verified on a device) ---
+
+
+def test_shelly_pro_3em_uses_documented_input_registers():
+    p = _load("shelly_pro_3em")
+    assert p.defaults.word_order == "little"  # the documentation example reads "-B mixed"
+    assert p.defaults.gap_tolerance == 0  # reserved registers are never read
+    assert all(pt.access == "r" and pt.register_type.value == "input" for pt in p.points)
+    expected = {  # documentation number minus 30000
+        "geraetemodell": 6,
+        "strom_n": 1007,
+        "leistung_gesamt": 1013,
+        "spannung_l1": 1020,
+        "frequenz_l1": 1033,
+        "spannung_l2": 1040,
+        "leistung_l3": 1064,
+        "energie_bezug": 1162,
+        "energie_einspeisung": 1164,
+        "energie_einspeisung_l3": 1224,
+    }
+    assert {k: _addr(p, k) for k in expected} == expected
+    reserved = set(range(1017, 1020)) | set(range(1035, 1040)) | set(range(1166, 1170))
+    for blocks in plan_reads(p).values():
+        for b in blocks:
+            assert not reserved & set(range(b.start, b.start + b.count)), b
+
+
+def test_nibe_s1155_is_read_only_with_addresses_from_the_document():
+    p = _load("nibe_s1155_s1255")
+    assert all(pt.access == "r" for pt in p.points)
+    assert p.defaults.gap_tolerance == 0
+    pts = {pt.id: pt for pt in p.points}
+    expected = {
+        "aussentemperatur": ("input", 1, 0.1),
+        "sauggas": ("input", 16, 0.1),
+        "verdichterfuehler": ("input", 86, 0.1),
+        "verdichterfrequenz": ("input", 1046, 0.1),
+        "verdichterstarts": ("input", 1083, 1.0),
+        "energiezaehler_be7": ("input", 396, 0.01),
+        "gradminuten": ("holding", 18, 0.1),
+        "betriebsmodus": ("holding", 237, 1.0),
+    }
+    got = {k: (pts[k].register_type.value, pts[k].address, pts[k].scale) for k in expected}
+    assert got == expected
+    assert pts["verdichterstarts"].register_count == 2
+    assert pts["betriebsprioritaet"].options[20] == "Warmwasser"
+
+
+@pytest.mark.parametrize(
+    ("pid", "unit", "models"),
+    [("fronius_gen24", 1, {1, 113, 120, 124}), ("fronius_smart_meter", 200, {1, 213})],
+)
+def test_fronius_profiles_use_the_float_sunspec_models(pid, unit, models):
+    from modbridge.modbus.sunspec import check_profile
+
+    p = _load(pid)
+    assert p.defaults.unit_id == unit
+    assert check_profile(p) == []
+    assert {pt.sunspec_model for pt in p.points} == models
+    assert all(pt.is_sunspec and pt.access == "r" for pt in p.points)
+
+
+def test_fronius_profiles_resolve_on_a_float_device():
+    from modbridge.modbus.sunspec import FoundModel, SunSpecMap, resolve_profile
+
+    # start addresses of the manual for the setting "float" (protocol = number - 1)
+    inverter = SunSpecMap(
+        40000,
+        [
+            FoundModel(1, 40002, 65),
+            FoundModel(113, 40069, 60),
+            FoundModel(120, 40131, 26),
+            FoundModel(124, 40343, 24),
+        ],
+    )
+    resolved, _, problems = resolve_profile(_load("fronius_gen24"), inverter)
+    assert problems == []
+    pts = {pt.id: pt for pt in resolved.points}
+    assert pts["ac_leistung"].type.value == "float32"
+    assert pts["nennleistung"].address == 40131 + 3
+    assert pts["batterie_ladezustand"].address == 40343 + 8
+
+    meter = SunSpecMap(40000, [FoundModel(1, 40002, 65), FoundModel(213, 40069, 124)])
+    resolved, _, problems = resolve_profile(_load("fronius_smart_meter"), meter)
+    assert problems == []
+    pts = {pt.id: pt for pt in resolved.points}
+    assert pts["leistung"].address == 40069 + 28 and pts["leistung"].type.value == "float32"
+
+    # without a battery the storage model is missing: reported, not fatal
+    no_battery = SunSpecMap(40000, inverter.models[:3])
+    resolved, _, problems = resolve_profile(_load("fronius_gen24"), no_battery)
+    assert len(problems) == 4 and all("124" in x for x in problems)
+
+
+@pytest.mark.parametrize(
+    ("pid", "models", "power"),
+    [
+        ("fronius_gen24", (1, 113, 120, 124), ("ac_leistung", "m113_w")),
+        ("fronius_smart_meter", (1, 213), ("leistung", "m213_w")),
+    ],
+)
+async def test_fronius_profiles_read_a_simulated_float_device(pid, models, power):
+    from modbridge.modbus.client import DeviceClient
+    from modbridge.modbus.poller import DevicePoller
+    from modbridge.simulator import sunspec_profile
+
+    class Sink:
+        def __init__(self):
+            self.values = {}
+
+        def publish_point(self, device_id, point, value):
+            self.values[point.id] = value
+
+        def publish_availability(self, *a):
+            pass
+
+        def publish_diag(self, *a):
+            pass
+
+    sim_profile, fixed = sunspec_profile(models, manufacturer="Fronius", model_name="Sim")
+    device = SimulatedDevice(sim_profile, seed=3, fixed=fixed)
+    port = _free_port()
+    server = ModbusTcpServer(device.build_simdevice(), address=("127.0.0.1", port))
+    await server.serve_forever(background=True)
+    await asyncio.sleep(0.05)
+    profile = _load(pid)
+    client = DeviceClient("127.0.0.1", port, 1, timeout=1, request_gap=0)
+    await client.connect()
+    try:
+        sink = Sink()
+        poller = DevicePoller("dev", profile, client, {"fast": 1, "normal": 1, "slow": 1}, sink)
+        assert await poller.prepare_sunspec()
+        for c in poller.plan:
+            await poller.poll(c)
+        assert set(sink.values) == {pt.id for pt in profile.points}
+        point_id, sim_key = power
+        assert sink.values[point_id] == pytest.approx(device.values[sim_key], abs=0.5)
+    finally:
+        await client.close()
+        with contextlib.suppress(Exception):
+            await server.shutdown()

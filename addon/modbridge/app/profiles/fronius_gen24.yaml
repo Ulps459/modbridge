@@ -1,0 +1,108 @@
+# ============================================================================
+#  Fronius GEN24 / GEN24 Plus (Symo, dreiphasig) – über SunSpec, NUR LESEND
+#
+#  Quelle: Fronius „GEN24 Modbus TCP & RTU“, Bedienungsanleitung
+#          42,0410,2649 (035-02122026), von fronius.com.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Fronius-Anzeige
+#  (Weboberfläche / Solar.web) vergleichen.
+#
+#    - Am Wechselrichter einschalten: Kommunikation → Modbus → „Modbus TCP
+#      Server“. Port 502 (wählbar 502 oder 1502).
+#    - Unit-ID des Wechselrichters über TCP ist laut Anleitung immer 1.
+#    - „SunSpec Model Type“ muss auf **float** stehen (Werkseinstellung).
+#      Dann meldet ein dreiphasiges Gerät das Modell 113, das dieses Profil
+#      nutzt. Bei „int + SF“ heißt das Modell 103, bei einphasigen Geräten
+#      (Primo GEN24) 111 bzw. 101 – dann im eigenen Profil die Modellnummer
+#      ersetzen; die Feldnamen sind gleich.
+#    - Fronius warnt: Registeradressen sind nicht fest. modbridge sucht die
+#      Modelle deshalb selbst (SunSpec-Erkennung) und rechnet die
+#      Skalierungsfaktoren laufend ein. Punkte, deren Modell im Gerät fehlt,
+#      werden beim Start gemeldet und übersprungen.
+#    - DC-Strom und DC-Spannung meldet das Gerät bei mehreren DC-Eingängen als
+#      „nicht vorhanden“; nur die DC-Leistung gesamt ist dann gefüllt.
+#    - Modell 124 (Speicher) gibt es nur bei Geräten mit Batterie.
+#
+#  Nicht enthalten:
+#    - Werte je MPP-Tracker und Lade-/Entladeleistung der Batterie (Modell 160):
+#      modbridge liest bisher nur den festen Teil eines Modells, keine
+#      Wiederholblöcke.
+#    - Jede Steuerung (Leistungsbegrenzung, Speichervorgaben; Modelle 123/124
+#      schreibend) – SunSpec-Punkte sind in modbridge nur lesbar.
+#    - Der Fronius Smart Meter: eigenes Profil `fronius_smart_meter`
+#      (andere Unit-ID).
+# ============================================================================
+profile:
+  id: fronius_gen24
+  manufacturer: Fronius
+  model: GEN24 / GEN24 Plus (SunSpec, float)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Modell 1: Common -------------------------------------------------
+    - {id: hersteller, name: Hersteller, register: holding, sunspec_model: 1, field: Mn, poll: slow}
+    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow}
+    - {id: firmware, name: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow}
+    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow}
+
+    # --- Modell 113: Wechselrichter dreiphasig (float) --------------------
+    - {id: ac_leistung, name: AC-Leistung, register: holding, sunspec_model: 113, field: W,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: ac_strom, name: AC-Strom gesamt, register: holding, sunspec_model: 113, field: A,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l1, name: Strom L1, register: holding, sunspec_model: 113, field: AphA,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, register: holding, sunspec_model: 113, field: AphB,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, register: holding, sunspec_model: 113, field: AphC,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: spannung_l1, name: Spannung L1, register: holding, sunspec_model: 113, field: PhVphA,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2, name: Spannung L2, register: holding, sunspec_model: 113, field: PhVphB,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3, name: Spannung L3, register: holding, sunspec_model: 113, field: PhVphC,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: frequenz, name: Netzfrequenz, register: holding, sunspec_model: 113, field: Hz,
+       device_class: frequency, state_class: measurement, precision: 2}
+    - {id: scheinleistung, name: Scheinleistung, register: holding, sunspec_model: 113, field: VA,
+       device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: blindleistung, name: Blindleistung, register: holding, sunspec_model: 113, field: VAr,
+       device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor, name: Leistungsfaktor, register: holding, sunspec_model: 113, field: PF,
+       state_class: measurement, precision: 2}
+    - {id: energie_gesamt, name: Erzeugte Energie gesamt, register: holding, sunspec_model: 113,
+       field: WH, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: dc_leistung, name: DC-Leistung gesamt, register: holding, sunspec_model: 113, field: DCW,
+       device_class: power, state_class: measurement, precision: 0}
+    - id: betriebszustand
+      name: Betriebszustand
+      register: holding
+      sunspec_model: 113
+      field: St
+      options: {1: Aus, 2: Auto-Abschaltung, 3: Startet, 4: Normalbetrieb, 5: Leistungsreduktion,
+                6: Schaltet ab, 7: Fehler, 8: Standby}
+
+    # --- Modell 120: Leistungsschild --------------------------------------
+    - {id: nennleistung, name: Nennleistung, register: holding, sunspec_model: 120, field: WRtg,
+       device_class: power, poll: slow}
+
+    # --- Modell 124: Speicher (nur mit Batterie) --------------------------
+    - {id: batterie_ladezustand, name: Batterie-Ladezustand, register: holding, sunspec_model: 124,
+       field: ChaState, unit: "%", device_class: battery, state_class: measurement, precision: 1}
+    - id: batterie_status
+      name: Batterie-Status
+      register: holding
+      sunspec_model: 124
+      field: ChaSt
+      options: {1: Nicht verfügbar, 2: Leer, 3: Entlädt, 4: Lädt, 5: Voll, 6: Halten, 7: Test}
+    - {id: batterie_leistung_max, name: Batterie Bezugsleistung (WChaMax), register: holding,
+       sunspec_model: 124, field: WChaMax, device_class: power, poll: slow}
+    - {id: batterie_mindestreserve, name: Batterie Mindestladestand, register: holding,
+       sunspec_model: 124, field: MinRsvPct, unit: "%", poll: slow, precision: 1}

@@ -1,0 +1,89 @@
+# ============================================================================
+#  Shelly Pro 3EM – dreiphasiger Energiezähler, NUR LESEND
+#
+#  Quelle: Shelly „Gen2+ Device API“ (shelly-api-docs.shelly.cloud), Seiten
+#          „Modbus“, „EM“ und „EMData“, Stand 2026-12-06.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Shelly-Anzeige
+#  vergleichen.
+#
+#    - Modbus TCP am Gerät einschalten (Einstellungen → Modbus bzw.
+#      Modbus.SetConfig enable: true), Port 502. Seit Firmware 2.2.2-beta1
+#      ist der Server ab Werk AUS.
+#    - Die Doku nennt die Register in 3xxxx-Schreibweise (Input-Register).
+#      Adresse hier = Nummer − 30000, z. B. 31020 → 1020 (so auch im
+#      Doku-Beispiel „i@1020“ für die Spannung Phase A).
+#    - Unit-ID steht nicht in der Doku. 1 ist eingetragen – im Scanner prüfen.
+#    - Wortreihenfolge: nicht ausdrücklich beschrieben; das Doku-Beispiel liest
+#      mit „-B mixed“, deshalb ist hier `word_order: little` eingetragen.
+#      Zeigen Spannung/Leistung unsinnige Werte, im eigenen Profil
+#      `word_order: big` setzen.
+#    - gap_tolerance 0: reservierte Register werden nicht mitgelesen.
+#    - Gilt für das Messprofil „dreiphasig“ (Komponenten EM/EMData). Im
+#      Profil „monophase“ nutzt das Gerät EM1/EM1Data mit anderen Registern –
+#      die sind hier nicht enthalten.
+#
+#  Nicht enthalten: Zeitstempel, Grundschwingungs- und Blindenergie,
+#  Energiezähler „seit Zurücksetzen“ (nur die Dauerzähler „perpetual“),
+#  Gerätename, MAC.
+# ============================================================================
+profile:
+  id: shelly_pro_3em
+  manufacturer: Shelly
+  model: Pro 3EM (dreiphasig)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: little
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    - {id: geraetemodell, name: Gerätemodell, register: input, address: 6, type: string, length: 10, poll: slow}
+
+    # --- Summen und Neutralleiter (EM) --------------------------------------
+    - {id: fehler_l1, name: Messfehler L1, register: input, address: 1002, type: bool, device_class: problem}
+    - {id: fehler_l2, name: Messfehler L2, register: input, address: 1003, type: bool, device_class: problem}
+    - {id: fehler_l3, name: Messfehler L3, register: input, address: 1004, type: bool, device_class: problem}
+    - {id: fehler_n, name: Messfehler Neutralleiter, register: input, address: 1005, type: bool, device_class: problem}
+    - {id: fehler_drehfeld, name: Drehfeldfehler, register: input, address: 1006, type: bool, device_class: problem}
+    - {id: strom_n, name: Strom Neutralleiter, register: input, address: 1007, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_gesamt, name: Strom gesamt, register: input, address: 1011, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_gesamt, name: Wirkleistung gesamt, register: input, address: 1013, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_gesamt, name: Scheinleistung gesamt, register: input, address: 1015, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+
+    # --- Phase A (L1) -------------------------------------------------------
+    - {id: spannung_l1, name: Spannung L1, register: input, address: 1020, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l1, name: Strom L1, register: input, address: 1022, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_l1, name: Wirkleistung L1, register: input, address: 1024, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_l1, name: Scheinleistung L1, register: input, address: 1026, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, register: input, address: 1028, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_l1, name: Frequenz L1, register: input, address: 1033, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+
+    # --- Phase B (L2) -------------------------------------------------------
+    - {id: spannung_l2, name: Spannung L2, register: input, address: 1040, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l2, name: Strom L2, register: input, address: 1042, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_l2, name: Wirkleistung L2, register: input, address: 1044, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_l2, name: Scheinleistung L2, register: input, address: 1046, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, register: input, address: 1048, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_l2, name: Frequenz L2, register: input, address: 1053, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+
+    # --- Phase C (L3) -------------------------------------------------------
+    - {id: spannung_l3, name: Spannung L3, register: input, address: 1060, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l3, name: Strom L3, register: input, address: 1062, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_l3, name: Wirkleistung L3, register: input, address: 1064, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_l3, name: Scheinleistung L3, register: input, address: 1066, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, register: input, address: 1068, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_l3, name: Frequenz L3, register: input, address: 1073, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+
+    # --- Energiezähler (EMData), Dauerzähler in Wh --------------------------
+    - {id: energie_bezug, name: Energie Bezug gesamt, register: input, address: 1162, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung, name: Energie Einspeisung gesamt, register: input, address: 1164, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_bezug_l1, name: Energie Bezug L1, register: input, address: 1182, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_l1, name: Energie Einspeisung L1, register: input, address: 1184, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_bezug_l2, name: Energie Bezug L2, register: input, address: 1202, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_l2, name: Energie Einspeisung L2, register: input, address: 1204, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_bezug_l3, name: Energie Bezug L3, register: input, address: 1222, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_l3, name: Energie Einspeisung L3, register: input, address: 1224, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}

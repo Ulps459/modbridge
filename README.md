@@ -122,6 +122,10 @@ Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht i
 | `goe_charger` | go-e Charger | Herstellerdoku, nicht am Gerät geprüft; 2 Punkte schreibbar |
 | `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, nicht am Gerät geprüft; nur lesbar |
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | Registerliste 3.81, Systemwerte, nicht am Gerät geprüft; nur lesbar |
+| `shelly_pro_3em` | Shelly Pro 3EM | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
+| `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, nicht am Gerät geprüft; nur lesbar |
+| `fronius_gen24` | Fronius GEN24 / GEN24 Plus (dreiphasig) | SunSpec (float), nicht am Gerät geprüft; nur lesbar |
+| `fronius_smart_meter` | Fronius Smart Meter am GEN24 | SunSpec (float), Unit-ID 200, nicht am Gerät geprüft; nur lesbar |
 
 Geräteprofile liegen in `profiles/`. Vorlage: `profiles/_template.yaml`.
 Eigene Profile in `/config/profiles/` überschreiben mitgelieferte mit gleicher `id`.

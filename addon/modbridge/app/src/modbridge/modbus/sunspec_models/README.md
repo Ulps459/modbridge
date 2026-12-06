@@ -6,6 +6,6 @@ Offizielle Modelldefinitionen der SunSpec Alliance, unverändert übernommen aus
 
 Enthalten: 1 (Common), 101–103 (Wechselrichter int+SF), 111–113 (Wechselrichter
 float), 120–124 (Nenn-/Grundeinstellungen, Status, Steuerung, Speicher),
-160 (MPPT), 201–204 (Zähler).
+160 (MPPT), 201–204 (Zähler int+SF), 211–214 (Zähler float).
 
 Weitere Modelle: Datei `model_<id>.json` aus dem Repo hier ablegen.

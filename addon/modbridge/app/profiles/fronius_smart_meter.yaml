@@ -1,0 +1,76 @@
+# ============================================================================
+#  Fronius Smart Meter (dreiphasig) am GEN24 – über SunSpec, NUR LESEND
+#
+#  Quelle: Fronius „GEN24 Modbus TCP & RTU“, Bedienungsanleitung
+#          42,0410,2649 (035-02122026), Kapitel „Meter Model“ und
+#          „Modbus Geräte-ID für Energiezähler“, von fronius.com.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Fronius-Anzeige
+#  vergleichen.
+#
+#    - Der Zähler hängt per Modbus RTU am Wechselrichter und wird über dessen
+#      IP-Adresse gelesen: gleiche IP und gleicher Port wie der GEN24, aber
+#      Unit-ID 200 (Werkseinstellung für Zähler 1; Zähler 2–5: 201–204).
+#      In modbridge also als ZWEITES Gerät mit derselben IP anlegen.
+#    - „SunSpec Model Type“ am Wechselrichter muss auf **float** stehen
+#      (Werkseinstellung). Dann meldet ein dreiphasiger Zähler das Modell 213,
+#      das dieses Profil nutzt. Bei „int + SF“ heißt es 203, einphasige
+#      Zähler melden 211 bzw. 201 – dann im eigenen Profil die Modellnummer
+#      ersetzen; die Feldnamen sind gleich.
+#    - Vorzeichen laut Anleitung beim Zähler am Einspeisepunkt (Location 0):
+#      Leistung positiv = Bezug aus dem Netz, negativ = Einspeisung ins Netz.
+#      Sitzt der Zähler im Verbrauchszweig (Location 1), ist positiv dagegen
+#      Erzeugung und negativ normaler Verbrauch. Bezugs- und Einspeisezähler
+#      am Gerät gegenprüfen.
+# ============================================================================
+profile:
+  id: fronius_smart_meter
+  manufacturer: Fronius
+  model: Smart Meter am GEN24 (SunSpec, float)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 200
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Modell 1: Common -------------------------------------------------
+    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow}
+    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow}
+
+    # --- Modell 213: Zähler dreiphasig (float) ----------------------------
+    - {id: leistung, name: Wirkleistung gesamt, register: holding, sunspec_model: 213, field: W,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: leistung_l1, name: Wirkleistung L1, register: holding, sunspec_model: 213, field: WphA,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: leistung_l2, name: Wirkleistung L2, register: holding, sunspec_model: 213, field: WphB,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: leistung_l3, name: Wirkleistung L3, register: holding, sunspec_model: 213, field: WphC,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: strom_l1, name: Strom L1, register: holding, sunspec_model: 213, field: AphA,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, register: holding, sunspec_model: 213, field: AphB,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, register: holding, sunspec_model: 213, field: AphC,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: spannung_l1, name: Spannung L1, register: holding, sunspec_model: 213, field: PhVphA,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2, name: Spannung L2, register: holding, sunspec_model: 213, field: PhVphB,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3, name: Spannung L3, register: holding, sunspec_model: 213, field: PhVphC,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: frequenz, name: Netzfrequenz, register: holding, sunspec_model: 213, field: Hz,
+       device_class: frequency, state_class: measurement, precision: 2}
+    - {id: scheinleistung, name: Scheinleistung gesamt, register: holding, sunspec_model: 213,
+       field: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: blindleistung, name: Blindleistung gesamt, register: holding, sunspec_model: 213,
+       field: VAR, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: energie_bezug, name: Energie Bezug gesamt, register: holding, sunspec_model: 213,
+       field: TotWhImp, device_class: energy, state_class: total_increasing, poll: slow,
+       precision: 0}
+    - {id: energie_einspeisung, name: Energie Einspeisung gesamt, register: holding,
+       sunspec_model: 213, field: TotWhExp, device_class: energy,
+       state_class: total_increasing, poll: slow, precision: 0}

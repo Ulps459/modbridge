@@ -99,6 +99,10 @@ Requirements: Home Assistant OS or Supervised, an MQTT broker (usually the app
 | `goe_charger` | go-e Charger | manufacturer docs, not verified on a device; 2 writable points |
 | `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, not verified on a device; read-only |
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | register list 3.81, system values, not verified on a device; read-only |
+| `shelly_pro_3em` | Shelly Pro 3EM | Shelly API docs, not verified on a device; read-only |
+| `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, not verified on a device; read-only |
+| `fronius_gen24` | Fronius GEN24 / GEN24 Plus (three-phase) | SunSpec (float), not verified on a device; read-only |
+| `fronius_smart_meter` | Fronius Smart Meter behind a GEN24 | SunSpec (float), unit ID 200, not verified on a device; read-only |
 
 ## Development
 
