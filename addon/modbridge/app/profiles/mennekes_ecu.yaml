@@ -56,9 +56,9 @@ profile:
 
   points:
     # --- System --------------------------------------------------------------
-    - {id: firmware, name: Firmware, register: holding, address: 100, type: string, length: 2, poll: slow}
-    - {id: protokollversion, name: Modbus-Protokollversion, register: holding, address: 120, type: string, length: 2, poll: slow}
-    - {id: geraetemodell, name: Gerätemodell*, register: holding, address: 142, type: string, length: 10, poll: slow}
+    - {id: firmware, name: Firmware, register: holding, address: 100, type: string, length: 2, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: protokollversion, name: Modbus-Protokollversion, register: holding, address: 120, type: string, length: 2, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell*, register: holding, address: 142, type: string, length: 10, poll: slow, entity_category: diagnostic}
     - id: ladepunkt_status
       name: Ladepunkt-Status (OCPP)
       register: holding

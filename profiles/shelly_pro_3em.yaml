@@ -41,7 +41,7 @@ profile:
     gap_tolerance: 0
 
   points:
-    - {id: geraetemodell, name: Gerätemodell, register: input, address: 6, type: string, length: 10, poll: slow}
+    - {id: geraetemodell, name: Gerätemodell, register: input, address: 6, type: string, length: 10, poll: slow, entity_category: diagnostic}
 
     # --- Summen und Neutralleiter (EM) --------------------------------------
     - {id: fehler_l1, name: Messfehler L1, register: input, address: 1002, type: bool, device_class: problem}

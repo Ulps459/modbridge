@@ -9,6 +9,7 @@ Writable points get a command_topic (writes are handled by the write guard).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from modbridge import __version__
@@ -19,18 +20,24 @@ from modbridge.profiles.model import Point, Profile
 
 ON, OFF = "ON", "OFF"
 ORIGIN = {"name": "modbridge", "sw": __version__}
+BRIDGE_IDENTIFIER = "modbridge_bridge"
+DeviceInfo = Mapping[str, str]  # sw_version / hw_version / serial_number read from the device
 
 
 def discovery_topic(prefix: str, component: str, device_id: str, object_id: str) -> str:
     return f"{prefix}/{component}/modbridge_{device_id}/{object_id}/config"
 
 
-def _device_block(device: DeviceConfig, profile: Profile) -> dict[str, Any]:
+def _device_block(
+    device: DeviceConfig, profile: Profile, info: DeviceInfo | None = None
+) -> dict[str, Any]:
     return {
         "identifiers": [f"modbridge_{device.id}"],
         "name": device.name,
         "manufacturer": profile.manufacturer,
         "model": profile.model,
+        "via_device": BRIDGE_IDENTIFIER,  # Home Assistant: "verbunden über modbridge"
+        **(info or {}),
     }
 
 
@@ -56,15 +63,23 @@ def _option_labels(point: Point) -> list[str]:
 
 
 def point_configs(
-    topics: Topics, device: DeviceConfig, profile: Profile, point: Point
+    topics: Topics,
+    device: DeviceConfig,
+    profile: Profile,
+    point: Point,
+    info: DeviceInfo | None = None,
 ) -> list[tuple[str, str, dict[str, Any]]]:
     """(component, object_id, payload) for one point; several for bitfields."""
     dev = device.id
-    common = {
-        "device": _device_block(device, profile),
+    common: dict[str, Any] = {
+        "device": _device_block(device, profile, info),
         "origin": ORIGIN,
         **_availability(topics, dev),
     }
+    if point.entity_category:
+        common["entity_category"] = point.entity_category
+    if not point.enabled_by_default:
+        common["enabled_by_default"] = False
     component = point.effective_ha_component()
 
     if component is None:  # bitfield: one binary_sensor per bit
@@ -134,11 +149,11 @@ def point_configs(
 
 
 def diagnostic_configs(
-    topics: Topics, device: DeviceConfig, profile: Profile
+    topics: Topics, device: DeviceConfig, profile: Profile, info: DeviceInfo | None = None
 ) -> list[tuple[str, str, dict[str, Any]]]:
     dev = device.id
     common = {
-        "device": _device_block(device, profile),
+        "device": _device_block(device, profile, info),
         "origin": ORIGIN,
         "entity_category": "diagnostic",
         "state_topic": topics.diag(dev),
@@ -188,22 +203,29 @@ def diagnostic_configs(
 
 
 def device_discovery(
-    topics: Topics, prefix: str, device: DeviceConfig, profile: Profile
+    topics: Topics,
+    prefix: str,
+    device: DeviceConfig,
+    profile: Profile,
+    info: DeviceInfo | None = None,
 ) -> list[tuple[str, dict[str, Any]]]:
-    """All discovery messages (topic, payload) for one device."""
+    """All discovery messages (topic, payload) for one device.
+
+    `info`: firmware / serial number read from the device (points with `device_info`).
+    """
     configs = []
     for point in profile.points:
         if point.is_todo:
             continue
-        configs.extend(point_configs(topics, device, profile, point))
-    configs.extend(diagnostic_configs(topics, device, profile))
+        configs.extend(point_configs(topics, device, profile, point, info))
+    configs.extend(diagnostic_configs(topics, device, profile, info))
     return [(discovery_topic(prefix, c, device.id, oid), payload) for c, oid, payload in configs]
 
 
 def bridge_discovery(topics: Topics, prefix: str) -> list[tuple[str, dict[str, Any]]]:
     """The gateway itself as HA device: write lock switch and dry-run indicator."""
     device = {
-        "identifiers": ["modbridge_bridge"],
+        "identifiers": [BRIDGE_IDENTIFIER],
         "name": "modbridge",
         "manufacturer": "modbridge",
         "model": "Modbus-MQTT-Gateway",

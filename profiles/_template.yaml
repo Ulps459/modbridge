@@ -39,6 +39,11 @@ profile:
       state_class: measurement        # measurement | total | total_increasing
       poll: normal                    # Poll-Klasse aus devices.yaml (fast/normal/slow)
       precision: 1                    # Nachkommastellen
+      # Optional für Home Assistant:
+      # entity_category: diagnostic   # diagnostic | config (config nur bei schreibbaren Punkten)
+      # enabled_by_default: false     # Entität ist aus, bis man sie in HA einschaltet
+      # device_info: serial_number    # nur Textpunkte: sw_version | hw_version | serial_number
+      #                               # -> erscheint in der Geräteinfo von Home Assistant
 
     # Auswahl (schreibbar) -> HA: select
     - id: beispiel_modus

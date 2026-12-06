@@ -81,6 +81,8 @@ class MqttPublisher:
         self._client_factory = client_factory
         self.refresh_interval = refresh_interval
         self._retained: dict[str, str] = {}  # last value of every retained topic
+        # device id -> firmware / serial number read from points with `device_info`
+        self._device_info: dict[str, dict[str, str]] = {}
         self._pending: dict[str, _Message] = {}
         self._wakeup = asyncio.Event()
         self.connected = False
@@ -100,6 +102,11 @@ class MqttPublisher:
                 )
             return
         self._set_retained(self.topics.state(device_id, point.id), format_value(point, value))
+        if point.device_info and isinstance(value, str) and value.strip():
+            info = self._device_info.setdefault(device_id, {})
+            if info.get(point.device_info) != value.strip():
+                info[point.device_info] = value.strip()
+                self._announce(device_id)  # device info is part of every discovery message
 
     def publish_availability(self, device_id: str, online: bool) -> None:
         payload = "online" if online else "offline"
@@ -121,6 +128,18 @@ class MqttPublisher:
     def clear_retained(self, topic: str) -> None:
         """Delete a retained message on the broker (empty retained payload)."""
         self._queue(topic, _Message("", retain=True, qos=1))
+
+    def _announce(self, device_id: str) -> None:
+        """Queue the discovery messages of one device (again)."""
+        entry = next((e for e in self.devices if e[0].id == device_id), None)
+        if entry is None:
+            return
+        info = self._device_info.get(device_id)
+        for topic, payload in device_discovery(
+            self.topics, self.cfg.discovery_prefix, *entry, info
+        ):
+            message = _Message(json.dumps(payload, ensure_ascii=False), retain=True, qos=1)
+            self._queue(topic, message)
 
     def set_device(self, device: DeviceConfig, profile: Profile, announce: bool = True) -> None:
         """Add a device or replace it after a change of its settings or profile.
@@ -149,10 +168,11 @@ class MqttPublisher:
                 self._retained.pop(topic, None)
                 self.clear_retained(topic)
         self.devices.append((device, profile))
+        kinds = {p.device_info for p in profile.points}
+        known = self._device_info.get(device.id, {})
+        self._device_info[device.id] = {k: v for k, v in known.items() if k in kinds}
         if announce:
-            for topic, payload in discovery.items():
-                message = _Message(json.dumps(payload, ensure_ascii=False), retain=True, qos=1)
-                self._queue(topic, message)
+            self._announce(device.id)
 
     def remove_device(self, device_id: str) -> None:
         """Forget a device: delete its discovery entries and retained states on the broker.
@@ -164,6 +184,7 @@ class MqttPublisher:
         if entry is None:
             return
         self.devices.remove(entry)
+        self._device_info.pop(device_id, None)
         prefix = f"{self.cfg.base_topic}/{device_id}/"
         topics = [t for t, _ in device_discovery(self.topics, self.cfg.discovery_prefix, *entry)]
         topics += [t for t in self._retained if t.startswith(prefix)]
@@ -313,7 +334,11 @@ class MqttPublisher:
             count += 1
         for device, profile in self.devices:
             for topic, payload in device_discovery(
-                self.topics, self.cfg.discovery_prefix, device, profile
+                self.topics,
+                self.cfg.discovery_prefix,
+                device,
+                profile,
+                self._device_info.get(device.id),
             ):
                 await client.publish(
                     topic, json.dumps(payload, ensure_ascii=False), qos=1, retain=True

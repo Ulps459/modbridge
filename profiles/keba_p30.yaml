@@ -63,7 +63,7 @@ profile:
     - {id: strom_l1, name: Strom L1, register: holding, address: 1008, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
     - {id: strom_l2, name: Strom L2, register: holding, address: 1010, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
     - {id: strom_l3, name: Strom L3, register: holding, address: 1012, type: uint32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
-    - {id: seriennummer, name: Seriennummer, register: holding, address: 1014, type: uint32, poll: slow}
+    - {id: seriennummer, name: Seriennummer, register: holding, address: 1014, type: uint32, poll: slow, entity_category: diagnostic}
     - {id: leistung, name: Ladeleistung, register: holding, address: 1020, type: uint32, scale: 0.001, unit: W, device_class: power, state_class: measurement, precision: 0}
     - {id: energie_gesamt, name: Energie gesamt, register: holding, address: 1036, type: uint32, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, precision: 3, poll: slow}
     - {id: spannung_l1, name: Spannung L1, register: holding, address: 1040, type: uint32, unit: V, device_class: voltage, state_class: measurement}

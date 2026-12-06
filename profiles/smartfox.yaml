@@ -35,18 +35,21 @@ profile:
     type: uint32
     poll: normal
     id: sw_version
+    entity_category: diagnostic
   - name: Wlan-Modul SW-Version
     register: holding
     address: 40012
     type: uint32
     poll: normal
     id: wlan_modul_sw_version
+    entity_category: diagnostic
   - name: Modbus Protocol Version
     register: holding
     address: 40017
     type: uint16
     poll: normal
     id: modbus_protocol_version
+    entity_category: diagnostic
   - name: Control via Modbus
     register: holding
     address: 40400

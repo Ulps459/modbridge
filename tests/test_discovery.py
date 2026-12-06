@@ -37,6 +37,7 @@ def test_common_fields(configs):
         "name": "Wärmepumpe",
         "manufacturer": "modbridge (Demo)",
         "model": "Demo-Wärmepumpe (Simulator)",
+        "via_device": "modbridge_bridge",
     }
     assert c["availability"] == [
         {"topic": "modbridge/bridge/status"},
@@ -145,3 +146,40 @@ def p(**kw):
 )
 def test_format_value(point, value, payload):
     assert format_value(point, value) == payload
+
+
+def test_device_is_linked_to_the_gateway(configs):
+    for payload in configs.values():
+        assert payload["device"]["via_device"] == "modbridge_bridge"
+
+
+def test_entity_category_and_default_off(demo_profile):
+    points = [
+        p.model_copy(update={"entity_category": "diagnostic", "enabled_by_default": False})
+        if p.id in ("vorlauf_temp", "stoerung_bits")
+        else p
+        for p in demo_profile.points
+    ]
+    configs = dict(
+        device_discovery(
+            T, "homeassistant", DEVICE, demo_profile.model_copy(update={"points": points})
+        )
+    )
+    temp = cfg(configs, "sensor", "vorlauf_temp")
+    assert temp["entity_category"] == "diagnostic" and temp["enabled_by_default"] is False
+    bit = cfg(configs, "binary_sensor", "hd_stoerung")  # bits follow their point
+    assert bit["entity_category"] == "diagnostic" and bit["enabled_by_default"] is False
+    other = cfg(configs, "sensor", "ruecklauf_temp")
+    assert "entity_category" not in other and "enabled_by_default" not in other
+
+
+def test_bundled_serial_number_is_diagnostic(configs):
+    assert cfg(configs, "sensor", "seriennummer")["entity_category"] == "diagnostic"
+
+
+def test_device_info_in_every_entity(demo_profile):
+    info = {"serial_number": "WP-123", "sw_version": "1.2"}
+    configs = dict(device_discovery(T, "homeassistant", DEVICE, demo_profile, info))
+    for payload in configs.values():
+        assert payload["device"]["serial_number"] == "WP-123"
+        assert payload["device"]["sw_version"] == "1.2"

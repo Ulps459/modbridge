@@ -272,3 +272,28 @@ def test_tls_context_only_when_configured():
     assert "tls_context" not in seen[0]
     assert seen[1]["tls_context"].verify_mode == ssl.CERT_REQUIRED
     assert seen[2]["tls_context"].verify_mode == ssl.CERT_NONE
+
+
+def test_serial_number_from_the_device_reaches_the_device_info(demo_profile):
+    """A point with `device_info` puts its value into the device block of all entities."""
+    pub = MqttPublisher(MqttConfig(host="unused"), [(DEVICE, demo_profile)])
+    serial = point(demo_profile, "seriennummer")
+    assert serial.device_info == "serial_number"
+    pub._pending.clear()
+
+    pub.publish_point("wp", serial, "  WP-4711 ")
+    discovery = {t: json.loads(m.payload) for t, m in pub._pending.items() if "/config" in t}
+    assert len(discovery) > 5
+    assert all(p["device"]["serial_number"] == "WP-4711" for p in discovery.values())
+
+    pub._pending.clear()
+    pub.publish_point("wp", serial, "WP-4711")  # unchanged: discovery is not sent again
+    assert not any("/config" in t for t in pub._pending)
+    pub.publish_point("wp", serial, "")  # empty answer does not wipe the known value
+    assert pub._device_info["wp"] == {"serial_number": "WP-4711"}
+
+    pub.set_device(DEVICE, demo_profile)  # profile saved again: value is kept
+    queued = [json.loads(m.payload) for t, m in pub._pending.items() if "/config" in t]
+    assert queued and all(p["device"]["serial_number"] == "WP-4711" for p in queued)
+    pub.remove_device("wp")
+    assert "wp" not in pub._device_info

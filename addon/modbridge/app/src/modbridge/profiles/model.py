@@ -159,6 +159,12 @@ class Point(_Strict):
     precision: int | None = Field(default=None, ge=0, le=10)
     access: Access = "r"
     ha_component: HaComponent | None = None
+    # Home Assistant: section of the device page ("Konfiguration"/"Diagnose")
+    entity_category: Literal["config", "diagnostic"] | None = None
+    # False: the entity exists in Home Assistant but is switched off until the user enables it
+    enabled_by_default: bool = True
+    # value of this (text) point is shown in the device info of Home Assistant
+    device_info: Literal["sw_version", "hw_version", "serial_number"] | None = None
     options: dict[int, str] | None = None
     write: WriteSpec | None = None
     bits: dict[int, BitSpec] | None = None
@@ -230,6 +236,15 @@ class Point(_Strict):
             unknown = [a for a in self.write.allowed if a not in self.options]
             if unknown:
                 raise ValueError(f"write.allowed enthält Werte ohne 'options'-Eintrag: {unknown}")
+
+        if self.entity_category == "config" and not self.is_writable:
+            # Home Assistant rejects sensors with the category "config"
+            raise ValueError("entity_category 'config' nur bei schreibbaren Punkten (rw/w)")
+        if self.device_info is not None:
+            if not self.is_readable:
+                raise ValueError("'device_info' geht nicht bei access 'w'")
+            if t is not None and t is not DataType.STRING:
+                raise ValueError("'device_info' nur bei Textpunkten (type 'string')")
 
         if self.ha_component is not None:
             needs_rw = {"number", "select", "switch", "text"}
@@ -304,12 +319,17 @@ class Profile(_Strict):
     @model_validator(mode="after")
     def _check(self) -> Profile:
         seen: set[str] = set()
+        info: set[str] = set()
         for p in self.points:
             ids = [p.id] + [b.id for b in (p.bits or {}).values()]
             for pid in ids:
                 if pid in seen:
                     raise ValueError(f"Punkt-ID {pid!r} ist doppelt vergeben")
                 seen.add(pid)
+            if p.device_info is not None:
+                if p.device_info in info:
+                    raise ValueError(f"device_info {p.device_info!r} ist doppelt vergeben")
+                info.add(p.device_info)
             if isinstance(p.address, int) and p.address < self.defaults.address_base:
                 raise ValueError(
                     f"Punkt {p.id!r}: Adresse {p.address} kleiner als address_base "

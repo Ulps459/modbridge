@@ -50,10 +50,10 @@ profile:
 
   points:
     # --- Modell 1: Common -------------------------------------------------
-    - {id: hersteller, name: Hersteller, register: holding, sunspec_model: 1, field: Mn, poll: slow}
-    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow}
-    - {id: firmware, name: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow}
-    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow}
+    - {id: hersteller, name: Hersteller, register: holding, sunspec_model: 1, field: Mn, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
+    - {id: firmware, name: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: seriennummer, name: Seriennummer, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
 
     # --- Modell 113: Wechselrichter dreiphasig (float) --------------------
     - {id: ac_leistung, name: AC-Leistung, register: holding, sunspec_model: 113, field: W,

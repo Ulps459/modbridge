@@ -55,7 +55,7 @@ profile:
       type: uint16
       options: {0: Unbekannt / Fehler, 1: Bereit – kein Fahrzeug, 2: Fahrzeug lädt, 3: Warte auf Fahrzeug, 4: Laden beendet – Fahrzeug verbunden}
     - {id: kabel_codierung, name: Kabel-Codierung, register: input, address: 101, type: uint16, unit: A, device_class: current}
-    - {id: firmware, name: Firmware, register: input, address: 105, type: string, length: 2, poll: slow}
+    - {id: firmware, name: Firmware, register: input, address: 105, type: string, length: 2, poll: slow, entity_category: diagnostic, device_info: sw_version}
     - id: fehler
       name: Fehler
       register: input
@@ -97,7 +97,7 @@ profile:
         3: {id: phase1_vor_schuetz, name: Phase 1 vor dem Schütz}
         4: {id: phase2_vor_schuetz, name: Phase 2 vor dem Schütz}
         5: {id: phase3_vor_schuetz, name: Phase 3 vor dem Schütz}
-    - {id: seriennummer, name: Seriennummer, register: input, address: 304, type: string, length: 6, poll: slow}
+    - {id: seriennummer, name: Seriennummer, register: input, address: 304, type: string, length: 6, poll: slow, entity_category: diagnostic, device_info: serial_number}
 
     # --- Einstellungen (Holding-Register), nur lesbar -----------------------
     - {id: zugangskontrolle, name: Zugangskontrolle, register: holding, address: 201, type: uint16, options: {0: Offen, 1: RFID / App nötig, 2: Strompreis / automatisch, 3: Zeitplan}, poll: slow}

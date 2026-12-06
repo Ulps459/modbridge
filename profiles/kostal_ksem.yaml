@@ -79,9 +79,9 @@ profile:
     - {id: l3_energie_einspeisung, name: L3 Energie Einspeisung, register: holding, address: 756, type: uint64, scale: 0.0001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
 
     # --- Geräteinfo (Kap. 3.4) --------------------------------------------
-    - {id: firmware, name: Firmware-Version (roh), register: holding, address: 8195, type: uint16, poll: slow}
+    - {id: firmware, name: Firmware-Version (roh), register: holding, address: 8195, type: uint16, poll: slow, entity_category: diagnostic}
     - {id: produktname, name: Produktname, register: holding, address: 8212, type: string, length: 16, poll: slow}
-    - {id: seriennummer, name: Seriennummer, register: holding, address: 8228, type: string, length: 16, poll: slow}
+    - {id: seriennummer, name: Seriennummer, register: holding, address: 8228, type: string, length: 16, poll: slow, entity_category: diagnostic, device_info: serial_number}
 
     # --- Energiefluss (Kap. 3.6.1, nur mit KOSTAL Energiefluss-App) -------
     - {id: ef_netz_leistung, name: Netzleistung (Energiefluss), register: holding, address: 40972, type: int32, unit: W, device_class: power, state_class: measurement}

@@ -149,6 +149,8 @@ profile:
       register: input
       address: 40
       type: string
+      entity_category: diagnostic
+      device_info: serial_number
       length: 6
       poll: slow
 
@@ -229,6 +231,7 @@ profile:
       register: holding
       address: 120
       type: uint32
+      entity_category: diagnostic
       poll: slow
 
     # Ziel für den Watchdog (siehe devices.example.yaml): Zähler, den die

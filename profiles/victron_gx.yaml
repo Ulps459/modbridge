@@ -40,7 +40,7 @@ profile:
     gap_tolerance: 0
 
   points:
-    - {id: seriennummer, name: Seriennummer (System), register: holding, address: 800, type: string, length: 6, poll: slow}
+    - {id: seriennummer, name: Seriennummer (System), register: holding, address: 800, type: string, length: 6, poll: slow, entity_category: diagnostic, device_info: serial_number}
     - {id: relais_1, name: Relais 1, register: holding, address: 806, type: uint16, options: {0: Offen, 1: Geschlossen}}
     - {id: relais_2, name: Relais 2, register: holding, address: 807, type: uint16, options: {0: Offen, 1: Geschlossen}}
 

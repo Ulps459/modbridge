@@ -44,6 +44,12 @@ async function editPoint(pointId) {
   const poll = h("input", { size: 8, value: raw.poll || "", placeholder: "normal" });
   const precision = num(raw.precision, { min: 0, max: 10, step: 1 });
   const access = select(["r", "rw", "w"], raw.access || "r");
+  const category = h("select", {},
+    [["", "–"], ["diagnostic", "Diagnose"], ["config", "Konfiguration"]].map(([v, text]) =>
+      h("option", { value: v, selected: v === (raw.entity_category || "") }, text)));
+  const enabled = h("select", {},
+    [["", "aktiv"], ["0", "aus, bis man sie in HA einschaltet"]].map(([v, text]) =>
+      h("option", { value: v, selected: (v === "0") === (raw.enabled_by_default === false) }, text)));
   const wMin = num(w.min);
   const wMax = num(w.max);
   if (!pointId) name.addEventListener("input", () => { if (!id.dataset.touched) id.value = MB.slug(name.value); });
@@ -69,6 +75,7 @@ async function editPoint(pointId) {
     MB.field("Länge (Register)", length), MB.field("Faktor (scale)", scale), MB.field("Offset", offset),
     MB.field("Einheit", unit), MB.field("Nachkommastellen", precision),
     MB.field("Geräteklasse (HA)", deviceClass), MB.field("Zustandsklasse (HA)", stateClass),
+    MB.field("Kategorie (HA)", category), MB.field("Entität in HA", enabled),
     MB.field("Abfrage (Poll-Klasse)", poll), MB.field("Zugriff", access),
     MB.field("Schreiben: Min", wMin), MB.field("Schreiben: Max", wMax),
     h("div", { class: "write" },
@@ -86,6 +93,7 @@ async function editPoint(pointId) {
       name: name.value.trim(), register: register.value,
       length: numOrNull(length), scale: numOrNull(scale), offset: numOrNull(offset),
       unit: textOrNull(unit), device_class: textOrNull(deviceClass), state_class: stateClass.value || null,
+      entity_category: category.value || null, enabled_by_default: enabled.value === "0" ? false : null,
       poll: textOrNull(poll), precision: numOrNull(precision), access: rw ? access.value : null,
       write: rw ? { min: numOrNull(wMin), max: numOrNull(wMax) } : null,
     };
