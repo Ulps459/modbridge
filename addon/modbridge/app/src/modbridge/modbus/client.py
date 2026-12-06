@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from typing import Any
 
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
@@ -161,7 +162,7 @@ class DeviceClient:
             wait = self.request_gap - (time.monotonic() - self._last_request)
             if wait > 0:
                 await asyncio.sleep(wait)
-            kwargs = {"device_id": self.unit_id}
+            kwargs: dict[str, Any] = {"device_id": self.unit_id}
             try:
                 if register_type is RegisterType.COIL:
                     if len(values) != 1:
@@ -183,8 +184,8 @@ class DeviceClient:
                 raise ModbusConnectionError(f"Ungültige Antwort: {rr}")
             raise ModbusWriteError(address, int(code))
 
-    async def _request(self, client: AsyncModbusTcpClient, block: ReadBlock):
-        kwargs = {"count": block.count, "device_id": self.unit_id}
+    async def _request(self, client: AsyncModbusTcpClient, block: ReadBlock) -> Any:
+        kwargs: dict[str, Any] = {"count": block.count, "device_id": self.unit_id}
         match block.register_type:
             case RegisterType.COIL:
                 return await client.read_coils(block.start, **kwargs)

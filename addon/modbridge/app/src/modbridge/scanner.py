@@ -18,6 +18,7 @@ import logging
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
+from typing import Any
 
 from modbridge.modbus.client import DeviceClient, ModbusConnectionError, ModbusReadError
 from modbridge.modbus.planner import ReadBlock
@@ -43,11 +44,11 @@ class ScanResult:
     port: int
     units: list[int] = field(default_factory=list)
     sunspec_unit: int | None = None
-    sunspec: dict | None = None  # base, models, manufacturer, model, serial, version
+    sunspec: dict[str, Any] | None = None  # base, models, manufacturer, model, serial, version
     suggestions: list[str] = field(default_factory=list)
     error: str | None = None
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -96,7 +97,7 @@ async def _unit_present(host: str, port: int, unit: int, timeout: float) -> bool
         await client.close()
 
 
-async def _sunspec_info(host: str, port: int, unit: int, timeout: float) -> dict | None:
+async def _sunspec_info(host: str, port: int, unit: int, timeout: float) -> dict[str, Any] | None:
     client = DeviceClient(host, port, unit, timeout=timeout, request_gap=0)
     try:
         await client.connect()

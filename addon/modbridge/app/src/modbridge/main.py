@@ -18,6 +18,7 @@ import signal
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -171,7 +172,7 @@ class DeviceRuntime:
         self.contexts = contexts
         self.stop = stop
         self.state_dir = state_dir
-        self.tasks: dict[str, list[asyncio.Task]] = {}
+        self.tasks: dict[str, list[asyncio.Task[Any]]] = {}
 
     def start(
         self, cfg: AppConfig, dev: DeviceConfig, profile: Profile, announce: bool = True
@@ -259,7 +260,7 @@ class DeviceRuntime:
         log.info("Gerät %r (%s) neu geladen: Profil %r", dev.id, dev.name, dev.profile)
         return None
 
-    def all_tasks(self) -> list[asyncio.Task]:
+    def all_tasks(self) -> list[asyncio.Task[Any]]:
         return [t for group in self.tasks.values() for t in group]
 
 

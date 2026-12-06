@@ -24,6 +24,7 @@ import contextlib
 import logging
 import struct
 import time
+from typing import Any
 
 from modbridge.profiles.model import RegisterType
 
@@ -64,7 +65,7 @@ class RegisterCache:
         self._data: dict[RegisterType, dict[int, tuple[int, float]]] = {}
 
     def store(
-        self, register_type: RegisterType, start: int, values: list, poll_interval: float
+        self, register_type: RegisterType, start: int, values: list[Any], poll_interval: float
     ) -> None:
         expires = time.monotonic() + poll_interval * MAX_AGE_FACTOR + MAX_AGE_EXTRA
         table = self._data.setdefault(register_type, {})
@@ -116,10 +117,11 @@ def answer(pdu: bytes, cache: RegisterCache) -> bytes:
     except CacheMiss as miss:
         return bytes([function | 0x80, miss.code])
     if register_type.is_bit:
-        data = bytearray((count + 7) // 8)
+        packed = bytearray((count + 7) // 8)
         for i, bit in enumerate(values):
             if bit:
-                data[i // 8] |= 1 << (i % 8)
+                packed[i // 8] |= 1 << (i % 8)
+        data = bytes(packed)
     else:
         data = b"".join(struct.pack(">H", v & 0xFFFF) for v in values)
     return bytes([function, len(data)]) + bytes(data)
@@ -146,7 +148,7 @@ class ProxyServer:
     def clients(self) -> int:
         return len(self._clients)
 
-    def status(self) -> dict:
+    def status(self) -> dict[str, Any]:
         return {
             "port": self.port,
             "listening": self.listening,

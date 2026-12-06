@@ -264,7 +264,8 @@ def append_device(path: Path, entry: dict[str, Any], env: Mapping[str, str] | No
     if idx is None:
         new_lines = [*lines, "", "devices:", *_render_entry(entry, "  ")]
     else:
-        if _DEVICES_LINE.match(lines[idx]).group(1):  # "devices: []"
+        found = _DEVICES_LINE.match(lines[idx])
+        if found is not None and found.group(1):  # "devices: []"
             lines[idx] = "devices:"
         # end of the devices block: first top-level key after it
         end, last_content, indent = len(lines), idx, None

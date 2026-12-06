@@ -478,7 +478,9 @@ class WriteGuard:
             )
         self._last_write[key] = now
 
-    async def _write_registers(self, ctx: DeviceContext, point: Point, registers: list) -> None:
+    async def _write_registers(
+        self, ctx: DeviceContext, point: Point, registers: list[Any]
+    ) -> None:
         address = point.protocol_address(ctx.profile.defaults.address_base)
         try:
             await ctx.client.write(
@@ -494,7 +496,7 @@ class WriteGuard:
         except ModbusConnectionError as err:
             raise WriteRejected(f"Verbindungsfehler beim Schreiben: {err}") from err
 
-    async def _readback(self, ctx: DeviceContext, point: Point, written: list) -> DecodedValue:
+    async def _readback(self, ctx: DeviceContext, point: Point, written: list[Any]) -> DecodedValue:
         defaults = ctx.profile.defaults
         try:
             data = await ctx.client.read(point_block(point, defaults.address_base))

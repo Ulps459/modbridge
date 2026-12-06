@@ -57,7 +57,7 @@ from modbridge.config import (
     set_write_enabled,
     update_device,
 )
-from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, load_profiles
+from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, ProfileLibrary, load_profiles
 from modbridge.profiles.model import ProfileFile
 
 if TYPE_CHECKING:
@@ -170,7 +170,7 @@ def create_router(state: WebState) -> APIRouter:
     router = APIRouter()
     uploads: dict[str, _Upload] = {}
 
-    def library():
+    def library() -> ProfileLibrary:
         dirs = [BUNDLED_PROFILE_DIR]
         if state.config_dir is not None:
             dirs.append(state.config_dir / "profiles")
@@ -195,7 +195,7 @@ def create_router(state: WebState) -> APIRouter:
         return state.config_dir
 
     @router.get("/api/profiles")
-    def profiles() -> list[dict]:
+    def profiles() -> list[dict[str, Any]]:
         lib = library()
         own = (state.config_dir / "profiles").resolve() if state.config_dir else None
         result = []
@@ -216,7 +216,7 @@ def create_router(state: WebState) -> APIRouter:
         return result
 
     @router.post("/api/import/upload")
-    def upload(body: UploadBody) -> dict:
+    def upload(body: UploadBody) -> dict[str, Any]:
         try:
             data = base64.b64decode(body.data, validate=True)
         except (binascii.Error, ValueError) as err:
@@ -244,7 +244,7 @@ def create_router(state: WebState) -> APIRouter:
         }
 
     @router.post("/api/import/sheet")
-    def sheet(body: SheetBody) -> dict:
+    def sheet(body: SheetBody) -> dict[str, Any]:
         _, rows = get_rows(body)
         return {"sheet": body.sheet, **_sheet_info(rows)}
 
@@ -255,7 +255,7 @@ def create_router(state: WebState) -> APIRouter:
         return up, importer.build_profile(rows, body.settings)
 
     @router.post("/api/import/preview")
-    def preview(body: PreviewBody) -> dict:
+    def preview(body: PreviewBody) -> dict[str, Any]:
         up, res = run(body)
         exists = bool(
             state.config_dir
@@ -275,7 +275,7 @@ def create_router(state: WebState) -> APIRouter:
         }
 
     @router.post("/api/import/save")
-    async def save(body: SaveBody) -> dict:
+    async def save(body: SaveBody) -> dict[str, Any]:
         cdir = need_config_dir()
         up, res = run(body)
         if res.profile is None:
@@ -304,7 +304,7 @@ def create_router(state: WebState) -> APIRouter:
         }
 
     @router.post("/api/devices/add")
-    async def add_device(body: AddDeviceBody) -> dict:
+    async def add_device(body: AddDeviceBody) -> dict[str, Any]:
         cdir = need_config_dir()
         if library().get(body.profile) is None:
             raise HTTPException(422, f"Profil {body.profile!r} nicht gefunden")
@@ -329,7 +329,7 @@ def create_router(state: WebState) -> APIRouter:
         log.info("Gerät %r (%s, %s) in devices.yaml eingetragen", body.id, body.profile, body.host)
         return await applied(body.id)
 
-    async def applied(device_id: str) -> dict:
+    async def applied(device_id: str) -> dict[str, Any]:
         """Make a change of devices.yaml effective for one device."""
         if state.sync_device is None:
             return {"ok": True, "restart_needed": True}
@@ -337,7 +337,7 @@ def create_router(state: WebState) -> APIRouter:
         return {"ok": True, "restart_needed": False, "problem": problem}
 
     @router.post("/api/devices/update")
-    async def update_device_route(body: UpdateDeviceBody) -> dict:
+    async def update_device_route(body: UpdateDeviceBody) -> dict[str, Any]:
         cdir = need_config_dir()
         changes = body.model_dump(exclude={"id"}, exclude_none=True)
         if not changes:
@@ -354,7 +354,7 @@ def create_router(state: WebState) -> APIRouter:
         return await applied(body.id)
 
     @router.post("/api/devices/write_enabled")
-    async def write_enabled_route(body: WriteEnabledBody, request: Request) -> dict:
+    async def write_enabled_route(body: WriteEnabledBody, request: Request) -> dict[str, Any]:
         cdir = need_config_dir()
         if body.enabled and not body.confirm:
             raise HTTPException(422, "Schreiben freigeben nur mit Bestätigung der Warnung")
@@ -394,7 +394,7 @@ def create_router(state: WebState) -> APIRouter:
         )
 
     @router.post("/api/backup/restore")
-    async def restore_route(body: RestoreBody) -> dict:
+    async def restore_route(body: RestoreBody) -> dict[str, Any]:
         cdir = need_config_dir()
         try:
             raw = base64.b64decode(body.data, validate=True)
@@ -416,7 +416,7 @@ def create_router(state: WebState) -> APIRouter:
         return {"ok": True, "restored": True, "restart_needed": True, **info}
 
     @router.post("/api/devices/remove")
-    async def remove_device_route(body: RemoveDeviceBody) -> dict:
+    async def remove_device_route(body: RemoveDeviceBody) -> dict[str, Any]:
         cdir = need_config_dir()
         try:
             remove_device(cdir / "devices.yaml", body.id)
@@ -458,7 +458,7 @@ def create_router(state: WebState) -> APIRouter:
         return sorted(ids)
 
     @router.get("/api/profiles/{profile_id}")
-    def profile_detail(profile_id: str) -> dict:
+    def profile_detail(profile_id: str) -> dict[str, Any]:
         profile, own = raw_profile(profile_id)
         return {"profile": profile, "own": own, "devices": users_of(profile_id)}
 
@@ -477,7 +477,7 @@ def create_router(state: WebState) -> APIRouter:
         )
 
     @router.post("/api/profiles/upload")
-    async def upload_profile(body: ProfileUploadBody) -> dict:
+    async def upload_profile(body: ProfileUploadBody) -> dict[str, Any]:
         cdir = need_config_dir()
         try:
             raw = base64.b64decode(body.data, validate=True)
@@ -531,7 +531,7 @@ def create_router(state: WebState) -> APIRouter:
         }
 
     @router.post("/api/profiles/{profile_id}/points")
-    async def edit_point(profile_id: str, body: PointBody) -> dict:
+    async def edit_point(profile_id: str, body: PointBody) -> dict[str, Any]:
         cdir = need_config_dir()
         profile, own = raw_profile(profile_id)
         points: list[dict[str, Any]] = list(profile.get("points") or [])

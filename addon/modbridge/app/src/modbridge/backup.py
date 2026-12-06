@@ -14,6 +14,7 @@ import re
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
@@ -74,7 +75,7 @@ def _read_entries(data: bytes) -> dict[str, str]:
     return entries
 
 
-def check_backup(data: bytes, env: Mapping[str, str] | None = None) -> dict:
+def check_backup(data: bytes, env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Validate a backup without writing anything. Returns what it contains."""
     entries = _read_entries(data)
     profiles: list[str] = []
@@ -112,7 +113,9 @@ def check_backup(data: bytes, env: Mapping[str, str] | None = None) -> dict:
     }
 
 
-def restore_backup(config_dir: Path, data: bytes, env: Mapping[str, str] | None = None) -> dict:
+def restore_backup(
+    config_dir: Path, data: bytes, env: Mapping[str, str] | None = None
+) -> dict[str, Any]:
     """Validate everything, then replace devices.yaml and the profiles of the backup.
 
     Profiles that are not in the backup stay as they are. Previous versions -> `.bak`.

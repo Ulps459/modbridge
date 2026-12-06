@@ -21,6 +21,7 @@ import socket
 import ssl
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
 
 import aiomqtt
 
@@ -87,7 +88,7 @@ class MqttPublisher:
         self._wakeup = asyncio.Event()
         self.connected = False
         self._handlers: list[tuple[str, Handler]] = []
-        self._handler_tasks: set[asyncio.Task] = set()
+        self._handler_tasks: set[asyncio.Task[None]] = set()
         self.publish_write_lock(write_lock)
         self._set_retained(self.topics.dry_run, ON if dry_run else OFF, qos=1)
 
@@ -112,7 +113,7 @@ class MqttPublisher:
         payload = "online" if online else "offline"
         self._set_retained(self.topics.availability(device_id), payload, qos=1)
 
-    def publish_diag(self, device_id: str, diag: dict) -> None:
+    def publish_diag(self, device_id: str, diag: dict[str, Any]) -> None:
         self._queue(self.topics.diag(device_id), _Message(json.dumps(diag), retain=False))
 
     # --- bridge, results, commands ---------------------------------------------------
@@ -120,7 +121,7 @@ class MqttPublisher:
     def publish_write_lock(self, active: bool) -> None:
         self._set_retained(self.topics.write_lock, ON if active else OFF, qos=1)
 
-    def publish_result(self, device_id: str, key: str, payload: dict) -> None:
+    def publish_result(self, device_id: str, key: str, payload: dict[str, Any]) -> None:
         self._queue(
             self.topics.result(device_id, key), _Message(json.dumps(payload), retain=False, qos=1)
         )
@@ -219,7 +220,7 @@ class MqttPublisher:
 
     def _make_client(self) -> aiomqtt.Client:
         password = self.cfg.password.get_secret_value() if self.cfg.password else None
-        tls: dict = {}
+        tls: dict[str, Any] = {}
         if self.cfg.tls:
             context = ssl.create_default_context()
             if self.cfg.tls_insecure:

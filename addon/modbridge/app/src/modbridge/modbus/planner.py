@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from modbridge.profiles.model import Point, Profile, RegisterType
 
@@ -25,7 +26,7 @@ class ReadBlock:
     poll: str
     points: tuple[Point, ...]
 
-    def slice_for(self, point: Point, address_base: int, data: Sequence) -> list:
+    def slice_for(self, point: Point, address_base: int, data: Sequence[Any]) -> list[Any]:
         """Part of the block data that belongs to `point`."""
         offset = point.protocol_address(address_base) - self.start
         size = 1 if self.register_type.is_bit else point.register_count

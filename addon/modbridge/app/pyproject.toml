@@ -29,6 +29,8 @@ dev = [
     "amqtt>=0.11",
     "httpx>=0.27",
     "ruff>=0.6",
+    "mypy>=1.11",
+    "types-PyYAML",
 ]
 
 [project.scripts]
@@ -42,6 +44,11 @@ packages = ["src/modbridge"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.mypy]
+files = ["src/modbridge"]
+strict = true
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 100

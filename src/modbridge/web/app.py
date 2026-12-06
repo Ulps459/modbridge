@@ -24,7 +24,7 @@ import logging
 import secrets
 import socket
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -216,7 +216,7 @@ def _pending_info(p: PendingWrite, now: float) -> dict[str, Any]:
 
 def read_audit(
     path: Path | None, limit: int = 200, device: str = "", point: str = ""
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Newest entries first (current file plus the most recent rotated one)."""
     if path is None:
         return []
@@ -247,7 +247,9 @@ def create_app(state: WebState) -> FastAPI:
     app = FastAPI(title="modbridge", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
-    async def lan_only(request: Request, call_next):
+    async def lan_only(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         host = request.client.host if request.client else None
         allowed = host == SUPERVISOR_IP if state.ingress else _client_allowed(host)
         if not allowed:
@@ -290,14 +292,14 @@ def create_app(state: WebState) -> FastAPI:
 
     # --- auth ---
     @app.get("/api/session")
-    def session(request: Request) -> dict:
+    def session(request: Request) -> dict[str, Any]:
         if state.ingress:
             return {"password_required": False, "logged_in": True, "ingress": True}
         logged_in = not state.password or state.valid_session(request.cookies.get(SESSION_COOKIE))
         return {"password_required": bool(state.password), "logged_in": logged_in}
 
     @app.post("/api/login", dependencies=[Depends(require_json)])
-    async def login(body: LoginBody, response: Response) -> dict:
+    async def login(body: LoginBody, response: Response) -> dict[str, Any]:
         if not state.password:
             return {"ok": True}
         if not hmac.compare_digest(body.password.encode(), state.password.encode()):
@@ -315,13 +317,13 @@ def create_app(state: WebState) -> FastAPI:
         return {"ok": True}
 
     @app.post("/api/logout", dependencies=[Depends(require_json)])
-    def logout(response: Response) -> dict:
+    def logout(response: Response) -> dict[str, Any]:
         response.delete_cookie(SESSION_COOKIE, path="/")
         return {"ok": True}
 
     # --- status / devices ---
     @app.get("/api/status", dependencies=auth)
-    def status() -> dict:
+    def status() -> dict[str, Any]:
         devices = []
         for dev_id, ctx in state.devices.items():
             cfg, prof = ctx.config, ctx.profile
@@ -395,7 +397,7 @@ def create_app(state: WebState) -> FastAPI:
         return ctx
 
     @app.get("/api/devices/{device_id}", dependencies=auth)
-    def device(device_id: str) -> dict:
+    def device(device_id: str) -> dict[str, Any]:
         ctx = _ctx(device_id)
         values = ctx.poller.last_values
         return {
@@ -410,7 +412,9 @@ def create_app(state: WebState) -> FastAPI:
         }
 
     @app.post("/api/devices/{device_id}/points/{point_id}/write", dependencies=auth)
-    async def write(device_id: str, point_id: str, body: WriteBody, request: Request) -> dict:
+    async def write(
+        device_id: str, point_id: str, body: WriteBody, request: Request
+    ) -> dict[str, Any]:
         _ctx(device_id)
         result = await state.guard.write(
             device_id, point_id, body.value, source=source(request), confirmed=body.confirmed
@@ -419,28 +423,28 @@ def create_app(state: WebState) -> FastAPI:
 
     # --- write lock / pending ---
     @app.post("/api/write_lock", dependencies=auth)
-    def write_lock(body: LockBody, request: Request) -> dict:
+    def write_lock(body: LockBody, request: Request) -> dict[str, Any]:
         state.lock.set(body.active, source=source(request))
         return {"write_lock": state.lock.active}
 
     @app.get("/api/pending", dependencies=auth)
-    def pending() -> list[dict]:
+    def pending() -> list[dict[str, Any]]:
         now = state.guard.clock()
         return [_pending_info(p, now) for p in state.guard.list_pending()]
 
     @app.post("/api/pending/{pending_id}/approve", dependencies=auth)
-    async def approve(pending_id: str, request: Request) -> dict:
+    async def approve(pending_id: str, request: Request) -> dict[str, Any]:
         result = await state.guard.approve(pending_id, source=source(request))
         return {"device": result.device, "point": result.point, **result.as_payload()}
 
     @app.post("/api/pending/{pending_id}/reject", dependencies=auth)
-    def reject(pending_id: str, request: Request) -> dict:
+    def reject(pending_id: str, request: Request) -> dict[str, Any]:
         result = state.guard.reject(pending_id, source=source(request))
         return {"device": result.device, "point": result.point, **result.as_payload()}
 
     # --- explorer (read only) ---
     @app.post("/api/explorer/read", dependencies=auth)
-    async def explorer(request: Request) -> dict:
+    async def explorer(request: Request) -> dict[str, Any]:
         try:
             req = ExplorerRequest.model_validate(await request.json())
         except ValidationError as err:
@@ -481,7 +485,7 @@ def create_app(state: WebState) -> FastAPI:
     scan_lock = asyncio.Lock()
 
     @app.post("/api/scanner", dependencies=auth)
-    async def scanner(body: ScanBody) -> dict:
+    async def scanner(body: ScanBody) -> dict[str, Any]:
         if scan_lock.locked():
             raise HTTPException(409, "Es läuft bereits ein Scan")
         async with scan_lock:
@@ -502,7 +506,7 @@ def create_app(state: WebState) -> FastAPI:
 
     # --- audit ---
     @app.get("/api/audit", dependencies=auth)
-    def audit(limit: int = 200, device: str = "", point: str = "") -> list[dict]:
+    def audit(limit: int = 200, device: str = "", point: str = "") -> list[dict[str, Any]]:
         return read_audit(state.audit_path, max(1, min(limit, 2000)), device, point)
 
     return app
@@ -515,7 +519,7 @@ class _Server(uvicorn.Server):
     """uvicorn without its own signal handling - modbridge decides when to stop."""
 
     @contextlib.contextmanager
-    def capture_signals(self):
+    def capture_signals(self) -> Iterator[None]:
         yield
 
 

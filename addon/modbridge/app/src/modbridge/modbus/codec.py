@@ -130,11 +130,14 @@ def decode_raw(
     if dtype is DataType.INT8:
         # signed value in the low byte; right whether the device fills the high byte
         # with zeros or sign-extends
-        low = decode_raw(regs, DataType.UINT16, byte_order, word_order) & 0xFF
+        word = decode_raw(regs, DataType.UINT16, byte_order, word_order)
+        assert isinstance(word, int)
+        low = word & 0xFF
         return low - 256 if low > 127 else low
     if dtype in (DataType.BOOL, DataType.BITFIELD):
         dtype = DataType.UINT16
     data = registers_to_bytes(regs, byte_order, word_order)
+    value: int | float
     (value,) = struct.unpack(_STRUCT[dtype], data)
     if dtype.is_float and math.isnan(value):
         return None
@@ -310,7 +313,8 @@ def parse_input(point: Point, value: object) -> bool | int | float | str:
             number = float(text.replace(",", "."))
         except ValueError as err:
             raise CodecError(f"Zahl erwartet, {value!r} erhalten") from err
-        return int(number) if number.is_integer() and not dtype.is_float else number
+        is_float = dtype is not None and dtype.is_float
+        return int(number) if number.is_integer() and not is_float else number
     if dtype is DataType.BOOL:
         if isinstance(value, bool):
             return value

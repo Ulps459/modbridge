@@ -19,7 +19,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from modbridge.modbus.client import (
     Backoff,
@@ -59,7 +59,7 @@ class StateSink(Protocol):
 
     def publish_availability(self, device_id: str, online: bool) -> None: ...
 
-    def publish_diag(self, device_id: str, diag: dict) -> None: ...
+    def publish_diag(self, device_id: str, diag: dict[str, Any]) -> None: ...
 
 
 @dataclass
@@ -75,7 +75,7 @@ class Diagnostics:
     skipped: list[str] = field(default_factory=list)  # points not polled any more
     _bad_points: set[str] = field(default_factory=set)
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return {
             "connected": self.connected,
             "polls": self.polls,
@@ -122,7 +122,7 @@ class DevicePoller:
         self._failures = 0
         self._last_diag = 0.0
         # block -> [reads without any answer in a row, answered reads at the first of them]
-        self._silent: dict[tuple, list[int]] = {}
+        self._silent: dict[tuple[Any, ...], list[int]] = {}
         self._reads_ok = 0  # answered reads in total
         self.skipped_points = self.diag.skipped  # points that are not polled any more
         self._clean_polls = 0  # polls without any error in a row
@@ -259,7 +259,7 @@ class DevicePoller:
 
     # --- helpers --------------------------------------------------------------
 
-    def _emit(self, block: ReadBlock, data: list) -> None:
+    def _emit(self, block: ReadBlock, data: list[Any]) -> None:
         base = self.profile.defaults.address_base
         resolution = self.sunspec
         if resolution is not None:  # scale factors first, values below depend on them

@@ -54,7 +54,7 @@ def watchdog_problem(point: Point | None, cfg: WatchdogConfig) -> str | None:
     return None
 
 
-def _values(point: Point, cfg: WatchdogConfig) -> list:
+def _values(point: Point, cfg: WatchdogConfig) -> list[float]:
     """Sequence of values the watchdog cycles through."""
     if point.type is DataType.BOOL:
         return [False, True]
@@ -67,7 +67,8 @@ def _values(point: Point, cfg: WatchdogConfig) -> list:
         return []
     if w is not None and w.allowed is not None:
         return sorted(w.allowed)
-    lo, hi = 0, _INT_MAX.get(point.type, 0)  # type: ignore[arg-type]
+    lo: float = 0
+    hi: float = _INT_MAX.get(point.type, 0)  # type: ignore[arg-type]
     if w is not None and w.min is not None and w.max is not None:
         lo, hi = w.min, w.max
     count = min(round((hi - lo) / point.scale) + 1, 10_000)
@@ -90,7 +91,7 @@ class Watchdog:
         self.writes = 0
         self._active: bool | None = None
 
-    def next_value(self):
+    def next_value(self) -> float:
         return self.values[self._index % len(self.values)]
 
     async def tick(self) -> bool:

@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 from collections.abc import MutableMapping
 from pathlib import Path
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -75,7 +76,7 @@ def is_app(env: MutableMapping[str, str] | None = None) -> bool:
     return bool((os.environ if env is None else env).get("SUPERVISOR_TOKEN"))
 
 
-def read_options(path: Path = OPTIONS_FILE) -> dict:
+def read_options(path: Path = OPTIONS_FILE) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -86,7 +87,7 @@ def read_options(path: Path = OPTIONS_FILE) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def fetch_mqtt(token: str, base_url: str = SUPERVISOR_URL, timeout: float = 10.0) -> dict:
+def fetch_mqtt(token: str, base_url: str = SUPERVISOR_URL, timeout: float = 10.0) -> dict[str, Any]:
     """MQTT details from the Supervisor: host, port, username, password, ssl, protocol."""
     req = urllib.request.Request(
         f"{base_url}/services/mqtt", headers={"Authorization": f"Bearer {token}"}

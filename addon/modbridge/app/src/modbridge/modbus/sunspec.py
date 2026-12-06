@@ -235,7 +235,7 @@ class SunSpecMap:
 
 async def _read(client: DeviceClient, start: int, count: int) -> list[int]:
     block = ReadBlock(RegisterType.HOLDING, start, count, "sunspec", ())
-    return list(await client.read(block))  # type: ignore[arg-type]
+    return [int(v) for v in await client.read(block)]
 
 
 async def detect(client: DeviceClient) -> SunSpecMap | None:

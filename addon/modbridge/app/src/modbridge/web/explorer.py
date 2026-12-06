@@ -8,6 +8,7 @@ Only Modbus read function codes (FC01-FC04) are used.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -55,19 +56,19 @@ def _ascii(reg: int) -> str:
     return "".join(chars)
 
 
-def _float(value: float | None) -> str:
+def _float(value: Any) -> str:
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "NaN"
     return f"{value:.7g}"
 
 
-def decode_table(register: RegisterType, start: int, values: list) -> list[dict]:
+def decode_table(register: RegisterType, start: int, values: list[Any]) -> list[dict[str, Any]]:
     """One row per address with all interpretations."""
     if register.is_bit:
         return [{"address": start + i, "value": bool(v)} for i, v in enumerate(values)]
     rows = []
     for i, reg in enumerate(values):
-        row: dict = {
+        row: dict[str, Any] = {
             "address": start + i,
             "hex": f"0x{reg:04X}",
             "uint16": reg,
@@ -85,7 +86,7 @@ def decode_table(register: RegisterType, start: int, values: list) -> list[dict]
     return rows
 
 
-async def read_registers(req: ExplorerRequest, client: DeviceClient | None = None) -> list:
+async def read_registers(req: ExplorerRequest, client: DeviceClient | None = None) -> list[Any]:
     """Read the requested range. Uses `client` if given (an existing device connection,
     so no parallel connection to the same device), otherwise a short-lived one.
 

@@ -27,6 +27,7 @@ import socket
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from pymodbus.constants import ExcCodes
 from pymodbus.server import ModbusTcpServer
@@ -273,7 +274,9 @@ class SimulatedDevice:
         self._sync_registers(rtype, start_address, registers)
         return None
 
-    def _handle_write(self, rtype: RegisterType, address: int, values: list) -> ExcCodes | None:
+    def _handle_write(
+        self, rtype: RegisterType, address: int, values: list[Any]
+    ) -> ExcCodes | None:
         end = address + len(values)
         touched = [s for s in self.slots[rtype] if s.start < end and s.start + s.count > address]
         covered = sum(s.count for s in touched)
@@ -301,9 +304,9 @@ class SimulatedDevice:
                 log.warning("Schreibzugriff abgelehnt: %r = %r außerhalb der Grenzen", p.id, new)
                 return ExcCodes.ILLEGAL_VALUE
             updates[p.id] = new
-        for pid, new in updates.items():
-            log.info("Schreibzugriff: %s = %r (vorher %r)", pid, new, self.values[pid])
-            self.values[pid] = new
+        for pid, accepted in updates.items():
+            log.info("Schreibzugriff: %s = %r (vorher %r)", pid, accepted, self.values[pid])
+            self.values[pid] = accepted
         return None
 
     @staticmethod
@@ -396,12 +399,12 @@ def sunspec_profile(
     are constant; measured values change slowly. Models with a repeating group (e.g.
     160, MPPT modules) get `blocks` blocks; their points are named m<id>_<n>_<field>.
     """
-    from modbridge.modbus.sunspec import END_ID, load_model
+    from modbridge.modbus.sunspec import END_ID, FieldDef, load_model
 
-    points: list[dict] = []
+    points: list[dict[str, Any]] = []
     fixed: dict[str, object] = {}
 
-    def add(pid: str, address: int, dtype: str, value: object = None, **extra) -> None:
+    def add(pid: str, address: int, dtype: str, value: object = None, **extra: Any) -> None:
         points.append(
             {
                 "id": pid,
@@ -425,7 +428,9 @@ def sunspec_profile(
         sfs = {n: _SIM_SF.get(n, 0) for n, f in mdef.fields.items() if f.type == "sunssf"}
         n_blocks = blocks if mdef.group is not None else 0
         length = mdef.length + (n_blocks * mdef.group.length if mdef.group is not None else 0)
-        fields = [(f"m{mid}_", addr, f, None) for f in mdef.fields.values()]
+        fields: list[tuple[str, int, FieldDef, int | None]] = [
+            (f"m{mid}_", addr, f, None) for f in mdef.fields.values()
+        ]
         for n in range(1, n_blocks + 1):
             assert mdef.group is not None
             start = addr + 2 + mdef.length + (n - 1) * mdef.group.length
@@ -464,7 +469,7 @@ def sunspec_profile(
                 }.get(f.type)
                 if dtype is None:
                     continue
-                extra: dict = {}
+                extra: dict[str, Any] = {}
                 sf = sfs.get(f.sf) if isinstance(f.sf, str) else None
                 if sf:
                     extra["scale"] = 10.0**sf
@@ -555,7 +560,7 @@ async def serve(
     finally:
         stop.set()
         await sim_task
-        await server.shutdown()
+        await server.shutdown()  # type: ignore[no-untyped-call]
 
 
 def main(argv: list[str] | None = None) -> None:

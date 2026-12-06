@@ -50,7 +50,7 @@ def _availability(topics: Topics, device_id: str | None) -> dict[str, Any]:
 
 def _step(point: Point) -> float:
     if point.type is not None and point.type.is_float:
-        return 10 ** -(point.precision if point.precision is not None else 2)
+        return float(10 ** -(point.precision if point.precision is not None else 2))
     return point.scale
 
 
@@ -86,7 +86,7 @@ def point_configs(
         assert point.bits is not None
         result = []
         for bit in point.bits.values():
-            payload = {
+            bit_payload = {
                 "name": bit.name,
                 "unique_id": f"modbridge_{dev}_{bit.id}",
                 "state_topic": topics.state(dev, bit.id),
@@ -95,8 +95,8 @@ def point_configs(
                 **common,
             }
             if bit.device_class:
-                payload["device_class"] = bit.device_class
-            result.append(("binary_sensor", bit.id, payload))
+                bit_payload["device_class"] = bit.device_class
+            result.append(("binary_sensor", bit.id, bit_payload))
         return result
 
     payload: dict[str, Any] = {

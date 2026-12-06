@@ -446,13 +446,13 @@ class RowResult:
     row: int  # 1-based row number as shown in Excel
     status: Literal["ok", "hinweis", "fehler"]
     messages: list[str] = field(default_factory=list)
-    point: dict | None = None
+    point: dict[str, Any] | None = None
 
 
 @dataclass
 class ImportResult:
     rows: list[RowResult]
-    profile: dict | None
+    profile: dict[str, Any] | None
     errors: list[str]
 
     @property
@@ -760,7 +760,7 @@ def build_profile(rows: list[list[str]], settings: ImportSettings) -> ImportResu
     if settings.mapping.get("address") is None:
         return ImportResult([], None, ["Spalte für die Adresse zuordnen"])
     results: list[RowResult] = []
-    points: list[dict] = []
+    points: list[dict[str, Any]] = []
     used_ids: set[str] = set()
     for idx in range(settings.header_row + 1, len(rows)):
         try:
@@ -772,7 +772,7 @@ def build_profile(rows: list[list[str]], settings: ImportSettings) -> ImportResu
         if res.point is not None:
             points.append(res.point)
     errors: list[str] = []
-    profile: dict | None = None
+    profile: dict[str, Any] | None = None
     if not points:
         errors.append("Keine gültige Zeile gefunden – Spaltenzuordnung und Kopfzeile prüfen")
     else:
@@ -800,7 +800,7 @@ def build_profile(rows: list[list[str]], settings: ImportSettings) -> ImportResu
     return ImportResult(results, profile, errors)
 
 
-def profile_yaml(profile: dict, source: str) -> str:
+def profile_yaml(profile: dict[str, Any], source: str) -> str:
     header = (
         f"# Importiert aus „{source}“ am {date.today().isoformat()}.\n"
         "# Adressen, Datentypen und Faktoren bitte gegen die Herstellerdoku prüfen,\n"
@@ -810,7 +810,9 @@ def profile_yaml(profile: dict, source: str) -> str:
     return header + body
 
 
-def save_profile(profile: dict, source: str, profile_dir: Path, overwrite: bool = False) -> Path:
+def save_profile(
+    profile: dict[str, Any], source: str, profile_dir: Path, overwrite: bool = False
+) -> Path:
     """Write the profile to profile_dir/<id>.yaml (id is a validated slug)."""
     Profile.model_validate(profile)
     profile_dir.mkdir(parents=True, exist_ok=True)
