@@ -85,7 +85,7 @@ REGISTER_COUNT: dict[DataType, int] = {
 }
 
 ByteOrder = Literal["big", "little"]
-Access = Literal["r", "rw"]
+Access = Literal["r", "rw", "w"]  # w: write-only register, never read
 HaComponent = Literal["sensor", "binary_sensor", "number", "select", "switch", "text"]
 StateClass = Literal["measurement", "total", "total_increasing"]
 
@@ -208,7 +208,7 @@ class Point(_Strict):
         if self.scale == 0:
             raise ValueError("'scale' darf nicht 0 sein")
 
-        if self.access == "rw":
+        if self.is_writable:
             if not self.register_type.is_writable:
                 raise ValueError(f"Registertyp {self.register_type} ist nicht schreibbar")
             if t is DataType.BITFIELD:
@@ -221,7 +221,7 @@ class Point(_Strict):
                     "Schreibbarer Zahlenwert braucht 'write.allowed' oder 'write.min'/'max'"
                 )
         elif self.write is not None:
-            raise ValueError("'write' nur bei access 'rw'")
+            raise ValueError("'write' nur bei access 'rw' oder 'w'")
 
         if self.write is not None and self.write.allowed is not None and self.options is not None:
             unknown = [a for a in self.write.allowed if a not in self.options]
@@ -230,8 +230,10 @@ class Point(_Strict):
 
         if self.ha_component is not None:
             needs_rw = {"number", "select", "switch", "text"}
-            if self.ha_component in needs_rw and self.access != "rw":
-                raise ValueError(f"ha_component '{self.ha_component}' braucht access 'rw'")
+            if self.ha_component in needs_rw and not self.is_writable:
+                raise ValueError(f"ha_component '{self.ha_component}' braucht access 'rw' oder 'w'")
+            if self.ha_component not in needs_rw and not self.is_readable:
+                raise ValueError(f"ha_component '{self.ha_component}' geht nicht bei access 'w'")
             if self.ha_component == "select" and not self.options:
                 raise ValueError("ha_component 'select' braucht 'options'")
         return self
@@ -241,6 +243,15 @@ class Point(_Strict):
     @property
     def is_todo(self) -> bool:
         return self.address == TODO
+
+    @property
+    def is_writable(self) -> bool:
+        return self.access in ("rw", "w")
+
+    @property
+    def is_readable(self) -> bool:
+        """False for write-only registers: they are never polled or read back."""
+        return self.access != "w"
 
     @property
     def is_sunspec(self) -> bool:
@@ -268,7 +279,7 @@ class Point(_Strict):
         if self.type is DataType.BITFIELD:
             return None
         is_bool = self.type is DataType.BOOL
-        if self.access == "rw":
+        if self.is_writable:
             if self.options:
                 return "select"
             if is_bool:

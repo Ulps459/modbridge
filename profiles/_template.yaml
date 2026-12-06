@@ -46,7 +46,9 @@ profile:
       register: holding
       address: TODO
       type: uint16
-      access: rw            # Standard: r. Nur rw-Punkte sind schreibbar.
+      access: rw            # r (Standard) = nur lesen, rw = lesen und schreiben,
+                            # w = NUR schreiben (Register lässt sich nicht lesen:
+                            #     wird nie abgefragt, kein Rücklesen, kein Zustand)
       options: {0: Aus, 1: Automatik}
       write:
         allowed: [0, 1]     # Enum-Whitelist ODER min/max (Pflicht bei Zahlen)

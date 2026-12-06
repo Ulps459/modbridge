@@ -167,10 +167,10 @@ class SimulatedDevice:
             return False
         if t is DataType.STRING:
             assert p.length is not None
-            if p.access == "rw":
+            if p.is_writable:
                 return ""
             return f"SIM-{zlib.crc32(p.id.encode()) % 10**6:06d}"[: p.length * 2]
-        if p.access == "rw":
+        if p.is_writable:
             w = p.write
             if w is not None and w.allowed is not None:
                 return quantize(p, w.allowed[0])
@@ -289,7 +289,7 @@ class SimulatedDevice:
         updates: dict[str, object] = {}
         for s in touched:
             p = s.point
-            if p.access != "rw" or s.start < address or s.start + s.count > end:
+            if not p.is_writable or s.start < address or s.start + s.count > end:
                 log.warning("Schreibzugriff abgelehnt: %r ist nicht (vollständig) schreibbar", p.id)
                 return ExcCodes.ILLEGAL_ADDRESS
             chunk = values[s.start - address : s.start - address + s.count]
@@ -325,7 +325,7 @@ class SimulatedDevice:
         for slots in self.slots.values():
             for s in slots:
                 p = s.point
-                if p.access == "rw" or p.id in self.fixed:
+                if p.is_writable or p.id in self.fixed:
                     continue
                 self.values[p.id] = self._next_value(p, self.values[p.id], rng)
 

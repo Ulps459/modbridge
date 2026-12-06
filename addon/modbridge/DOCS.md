@@ -155,12 +155,18 @@ Geschrieben wird nur, wenn **alle** Bedingungen erfüllt sind:
 
 - Option `dry_run` ist **aus**,
 - das Schreiben ist für das Gerät freigegeben (Knopf in der Übersicht, `write_enabled: true`),
-- der Punkt ist im Profil schreibbar (`access: rw`) und der Wert liegt im erlaubten Bereich,
+- der Punkt ist im Profil schreibbar (`access: rw` oder `w`) und der Wert liegt im
+  erlaubten Bereich,
 - der **Schreibschutz** ist aus (Schalter „Schreibschutz“ am Gerät „modbridge“ in
   Home Assistant oder in der Übersicht der App).
 
 Jeder Schreibversuch steht im **Audit-Log** (Web-UI), mit dem angemeldeten
 Home-Assistant-Benutzer. Der Schreibschutz bleibt über Neustarts erhalten.
+Manche Geräte haben Register, die sich nur schreiben, aber nicht lesen lassen (im Profil
+`access: w`, in der Punktliste als „w“ markiert). Solche Punkte fragt modbridge nie ab,
+und es kann nicht zurücklesen, ob der Wert angekommen ist. Home Assistant zeigt dann nur
+den zuletzt gesendeten Wert – zur Kontrolle einen passenden Messwert des Geräts ansehen.
+
 Punkte mit `confirm: true` warten nach einem Befehl aus Home Assistant fünf Minuten
 auf eine Freigabe in der Übersicht der App.
 

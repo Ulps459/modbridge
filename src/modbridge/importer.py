@@ -242,6 +242,7 @@ _BYTE_TYPES = {"uint8", "u8", "byte", "ui8"}  # one register, value in the low b
 
 _READ = {"r", "ro", "read", "lesen", "l", "readonly", "nurlesen"}
 _WRITE = {"rw", "wr", "w", "write", "readwrite", "lesenschreiben", "ls", "schreiben", "wo"}
+_WRITE_ONLY = {"w", "wo", "write", "writeonly", "schreiben", "nurschreiben"}
 
 
 class ImportProblem(ValueError):
@@ -720,6 +721,15 @@ def _row_to_point(row: list[str], settings: ImportSettings, used_ids: set[str]) 
             res.messages.append(
                 "R/W ohne Min/Max – nur lesbar übernommen (Schreiben im Profil freischalten)"
             )
+        if access_text in _WRITE_ONLY:
+            if point.get("access") == "rw":
+                point["access"] = "w"
+                res.messages.append("nur schreibbar – wird nicht abgefragt, kein Rücklesen")
+            else:
+                res.messages.append(
+                    "Laut Liste nur schreibbar: das Gerät beantwortet Abfragen dazu "
+                    "vermutlich nicht – Punkt löschen oder mit Grenzen als 'w' eintragen"
+                )
 
     base_id = slugify(name)
     pid, n = base_id, 2

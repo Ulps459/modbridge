@@ -94,6 +94,9 @@ def point_configs(
         payload["device_class"] = point.device_class
     if component in ("number", "select", "switch", "text"):
         payload["command_topic"] = topics.command(dev, point.id)
+    if not point.is_readable:
+        # write-only register: no state exists, Home Assistant shows the value it last sent
+        del payload["state_topic"]
 
     if component == "sensor":
         if point.options:
@@ -110,7 +113,9 @@ def point_configs(
     elif component == "binary_sensor":
         payload.update(payload_on=ON, payload_off=OFF)
     elif component == "switch":
-        payload.update(payload_on=ON, payload_off=OFF, state_on=ON, state_off=OFF)
+        payload.update(payload_on=ON, payload_off=OFF)
+        if point.is_readable:
+            payload.update(state_on=ON, state_off=OFF)
     elif component == "select":
         payload["options"] = _option_labels(point)
     elif component == "number":

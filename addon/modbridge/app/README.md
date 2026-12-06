@@ -124,7 +124,7 @@ Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht i
 | `weider_wp` | Weider Wärmepumpe (WT08) | nur lesbar; Adresszählung am Gerät prüfen |
 | `smartfox` | Smartfox Pro 2 | Herstellerliste v22e, am Gerät geprüft; 3 Punkte schreibbar |
 | `goe_charger` | go-e Charger | Herstellerdoku, nicht am Gerät geprüft; 2 Punkte schreibbar |
-| `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, nicht am Gerät geprüft; nur lesbar |
+| `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, nicht am Gerät geprüft; 2 Punkte nur schreibbar (Ladestrom, Freigabe) |
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | Registerliste 3.81, Systemwerte, nicht am Gerät geprüft; nur lesbar |
 | `shelly_pro_3em` | Shelly Pro 3EM | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, nicht am Gerät geprüft; nur lesbar |
@@ -173,7 +173,8 @@ modbridge/bridge/write_lock/set    ON/OFF = Schreibschutz an/aus
 ## Schreiben
 
 Jeder Befehl läuft durch den Write-Guard: Schreibschutz → `write_enabled` des Geräts →
-`access: rw` → erlaubter Wert/Bereich → Rate-Limit → Schreiben → Read-back.
+`access: rw` oder `w` → erlaubter Wert/Bereich → Rate-Limit → Schreiben → Read-back.
+Nur schreibbare Register (`access: w`) werden nie abgefragt und nicht zurückgelesen.
 Ergebnis auf `.../result` und im Audit-Log (`<config>/audit.log`).
 
 - **Dry-Run** (Standard): alles wird geprüft, aber nichts geschrieben. Echt schreiben

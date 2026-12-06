@@ -167,14 +167,27 @@ def test_goe_charger_writes_only_the_volatile_current_and_force_state():
     assert eeprom.access == "r"
 
 
-def test_keba_p30_is_read_only_and_reads_one_value_per_request():
+def test_keba_p30_reads_one_value_per_request_and_never_reads_write_only_registers():
     p = _load("keba_p30")
     assert p.defaults.unit_id == 255
     assert p.defaults.max_block == 2
-    assert all(pt.access == "r" for pt in p.points)
-    assert all(pt.address < 5000 for pt in p.points)  # write-only registers are left out
+    writable = {pt.id: pt for pt in p.points if pt.access != "r"}
+    assert set(writable) == {"ladestrom_vorgabe", "ladefreigabe"}
+    assert all(pt.access == "w" for pt in writable.values())  # KEBA: "wo ... write only"
+    current = writable["ladestrom_vorgabe"]
+    assert (current.address, current.scale, current.write.min, current.write.max) == (
+        5004,
+        0.001,
+        6,
+        63,
+    )
+    assert (writable["ladefreigabe"].address, writable["ladefreigabe"].write.allowed) == (
+        5014,
+        [0, 1],
+    )
     blocks = [b for bl in plan_reads(p).values() for b in bl]
     assert all(b.count == 2 and len(b.points) == 1 for b in blocks)
+    assert all(b.start < 5000 for b in blocks)
 
 
 def test_victron_gx_reads_the_system_service_only():

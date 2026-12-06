@@ -43,6 +43,8 @@ def plan_reads(profile: Profile) -> dict[str, list[ReadBlock]]:
     d = profile.defaults
     groups: dict[tuple[str, RegisterType], list[Point]] = defaultdict(list)
     for p in profile.active_points:
+        if not p.is_readable:
+            continue  # write-only register: the device would answer with an error
         groups[(p.poll, p.register_type)].append(p)
 
     plan: dict[str, list[ReadBlock]] = defaultdict(list)

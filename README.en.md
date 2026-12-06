@@ -101,7 +101,7 @@ The button adds the repository with one click. By hand:
 | `weider_wp` | Weider heat pump (WT08) | read-only; verify address counting |
 | `smartfox` | Smartfox Pro 2 | manufacturer list v22e, verified on a device; 3 writable points |
 | `goe_charger` | go-e Charger | manufacturer docs, not verified on a device; 2 writable points |
-| `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, not verified on a device; read-only |
+| `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, not verified on a device; 2 write-only points (current, enable) |
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | register list 3.81, system values, not verified on a device; read-only |
 | `shelly_pro_3em` | Shelly Pro 3EM | Shelly API docs, not verified on a device; read-only |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, not verified on a device; read-only |

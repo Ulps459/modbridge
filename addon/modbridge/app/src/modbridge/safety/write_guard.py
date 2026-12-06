@@ -325,7 +325,8 @@ class WriteGuard:
                     registers,
                 )
             else:
-                readback = point.write is None or point.write.readback
+                # write-only registers cannot be read back
+                readback = point.is_readable and (point.write is None or point.write.readback)
                 try:
                     await self._write_registers(ctx, point, registers)
                 except WriteUnconfirmed as err:
@@ -434,7 +435,7 @@ class WriteGuard:
             raise WriteRejected(
                 "Schreiben für dieses Gerät nicht freigegeben (Übersicht: „Schreiben freigeben“)"
             )
-        if point.access != "rw":
+        if not point.is_writable:
             raise WriteRejected("Punkt ist nur lesbar (access: r)")
 
     @staticmethod

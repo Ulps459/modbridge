@@ -43,7 +43,7 @@ async function editPoint(pointId) {
   const stateClass = select(STATE_CLASSES, raw.state_class);
   const poll = h("input", { size: 8, value: raw.poll || "", placeholder: "normal" });
   const precision = num(raw.precision, { min: 0, max: 10, step: 1 });
-  const access = select(["r", "rw"], raw.access || "r");
+  const access = select(["r", "rw", "w"], raw.access || "r");
   const wMin = num(w.min);
   const wMax = num(w.max);
   if (!pointId) name.addEventListener("input", () => { if (!id.dataset.touched) id.value = MB.slug(name.value); });
@@ -81,12 +81,12 @@ async function editPoint(pointId) {
       } }, "Punkt löschen") : null));
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const rw = access.value === "rw";
+    const rw = access.value !== "r";
     const point = {
       name: name.value.trim(), register: register.value,
       length: numOrNull(length), scale: numOrNull(scale), offset: numOrNull(offset),
       unit: textOrNull(unit), device_class: textOrNull(deviceClass), state_class: stateClass.value || null,
-      poll: textOrNull(poll), precision: numOrNull(precision), access: rw ? "rw" : null,
+      poll: textOrNull(poll), precision: numOrNull(precision), access: rw ? access.value : null,
       write: rw ? { min: numOrNull(wMin), max: numOrNull(wMax) } : null,
     };
     if (!pointId) point.id = id.value.trim();
@@ -127,7 +127,7 @@ async function write(point, value) {
 }
 
 function writeControl(p) {
-  if (p.access !== "rw") return h("span", { class: "muted" }, "–");
+  if (p.access !== "rw" && p.access !== "w") return h("span", { class: "muted" }, "–");
   const w = p.write || {};
   const flag = w.confirm ? h("span", { class: "pill warn", title: "Schreiben braucht Bestätigung" }, "bestätigen") : null;
 
@@ -163,6 +163,7 @@ function valueNode(p) {
     }));
   }
   if (p.todo) return h("span", { class: "muted" }, "Adresse TODO");
+  if (p.access === "w") return h("span", { class: "muted", title: "Dieses Register lässt sich nur schreiben, nicht lesen." }, "nur schreibbar");
   if (skipped.has(p.id)) {
     return h("span", { class: "pill warn", title: "Das Gerät antwortet auf diesen Punkt nicht. Er wird bis zum Neustart nicht mehr abgefragt – Adresse prüfen oder den Punkt löschen." }, "keine Antwort");
   }
@@ -183,7 +184,9 @@ function build(points) {
       cell,
       h("td", { class: "mono nowrap" }, p.sunspec ? `SunSpec ${p.sunspec}` : `${p.register} ${p.address ?? "–"}`),
       h("td", { class: "mono" }, p.type || "–"),
-      h("td", {}, p.access === "rw" ? MB.pill("rw", "warn") : MB.pill("r", "muted")),
+      h("td", {}, p.access === "rw" ? MB.pill("rw", "warn")
+        : p.access === "w" ? h("span", { class: "pill warn", title: "Nur schreibbar: das Gerät gibt diesen Wert nicht zurück, es gibt keine Kontrolle durch Rücklesen." }, "w")
+        : MB.pill("r", "muted")),
       h("td", {}, writeControl(p)),
       h("td", {}, h("button", { onclick: () => editPoint(p.id) }, "Bearbeiten")));
   }));

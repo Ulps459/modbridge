@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.11.0
+
+- **Nur schreibbare Register** (`access: w` im Profil): für Geräte, deren Stellregister
+  sich nicht lesen lassen. Solche Punkte werden nie abgefragt; ein Rücklesen nach dem
+  Schreiben gibt es dort nicht. Alle anderen Prüfungen (Freigabe, Grenzen, Rate-Limit,
+  Audit-Log) gelten unverändert.
+- `keba_p30`: Ladestrom-Vorgabe (6–63 A) und Ladefreigabe sind jetzt steuerbar.
+- Import: Einträge, die laut Liste nur schreibbar sind, werden als solche übernommen.
+
 ## 0.10.5
 
 Neue Geräteprofile aus Herstellerunterlagen (nicht am Gerät geprüft – Werte vor der

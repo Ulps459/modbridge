@@ -525,7 +525,7 @@ def create_router(state: WebState) -> APIRouter:
             "manufacturer": profile.manufacturer,
             "model": profile.model,
             "points": sum(1 for p in profile.points if not p.is_todo),
-            "writable": sum(1 for p in profile.points if p.access == "rw"),
+            "writable": sum(1 for p in profile.points if p.is_writable),
             "devices": users_of(profile.id),
             "problems": problems,
         }

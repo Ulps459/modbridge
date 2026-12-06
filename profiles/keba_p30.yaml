@@ -1,5 +1,5 @@
 # ============================================================================
-#  KEBA KeContact P30 (c-series / x-series) – Wallbox, NUR LESEND
+#  KEBA KeContact P30 (c-series / x-series) – Wallbox
 #
 #  Quelle: KEBA „KeContact P30 Modbus TCP Programmers Guide V 1.07“,
 #          Dokument Nr. 132578, Ausgabe 12.2025.
@@ -16,10 +16,17 @@
 #    - Die Wortreihenfolge der UINT32-Werte steht nicht im Dokument;
 #      eingetragen ist Big-Endian (Modbus-Standard) – am Gerät prüfen.
 #
-#  Schreibregister (Kap. 4) sind NICHT enthalten: 5004 Ladestrom, 5010 Energie,
-#  5012 Stecker entriegeln, 5014 Freigabe, 5016/5018/5020 Failsafe, 5050/5052
-#  Phasenumschaltung. Sie sind „write only“ (nicht rücklesbar); das kann
-#  modbridge noch nicht. Zusätzlich empfiehlt KEBA beim Schreiben > 5 s Abstand.
+#  Schreibbar sind bewusst nur zwei Punkte (Kap. 4). Beide sind bei KEBA
+#  „write only“ (access: w): modbridge fragt sie nie ab und kann NICHT
+#  rücklesen, ob der Wert angekommen ist. Zur Kontrolle dienen die Lesewerte
+#  „Maximaler Ladestrom“ (1100) und „Ladezustand“ (1000).
+#    - ladestrom_vorgabe (5004): 6–63 A, gilt bis zum Neustart der Wallbox.
+#    - ladefreigabe (5014): Sperren beendet einen laufenden Ladevorgang.
+#  KEBA empfiehlt beim Schreiben > 5 s Abstand → rate_limit 5s.
+#
+#  Nicht enthalten: 5010 Energiegrenze (kein Wertebereich dokumentiert),
+#  5012 Stecker entriegeln, 5016/5018/5020 Failsafe (wird dauerhaft
+#  gespeichert), 5050/5052 Phasenumschaltung.
 #
 #  Nicht enthalten: 1016 Produkttyp, 1018 Firmware, 1500 RFID (müssen
 #  hexadezimal gelesen werden).
@@ -81,3 +88,28 @@ profile:
       options: {1: 1-phasig, 3: 3-phasig möglich}
     - {id: failsafe_strom, name: Failsafe-Strom, register: holding, address: 1600, type: uint32, scale: 0.001, unit: A, device_class: current, precision: 1, poll: slow}
     - {id: failsafe_timeout, name: Failsafe-Timeout, register: holding, address: 1602, type: uint32, unit: s, device_class: duration, poll: slow}
+
+    # --- Steuerung: nur schreibbar (write only), kein Rücklesen möglich --------
+    - id: ladestrom_vorgabe
+      name: Ladestrom-Vorgabe
+      register: holding
+      address: 5004
+      type: uint16
+      scale: 0.001
+      unit: A
+      device_class: current
+      access: w
+      write:
+        min: 6
+        max: 63
+        rate_limit: 5s
+    - id: ladefreigabe
+      name: Ladefreigabe
+      register: holding
+      address: 5014
+      type: uint16
+      access: w
+      options: {0: Gesperrt, 1: Freigegeben}
+      write:
+        allowed: [0, 1]
+        rate_limit: 5s

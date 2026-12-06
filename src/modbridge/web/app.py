@@ -179,7 +179,7 @@ def _point_info(point: Point, value: Any) -> dict[str, Any]:
             keys = [k for k in keys if k in point.write.allowed]
         info["options"] = [{"value": k, "label": point.options[k]} for k in keys]
     w = point.write
-    if point.access == "rw":
+    if point.is_writable:
         info["write"] = {
             "min": w.min if w else None,
             "max": w.max if w else None,

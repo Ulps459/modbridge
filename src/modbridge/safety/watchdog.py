@@ -34,8 +34,8 @@ def watchdog_problem(point: Point | None, cfg: WatchdogConfig) -> str | None:
     """Why `point` cannot be used as watchdog target, or None if it can."""
     if point is None:
         return f"Watchdog-Punkt {cfg.point!r} nicht im Profil"
-    if point.access != "rw" or not isinstance(point.address, int):
-        return f"Watchdog-Punkt {cfg.point!r} muss schreibbar sein (access: rw, feste Adresse)"
+    if not point.is_writable or not isinstance(point.address, int):
+        return f"Watchdog-Punkt {cfg.point!r} muss schreibbar sein (access: rw/w, feste Adresse)"
     if point.write is not None and point.write.confirm:
         return f"Watchdog-Punkt {cfg.point!r} darf kein confirm haben"
     if cfg.mode == "toggle":
