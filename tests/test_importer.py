@@ -362,3 +362,51 @@ def test_int8_float64_and_contradicting_length():
 def test_description_column_stays_the_name_without_a_better_one():
     mapping = suggest_mapping(["Adresse", "Beschreibung", "Typ"])
     assert mapping["name"] == 1 and mapping["options"] is None
+
+
+# --- unreadable cells: reported per row, never guessed -----------------------------
+
+
+def _rows(*lines):
+    head = ["Bezeichnung", "Adresse", "Datentyp", "Faktor", "Zugriff", "Min", "Max"]
+    return [head, *[list(line) for line in lines]]
+
+
+def _convert(*lines):
+    rows = _rows(*lines)
+    res = build_profile(rows, settings(mapping=suggest_mapping(rows[0])))
+    return res, dict(enumerate(sorted(res.rows, key=lambda r: r.row), start=1))
+
+
+def test_unreadable_scale_is_an_error():
+    res, by_row = _convert(
+        ("Temperatur", "1", "int16", "abc", "R", "", ""),
+        ("Druck", "2", "int16", "0", "R", "", ""),
+        ("Strom", "3", "int16", "0,1", "R", "", ""),
+    )
+    assert by_row[1].status == "fehler" and "nicht lesbar" in by_row[1].messages[0]
+    assert by_row[2].status == "fehler" and "Faktor 0" in by_row[2].messages[0]
+    assert [p["name"] for p in res.profile["points"]] == ["Strom"]
+
+
+def test_unknown_access_and_unreadable_limits_stay_read_only():
+    res, by_row = _convert(
+        ("Sollwert", "1", "int16", "1", "vielleicht", "", ""),
+        ("Grenze", "2", "int16", "1", "RW", "von", "bis"),
+        ("Zähler", "3", "int8", "1", "RW", "0", "5"),
+    )
+    points = {p["name"]: p for p in res.profile["points"]}
+    assert all(p.get("access", "r") == "r" for p in points.values())
+    assert any("unbekannt" in m for m in by_row[1].messages)
+    assert any("ohne Min/Max" in m for m in by_row[2].messages)
+    assert any("int8 ist nur lesbar" in m for m in by_row[3].messages)
+
+
+def test_broken_excel_file_is_reported():
+    with pytest.raises(ImportProblem):
+        read_table("liste.xlsx", b"das ist keine Excel-Datei")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("irgendwas.txt", "kein Arbeitsblatt")
+    with pytest.raises(ImportProblem, match="nicht lesbar"):
+        read_table("liste.xlsx", buf.getvalue())
