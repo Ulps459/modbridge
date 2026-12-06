@@ -9,8 +9,9 @@ Profile points use `sunspec_model` + `field` instead of a fixed address. After t
 device is connected, `resolve_profile` turns them into concrete points (address and
 type from the model definition) plus hidden scale-factor points; `SunSpecResolution`
 then applies value * 10^SF and maps "not implemented" values to None.
-Only the fixed part of a model is supported (no repeating groups, e.g. MPPT modules).
-SunSpec points are read-only.
+A model may end with one repeating group (e.g. the MPPT modules of model 160): a point
+with `sunspec_index: n` (1-based) reads `field` from the n-th block of that group.
+Nested or several groups are not supported. SunSpec points are read-only.
 """
 
 from __future__ import annotations
@@ -86,24 +87,34 @@ class FieldDef:
 
 
 @dataclass(frozen=True)
+class GroupDef:
+    """The repeating group at the end of a model; field offsets count from a block start."""
+
+    name: str
+    length: int  # registers per block
+    fields: dict[str, FieldDef]
+
+
+@dataclass(frozen=True)
 class ModelDef:
     id: int
     name: str
     label: str
     length: int  # L: registers after ID and L (fixed part)
     fields: dict[str, FieldDef]
+    group: GroupDef | None = None
+
+    def blocks_in(self, device_length: int) -> int:
+        """Number of repeating blocks a device with model length L provides."""
+        if self.group is None or self.group.length == 0:
+            return 0
+        return max(0, device_length - self.length) // self.group.length
 
 
-@cache
-def load_model(model_id: int) -> ModelDef | None:
-    path = MODELS_DIR / f"model_{model_id}.json"
-    if not path.exists():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    group = data["group"]
+def _fields(points: list[dict[str, Any]]) -> tuple[dict[str, FieldDef], int]:
     fields: dict[str, FieldDef] = {}
     offset = 0
-    for p in group["points"]:
+    for p in points:
         fields[p["name"]] = FieldDef(
             p["name"],
             p["type"],
@@ -114,17 +125,51 @@ def load_model(model_id: int) -> ModelDef | None:
             p.get("label"),
         )
         offset += int(p["size"])
-    return ModelDef(model_id, group["name"], group.get("label", group["name"]), offset - 2, fields)
+    return fields, offset
 
 
-def field_def(model_id: int, name: str) -> FieldDef:
+@cache
+def load_model(model_id: int) -> ModelDef | None:
+    path = MODELS_DIR / f"model_{model_id}.json"
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    group = data["group"]
+    fields, size = _fields(group["points"])
+    repeating = None
+    subgroups = group.get("groups") or []
+    if len(subgroups) == 1 and not subgroups[0].get("groups"):
+        gfields, gsize = _fields(subgroups[0]["points"])
+        repeating = GroupDef(subgroups[0]["name"], gsize, gfields)
+    label = group.get("label", group["name"])
+    return ModelDef(model_id, group["name"], label, size - 2, fields, repeating)
+
+
+def field_def(model_id: int, name: str, index: int | None = None) -> FieldDef:
+    """Definition of a field: fixed part, or (with `index`) the repeating group."""
     model = load_model(model_id)
     if model is None:
         raise SunSpecError(f"SunSpec-Modell {model_id} ist nicht bekannt (sunspec_models/)")
+    if index is not None:
+        if model.group is None:
+            raise SunSpecError(
+                f"SunSpec-Modell {model_id} hat keine Wiederholblöcke (sunspec_index weglassen)"
+            )
+        fdef = model.group.fields.get(name)
+        if fdef is None:
+            raise SunSpecError(
+                f"Feld {name!r} gibt es im Wiederholblock von SunSpec-Modell {model_id} nicht"
+            )
+        if fdef.type == "pad":
+            raise SunSpecError(f"Feld {name!r} in Modell {model_id} ist kein Messwert")
+        return fdef
     fdef = model.fields.get(name)
     if fdef is None:
+        hint = ""
+        if model.group is not None and name in model.group.fields:
+            hint = " – es liegt im Wiederholblock: 'sunspec_index' angeben"
         raise SunSpecError(
-            f"Feld {name!r} gibt es in SunSpec-Modell {model_id} nicht (fester Teil)"
+            f"Feld {name!r} gibt es in SunSpec-Modell {model_id} nicht (fester Teil){hint}"
         )
     if fdef.type == "pad" or fdef.name in ("ID", "L"):
         raise SunSpecError(f"Feld {name!r} in Modell {model_id} ist kein Messwert")
@@ -144,7 +189,7 @@ def check_profile(profile: Profile) -> list[str]:
         if p.access != "r":
             problems.append(f"{p.id}: SunSpec-Punkte sind nur lesbar (access: r)")
         try:
-            fdef = field_def(p.sunspec_model, p.field)  # type: ignore[arg-type]
+            fdef = field_def(p.sunspec_model, p.field, p.sunspec_index)  # type: ignore[arg-type]
         except SunSpecError as err:
             problems.append(f"{p.id}: {err}")
             continue
@@ -160,7 +205,8 @@ def field_unit(point: Point) -> str | None:
     if point.unit or not point.is_sunspec:
         return point.unit
     try:
-        return ha_unit(field_def(point.sunspec_model, point.field).units)  # type: ignore[arg-type]
+        fdef = field_def(point.sunspec_model, point.field, point.sunspec_index)  # type: ignore[arg-type]
+        return ha_unit(fdef.units)
     except SunSpecError:
         return None
 
@@ -315,18 +361,30 @@ def resolve_profile(
             )
             continue
         try:
-            fdef = field_def(found.id, p.field)  # type: ignore[arg-type]
+            fdef = field_def(found.id, p.field, p.sunspec_index)  # type: ignore[arg-type]
         except SunSpecError as err:
             problems.append(f"{p.id}: {err}")
             continue
-        if fdef.offset + fdef.size > found.length + 2:
+        offset = fdef.offset
+        if p.sunspec_index is not None:
+            mdef = load_model(found.id)
+            assert mdef is not None and mdef.group is not None
+            blocks = mdef.blocks_in(found.length)
+            if p.sunspec_index > blocks:
+                problems.append(
+                    f"{p.id}: Block {p.sunspec_index} von Modell {found.id} gibt es im Gerät "
+                    f"nicht (vorhanden: {blocks})"
+                )
+                continue
+            offset += 2 + mdef.length + (p.sunspec_index - 1) * mdef.group.length
+        if offset + fdef.size > found.length + 2:
             problems.append(f"{p.id}: Feld {fdef.name} liegt außerhalb des Modells im Gerät")
             continue
         dtype, _ = _TYPES[fdef.type]
         data = p.model_dump(by_alias=True, exclude_none=True)
-        for key in ("sunspec_model", "field", "scale", "offset"):
+        for key in ("sunspec_model", "sunspec_index", "field", "scale", "offset"):
             data.pop(key, None)
-        data.update(address=found.start + fdef.offset, type=dtype.value)
+        data.update(address=found.start + offset, type=dtype.value)
         if dtype is DataType.STRING:
             data["length"] = fdef.size
         if not p.unit and fdef.units:

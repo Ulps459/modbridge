@@ -105,7 +105,7 @@ The button adds the repository with one click. By hand:
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | register list 3.81, system values, not verified on a device; read-only |
 | `shelly_pro_3em` | Shelly Pro 3EM | Shelly API docs, not verified on a device; read-only |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, not verified on a device; read-only |
-| `fronius_gen24` | Fronius GEN24 / GEN24 Plus (three-phase) | SunSpec (float), not verified on a device; read-only |
+| `fronius_gen24` | Fronius GEN24 / GEN24 Plus (three-phase) | SunSpec (float) with MPP trackers and battery power, not verified on a device; read-only |
 | `fronius_smart_meter` | Fronius Smart Meter behind a GEN24 | SunSpec (float), unit ID 200, not verified on a device; read-only |
 | `mennekes_ecu` | MENNEKES AMTRON Professional / Charge Control (Bender CC612/CC613) | specification rev. 1.07, not verified on a device; 1 writable point |
 | `komfovent_c6` | Komfovent C6 / C6M | manufacturer manual, not verified on a device; read-only |

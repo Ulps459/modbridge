@@ -21,11 +21,14 @@
 #    - DC-Strom und DC-Spannung meldet das Gerät bei mehreren DC-Eingängen als
 #      „nicht vorhanden“; nur die DC-Leistung gesamt ist dann gefüllt.
 #    - Modell 124 (Speicher) gibt es nur bei Geräten mit Batterie.
+#    - Modell 160 (DC-Eingänge) hat je Eingang einen Block: Block 1 = MPP1,
+#      Block 2 = MPP2. Bei Geräten mit Speicher kommen laut Anleitung zwei
+#      Blöcke dazu: „Laden (MPP3)“ und „Entladen (MPP4)“ – hier als
+#      Batterie-Ladeleistung bzw. -Entladeleistung eingetragen. Ohne Speicher
+#      fehlen Block 3 und 4; diese Punkte werden dann beim Start gemeldet und
+#      übersprungen.
 #
 #  Nicht enthalten:
-#    - Werte je MPP-Tracker und Lade-/Entladeleistung der Batterie (Modell 160):
-#      modbridge liest bisher nur den festen Teil eines Modells, keine
-#      Wiederholblöcke.
 #    - Jede Steuerung (Leistungsbegrenzung, Speichervorgaben; Modelle 123/124
 #      schreibend) – SunSpec-Punkte sind in modbridge nur lesbar.
 #    - Der Fronius Smart Meter: eigenes Profil `fronius_smart_meter`
@@ -106,3 +109,36 @@ profile:
        sunspec_model: 124, field: WChaMax, device_class: power, poll: slow}
     - {id: batterie_mindestreserve, name: Batterie Mindestladestand, register: holding,
        sunspec_model: 124, field: MinRsvPct, unit: "%", poll: slow, precision: 1}
+
+    # --- Modell 160: DC-Eingänge (ein Block je Eingang) -------------------
+    - {id: mpp1_leistung, name: MPP1 Leistung, register: holding, sunspec_model: 160,
+       sunspec_index: 1, field: DCW, device_class: power, state_class: measurement, precision: 0}
+    - {id: mpp1_spannung, name: MPP1 Spannung, register: holding, sunspec_model: 160,
+       sunspec_index: 1, field: DCV, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: mpp1_strom, name: MPP1 Strom, register: holding, sunspec_model: 160,
+       sunspec_index: 1, field: DCA, device_class: current, state_class: measurement, precision: 2}
+    - {id: mpp1_energie, name: MPP1 Energie gesamt, register: holding, sunspec_model: 160,
+       sunspec_index: 1, field: DCWH, device_class: energy, state_class: total_increasing,
+       poll: slow}
+    - {id: mpp2_leistung, name: MPP2 Leistung, register: holding, sunspec_model: 160,
+       sunspec_index: 2, field: DCW, device_class: power, state_class: measurement, precision: 0}
+    - {id: mpp2_spannung, name: MPP2 Spannung, register: holding, sunspec_model: 160,
+       sunspec_index: 2, field: DCV, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: mpp2_strom, name: MPP2 Strom, register: holding, sunspec_model: 160,
+       sunspec_index: 2, field: DCA, device_class: current, state_class: measurement, precision: 2}
+    - {id: mpp2_energie, name: MPP2 Energie gesamt, register: holding, sunspec_model: 160,
+       sunspec_index: 2, field: DCWH, device_class: energy, state_class: total_increasing,
+       poll: slow}
+    # Nur mit Speicher: Block 3 = Laden, Block 4 = Entladen
+    - {id: batterie_ladeleistung, name: Batterie Ladeleistung, register: holding,
+       sunspec_model: 160, sunspec_index: 3, field: DCW, device_class: power,
+       state_class: measurement, poll: fast, precision: 0}
+    - {id: batterie_entladeleistung, name: Batterie Entladeleistung, register: holding,
+       sunspec_model: 160, sunspec_index: 4, field: DCW, device_class: power,
+       state_class: measurement, poll: fast, precision: 0}
+    - {id: batterie_energie_geladen, name: Batterie Energie geladen, register: holding,
+       sunspec_model: 160, sunspec_index: 3, field: DCWH, device_class: energy,
+       state_class: total_increasing, poll: slow}
+    - {id: batterie_energie_entladen, name: Batterie Energie entladen, register: holding,
+       sunspec_model: 160, sunspec_index: 4, field: DCWH, device_class: energy,
+       state_class: total_increasing, poll: slow}

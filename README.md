@@ -128,7 +128,7 @@ Die ausführliche Anleitung (Geräte einrichten, Schreiben, Fehlersuche) steht i
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | Registerliste 3.81, Systemwerte, nicht am Gerät geprüft; nur lesbar |
 | `shelly_pro_3em` | Shelly Pro 3EM | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, nicht am Gerät geprüft; nur lesbar |
-| `fronius_gen24` | Fronius GEN24 / GEN24 Plus (dreiphasig) | SunSpec (float), nicht am Gerät geprüft; nur lesbar |
+| `fronius_gen24` | Fronius GEN24 / GEN24 Plus (dreiphasig) | SunSpec (float) mit MPP-Trackern und Batterieleistung, nicht am Gerät geprüft; nur lesbar |
 | `fronius_smart_meter` | Fronius Smart Meter am GEN24 | SunSpec (float), Unit-ID 200, nicht am Gerät geprüft; nur lesbar |
 | `mennekes_ecu` | MENNEKES AMTRON Professional / Charge Control (Bender CC612/CC613) | Spezifikation Rev. 1.07, nicht am Gerät geprüft; 1 Punkt schreibbar |
 | `komfovent_c6` | Komfovent C6 / C6M | Herstelleranleitung, nicht am Gerät geprüft; nur lesbar |

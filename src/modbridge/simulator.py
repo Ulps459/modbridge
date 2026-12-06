@@ -388,11 +388,13 @@ def sunspec_profile(
     manufacturer: str = "modbridge",
     model_name: str = "SunSpec-Demo",
     serial: str = "SIM0001",
+    blocks: int = 2,
 ) -> tuple[Profile, dict[str, object]]:
     """Simulator profile of a SunSpec device built from the official model definitions.
 
     Returns (profile, fixed values). Marker, model headers, scale factors and strings
-    are constant; measured values change slowly.
+    are constant; measured values change slowly. Models with a repeating group (e.g.
+    160, MPPT modules) get `blocks` blocks; their points are named m<id>_<n>_<field>.
     """
     from modbridge.modbus.sunspec import END_ID, load_model
 
@@ -421,13 +423,24 @@ def sunspec_profile(
         if mdef is None:
             raise SystemExit(f"SunSpec-Modell {mid} unbekannt")
         sfs = {n: _SIM_SF.get(n, 0) for n, f in mdef.fields.items() if f.type == "sunssf"}
-        for f in mdef.fields.values():
-            pid = f"m{mid}_{f.name.lower()}"
-            a = addr + f.offset
-            if f.name == "ID":
+        n_blocks = blocks if mdef.group is not None else 0
+        length = mdef.length + (n_blocks * mdef.group.length if mdef.group is not None else 0)
+        fields = [(f"m{mid}_", addr, f, None) for f in mdef.fields.values()]
+        for n in range(1, n_blocks + 1):
+            assert mdef.group is not None
+            start = addr + 2 + mdef.length + (n - 1) * mdef.group.length
+            fields += [(f"m{mid}_{n}_", start, f, n) for f in mdef.group.fields.values()]
+        for prefix, start, f, block in fields:
+            pid = f"{prefix}{f.name.lower()}"
+            a = start + f.offset
+            if block is not None and f.name == "ID":
+                add(pid, a, "uint16", block)
+            elif f.name == "ID":
                 add(pid, a, "uint16", mid)
             elif f.name == "L":
-                add(pid, a, "uint16", mdef.length)
+                add(pid, a, "uint16", length)
+            elif f.name == "N" and f.type == "count":
+                add(pid, a, "uint16", n_blocks)
             elif f.type == "pad":
                 continue
             elif f.type == "string":
@@ -460,7 +473,7 @@ def sunspec_profile(
                 if f.type.startswith("acc"):
                     extra["state_class"] = "total_increasing"
                 add(pid, a, dtype, **extra)
-        addr += 2 + mdef.length
+        addr += 2 + length
     add("sunspec_end", addr, "uint16", END_ID)
     add("sunspec_end_l", addr + 1, "uint16", 0)
     profile = Profile.model_validate(

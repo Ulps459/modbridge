@@ -101,3 +101,12 @@ profile:
     #   register: holding
     #   sunspec_model: 103
     #   field: W
+    #
+    # SunSpec-Wiederholblock (z. B. MPP-Tracker in Modell 160): zusätzlich
+    # sunspec_index = Nummer des Blocks, ab 1
+    # - id: mpp2_leistung
+    #   name: MPP2 Leistung
+    #   register: holding
+    #   sunspec_model: 160
+    #   sunspec_index: 2
+    #   field: DCW

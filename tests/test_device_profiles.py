@@ -249,7 +249,7 @@ def test_nibe_s1155_is_read_only_with_addresses_from_the_document():
 
 @pytest.mark.parametrize(
     ("pid", "unit", "models"),
-    [("fronius_gen24", 1, {1, 113, 120, 124}), ("fronius_smart_meter", 200, {1, 213})],
+    [("fronius_gen24", 1, {1, 113, 120, 124, 160}), ("fronius_smart_meter", 200, {1, 213})],
 )
 def test_fronius_profiles_use_the_float_sunspec_models(pid, unit, models):
     from modbridge.modbus.sunspec import check_profile
@@ -272,11 +272,14 @@ def test_fronius_profiles_resolve_on_a_float_device():
             FoundModel(113, 40069, 60),
             FoundModel(120, 40131, 26),
             FoundModel(124, 40343, 24),
+            FoundModel(160, 40262, 88),  # two trackers + charge + discharge
         ],
     )
     resolved, _, problems = resolve_profile(_load("fronius_gen24"), inverter)
     assert problems == []
     pts = {pt.id: pt for pt in resolved.points}
+    assert pts["mpp2_leistung"].address == 40262 + 10 + 20 + 11
+    assert pts["batterie_entladeleistung"].address == 40262 + 10 + 60 + 11
     assert pts["ac_leistung"].type.value == "float32"
     assert pts["nennleistung"].address == 40131 + 3
     assert pts["batterie_ladezustand"].address == 40343 + 8
@@ -287,16 +290,18 @@ def test_fronius_profiles_resolve_on_a_float_device():
     pts = {pt.id: pt for pt in resolved.points}
     assert pts["leistung"].address == 40069 + 28 and pts["leistung"].type.value == "float32"
 
-    # without a battery the storage model is missing: reported, not fatal
-    no_battery = SunSpecMap(40000, inverter.models[:3])
+    # without a battery the storage model and MPPT blocks 3/4 are missing: reported, not fatal
+    no_battery = SunSpecMap(40000, [*inverter.models[:3], FoundModel(160, 40262, 48)])
     resolved, _, problems = resolve_profile(_load("fronius_gen24"), no_battery)
-    assert len(problems) == 4 and all("124" in x for x in problems)
+    assert len(problems) == 8
+    assert sum("124" in x for x in problems) == 4 and sum("Block" in x for x in problems) == 4
+    assert "mpp2_leistung" in {pt.id for pt in resolved.points}
 
 
 @pytest.mark.parametrize(
     ("pid", "models", "power"),
     [
-        ("fronius_gen24", (1, 113, 120, 124), ("ac_leistung", "m113_w")),
+        ("fronius_gen24", (1, 113, 120, 124, 160), ("ac_leistung", "m113_w")),
         ("fronius_smart_meter", (1, 213), ("leistung", "m213_w")),
     ],
 )
@@ -318,7 +323,7 @@ async def test_fronius_profiles_read_a_simulated_float_device(pid, models, power
         def publish_diag(self, *a):
             pass
 
-    sim_profile, fixed = sunspec_profile(models, manufacturer="Fronius", model_name="Sim")
+    sim_profile, fixed = sunspec_profile(models, manufacturer="Fronius", model_name="Sim", blocks=4)
     device = SimulatedDevice(sim_profile, seed=3, fixed=fixed)
     port = _free_port()
     server = ModbusTcpServer(device.build_simdevice(), address=("127.0.0.1", port))

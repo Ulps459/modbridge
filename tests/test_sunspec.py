@@ -318,3 +318,118 @@ def test_discovery_includes_sunspec_points(kostal):
     st = configs["homeassistant/sensor/modbridge_wr/betriebszustand/config"]
     assert st["device_class"] == "enum" and "Einspeisung (MPPT)" in st["options"]
     assert not any("_sf_" in t for t in configs)
+
+
+# --- repeating groups (model 160: MPPT modules) -------------------------------------------
+
+
+def test_model_160_has_a_repeating_group():
+    m = load_model(160)
+    assert m.length == 8 and m.group is not None
+    assert (m.group.name, m.group.length) == ("module", 20)
+    assert (m.group.fields["DCW"].offset, m.group.fields["DCW"].sf) == (11, "DCW_SF")
+    assert m.blocks_in(88) == 4 and m.blocks_in(48) == 2 and m.blocks_in(8) == 0
+    assert load_model(103).group is None
+
+
+def mppt_profile(*points):
+    return Profile.model_validate(
+        {
+            "id": "x",
+            "manufacturer": "x",
+            "model": "x",
+            "points": [
+                {"id": pid, "name": pid, "register": "holding", "sunspec_model": 160, **kw}
+                for pid, kw in points
+            ],
+        }
+    )
+
+
+def test_check_profile_with_block_index():
+    ok = mppt_profile(("p1", {"field": "DCW", "sunspec_index": 1}), ("n", {"field": "N"}))
+    assert check_profile(ok) == []
+    missing_index = " | ".join(check_profile(mppt_profile(("p", {"field": "DCW"}))))
+    assert "sunspec_index" in missing_index
+    wrong_field = " | ".join(check_profile(mppt_profile(("p", {"field": "N", "sunspec_index": 1}))))
+    assert "Wiederholblock" in wrong_field
+    no_group = Profile.model_validate(
+        {
+            "id": "x",
+            "manufacturer": "x",
+            "model": "x",
+            "points": [
+                {
+                    "id": "w",
+                    "name": "w",
+                    "register": "holding",
+                    "sunspec_model": 103,
+                    "field": "W",
+                    "sunspec_index": 1,
+                }
+            ],
+        }
+    )
+    assert "keine Wiederholblöcke" in check_profile(no_group)[0]
+    with pytest.raises(ValueError, match="sunspec_index"):
+        Point.model_validate(
+            {
+                "id": "a",
+                "name": "a",
+                "register": "holding",
+                "address": 1,
+                "type": "uint16",
+                "sunspec_index": 1,
+            }
+        )
+
+
+def test_resolve_block_addresses():
+    prof = mppt_profile(
+        ("p1", {"field": "DCW", "sunspec_index": 1}),
+        ("p2", {"field": "DCW", "sunspec_index": 2}),
+        ("e2", {"field": "DCWH", "sunspec_index": 2}),
+        ("p3", {"field": "DCW", "sunspec_index": 3}),
+    )
+    smap = SunSpecMap(40000, [FoundModel(160, 40262, 48)])  # two blocks on the device
+    resolved, res, problems = resolve_profile(prof, smap)
+    pts = {p.id: p for p in resolved.points}
+    assert pts["p1"].address == 40262 + 10 + 11
+    assert pts["p2"].address == 40262 + 10 + 20 + 11
+    assert (pts["e2"].address, pts["e2"].type.value) == (40262 + 10 + 20 + 12, "uint32")
+    assert "p3" not in pts and len(problems) == 1
+    assert "Block 3" in problems[0] and "vorhanden: 2" in problems[0]
+    sf = next(p for p in resolved.points if res.is_hidden(p.id) and "dcw_sf" in p.id)
+    assert sf.address == 40262 + 4  # scale factors live in the fixed part
+
+
+async def test_poller_reads_mppt_blocks():
+    prof = mppt_profile(
+        ("p1", {"field": "DCW", "sunspec_index": 1, "precision": 0}),
+        ("u2", {"field": "DCV", "sunspec_index": 2, "precision": 1}),
+        ("p4", {"field": "DCW", "sunspec_index": 4}),
+        ("anzahl", {"field": "N"}),
+    )
+    profile, fixed = sunspec_profile((1, 103, 160), blocks=4)
+    device = SimulatedDevice(profile, seed=3, fixed=fixed)
+    port = free_port()
+    server = ModbusTcpServer(device.build_simdevice(), address=("127.0.0.1", port))
+    await server.serve_forever(background=True)
+    await asyncio.sleep(0.05)
+    client = DeviceClient("127.0.0.1", port, 1, timeout=1, request_gap=0)
+    await client.connect()
+    try:
+        sink = Sink()
+        poller = DevicePoller("wr", prof, client, INTERVALS, sink)
+        assert await poller.prepare_sunspec()
+        for c in poller.plan:
+            await poller.poll(c)
+        v = sink.values
+        assert v["anzahl"] == 4
+        assert v["p1"] == pytest.approx(device.values["m160_1_dcw"], abs=0.5)
+        assert v["u2"] == pytest.approx(device.values["m160_2_dcv"], abs=0.05)
+        assert v["p4"] == pytest.approx(device.values["m160_4_dcw"], abs=0.5)
+    finally:
+        await client.close()
+        with contextlib.suppress(Exception):
+            await server.shutdown()

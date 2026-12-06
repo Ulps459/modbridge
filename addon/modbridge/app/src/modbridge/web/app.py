@@ -144,6 +144,13 @@ def _client_allowed(host: str | None) -> bool:
     return ip.is_private or ip.is_loopback
 
 
+def _sunspec_label(point: Point) -> str | None:
+    if not point.is_sunspec:
+        return None
+    block = f"[{point.sunspec_index}]" if point.sunspec_index is not None else ""
+    return f"{point.sunspec_model}{block}.{point.field}"
+
+
 def _point_info(point: Point, value: Any) -> dict[str, Any]:
     info: dict[str, Any] = {
         "id": point.id,
@@ -155,7 +162,7 @@ def _point_info(point: Point, value: Any) -> dict[str, Any]:
         "access": point.access,
         "poll": point.poll,
         "todo": point.is_todo,
-        "sunspec": f"{point.sunspec_model}.{point.field}" if point.is_sunspec else None,
+        "sunspec": _sunspec_label(point),
         "component": point.effective_ha_component(),
         "value": value if not isinstance(value, dict) else None,
         "display": None,

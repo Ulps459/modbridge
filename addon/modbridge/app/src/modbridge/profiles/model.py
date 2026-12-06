@@ -146,6 +146,7 @@ class Point(_Strict):
     register_type: RegisterType = Field(alias="register")  # YAML key: register
     address: int | Literal["TODO"] | None = None
     sunspec_model: int | None = Field(default=None, ge=1)
+    sunspec_index: int | None = Field(default=None, ge=1)  # block of a repeating group, from 1
     field: str | None = None
     type: DataType | None = None
     length: int | None = Field(default=None, ge=1, le=125)  # strings, in registers
@@ -178,6 +179,8 @@ class Point(_Strict):
             if self.address is not None:
                 raise ValueError("SunSpec-Punkt: keine feste 'address' angeben")
         else:
+            if self.sunspec_index is not None:
+                raise ValueError("'sunspec_index' nur zusammen mit 'sunspec_model' und 'field'")
             if self.address is None:
                 raise ValueError("'address' fehlt (unbekannt? dann 'TODO' eintragen)")
             if self.type is None:

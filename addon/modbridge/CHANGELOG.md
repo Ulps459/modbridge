@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.11.1
+
+- **SunSpec-Wiederholblöcke**: Profile können mit `sunspec_index` einen Block eines
+  Modells ansprechen, z. B. die einzelnen MPP-Tracker in Modell 160.
+- `fronius_gen24`: Leistung, Spannung, Strom und Energie je MPP-Tracker sowie Lade- und
+  Entladeleistung der Batterie.
+
 ## 0.11.0
 
 - **Nur schreibbare Register** (`access: w` im Profil): für Geräte, deren Stellregister
