@@ -11,11 +11,26 @@
 #              ⚠ Beim ersten Anschluss im Register-Explorer prüfen: Adresse 1, 3, 5
 #                müssen die Sollwerte am Display der WT08 zeigen.
 #
+#  Abgleich an einer Anlage (Luft-WP L200, Display und Live-Werte, 07.12.2026):
+#    - Adresse = Code-Nummer bestätigt (Soll-/Ist-Werte stimmen mit dem Display).
+#    - Heizkurvenfaktor (Code 15/16) kommt ×100: Rohwert 60 = 0,60 am Display →
+#      scale 0.01. Code 40/41 (Mischerkreis 2) ist derselbe Parametertyp → ebenso.
+#    - Die Doku ist für Sole-/Grundwasser-WP geschrieben. Wo sie selbst eine andere
+#      Bedeutung bei Luft-WP nennt (Störungstabelle), steht das im Namen in Klammern.
+#      Code 21 ist bei der L200 die Bivalenztemperatur der E-Heizung (Display).
+#    - Code 20 (Quellenbetrieb) liefert bei der Luft-WP einen Wert außerhalb 1–3 →
+#      als Zahl statt Auswahltext, damit der Wert sichtbar bleibt.
+#    - Code 76 (Eingänge): das Gateway dieser Anlage antwortet auf Adresse 76 mit
+#      Modbus-Exception 2 (Adresse unbekannt). Die Bits bleiben dort „unbekannt“.
+#      ⚠ Im Register-Explorer prüfen, ob 76–78 als Holding ODER Input lesbar sind.
+#
 #  Offene Punkte (nicht geraten):
-#    - Ausgänge (Code 77): Doku nennt für Eingänge UND Ausgänge 40077 → TODO.
-#    - Heizkurvenfaktor (Code 15/16/40/41): Wertebereich 0,15–1,6, aber laut Doku
-#      ohne Faktor übertragen – Skalierung unklar → als Rohwert ohne Einheit.
-#    - Codes 28, 29–31, 33, 38/39, 42–44: Bedeutung in der Doku offen → weggelassen.
+#    - Ausgänge (Code 77): Doku nennt für Eingänge UND Ausgänge 40077, der Text
+#      „Register 77“. Solange schon 76 am Gerät nicht lesbar ist → TODO.
+#    - Codes 28, 31, 33, 38/39, 42–44 („Expertenparameter“, „Schaltwert 1–6“,
+#      „Sonderfunktionen“): Adresse steht in der Doku, die Bedeutung hängt vom
+#      Schaltschema ab („siehe Anleitung“) → als Rohwert ohne Einheit.
+#    - Code 8 und Reservefühler 1/2: Belegung bei Luft-WP unklar.
 #
 #  Schreiben: Laut Doku sind Codes 1–12 schreibbar. JEDER Schreibvorgang geht
 #  auf den Flash der WT08 (max. 100.000 Schreibzyklen!). Codes 2 und 4 verstellen
@@ -25,7 +40,7 @@ profile:
   id: weider_wp
   manufacturer: Weider
   model: Wärmepumpe mit Steuerung WT08
-  version: 2
+  version: 3
   defaults:
     port: 502
     unit_id: 1
@@ -61,8 +76,8 @@ profile:
       type: int16
       poll: slow
       options: {1: Automatisch mit Raumfühler, 2: Händisch ohne Raumfühler, 3: Konstante Vorlauftemperatur}
-    - {id: heizkurvenfaktor_roh, name: Heizkurvenfaktor Vorwahl (Rohwert), name_en: Heating curve factor preset (raw value), register: holding, address: 15, type: int16, poll: slow}
-    - {id: heizkurvenfaktor_auto_roh, name: Heizkurvenfaktor automatisch (Rohwert), name_en: Heating curve factor automatic (raw value), register: holding, address: 16, type: int16, poll: slow}
+    - {id: heizkurvenfaktor_roh, name: "Heizkurvenfaktor Vorwahl", name_en: "Heating curve factor preset", register: holding, address: 15, type: int16, scale: 0.01, precision: 2, poll: slow}
+    - {id: heizkurvenfaktor_auto_roh, name: "Heizkurvenfaktor automatisch", name_en: "Heating curve factor automatic", register: holding, address: 16, type: int16, scale: 0.01, precision: 2, poll: slow}
     - id: boilersteuerung
       name: Boilersteuerung
       name_en: Boiler control
@@ -80,15 +95,9 @@ profile:
       type: int16
       poll: slow
       options: {1: Mit 1 WP-Modul, 2: Mit 2 WP-Modulen, 3: Nur mit WP 1}
-    - id: quellenbetrieb
-      name: Quellenbetrieb
-      name_en: Source mode
-      register: holding
-      address: 20
-      type: int16
-      poll: slow
-      options: {1: Grundwasser mit Strömungswächter, 2: Sole ohne Strömungswächter, 3: Sole mit Strömungswächter}
-    - {id: sole_grenztemp, name: Sole-Grenztemperatur, name_en: Brine limit temperature, register: holding, address: 21, type: int16, unit: "°C", poll: slow}
+    # Code 20 ohne Auswahltexte: Luft-WP liefern einen Wert außerhalb 1–3
+    - {id: quellenbetrieb, name: "Quellenbetrieb (1 = Grundwasser mit SW, 2 = Sole ohne SW, 3 = Sole mit SW)", name_en: "Source mode (1 = groundwater with flow switch, 2 = brine without, 3 = brine with)", register: holding, address: 20, type: int16, poll: slow}
+    - {id: sole_grenztemp, name: "Sole-Grenztemperatur (Luft-WP: Bivalenztemperatur E-Heizung)", name_en: "Brine limit temperature (air HP: bivalence temperature el. heater)", register: holding, address: 21, type: int16, unit: "°C", poll: slow}
     - {id: schaltschema, name: Hydraulisches Schaltschema, name_en: Hydraulic scheme, register: holding, address: 22, type: int16, poll: slow}
     - {id: generationscode, name: Generationscode, name_en: Generation code, register: holding, address: 23, type: int16, poll: slow}
     - {id: beimischventil, name: Beimischventil-Steuerung, name_en: Mixing valve control, register: holding, address: 24, type: int16, poll: slow}
@@ -96,12 +105,24 @@ profile:
     - {id: spreizung, name: Temperaturspreizung Heizkreis, name_en: Heating circuit temperature spread, register: holding, address: 26, type: int16, unit: "°C", state_class: measurement, poll: slow}
     - {id: mindeststillstand, name: Mindeststillstandszeit, name_en: Minimum off time, register: holding, address: 27, type: int16, unit: min, poll: slow}
 
-    # --- Codes 32–49: Expansionsventile, Fühler, Laufzeiten -----------------
+    # --- Codes 28–49: Expansionsventile, Fühler, Schaltwerte, Laufzeiten ----
+    - {id: expertenparameter, name: "Expertenparameter (Code 28, Rohwert)", name_en: "Expert parameter (code 28, raw value)", register: holding, address: 28, type: int16, poll: slow}
+    - {id: exv_max_schritte_wp1, name: "Expansionsventil WP 1 maximale Schritte", name_en: "Expansion valve HP 1 maximum steps", register: holding, address: 29, type: int16, poll: slow}
+    - {id: exv_max_schritte_wp2, name: "Expansionsventil WP 2 maximale Schritte", name_en: "Expansion valve HP 2 maximum steps", register: holding, address: 30, type: int16, poll: slow}
+    - {id: exv_parameter_wp1, name: "Expansionsventil WP 1 Steuerparameter (Rohwert)", name_en: "Expansion valve HP 1 control parameter (raw value)", register: holding, address: 31, type: int16, poll: slow}
     - {id: exv_wp1, name: Expansionsventil WP 1 Stellung, name_en: Expansion valve HP 1 position, register: holding, address: 32, type: int16, state_class: measurement, poll: slow}
+    - {id: exv_parameter_wp2, name: "Expansionsventil WP 2 Steuerparameter (Rohwert)", name_en: "Expansion valve HP 2 control parameter (raw value)", register: holding, address: 33, type: int16, poll: slow}
     - {id: exv_wp2, name: Expansionsventil WP 2 Stellung, name_en: Expansion valve HP 2 position, register: holding, address: 34, type: int16, state_class: measurement, poll: slow}
     - {id: reservefuehler1_temp, name: Reservefühler 1, name_en: Spare sensor 1, register: holding, address: 35, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
     - {id: reservefuehler2_temp, name: Reservefühler 2, name_en: Spare sensor 2, register: holding, address: 36, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
-    - {id: reserveausgang, name: "Reserveausgang (0 = nicht benutzt, 1 = passives Kühlen)", name_en: "Spare output (0 = unused, 1 = passive cooling)", register: holding, address: 37, type: int16, poll: slow}
+    - {id: reserveausgang, name: "Reserveausgang (0 = nicht benutzt, 1 = passives Kühlen, 2 = aktiv, 3–13 siehe Anleitung)", name_en: "Spare output (0 = unused, 1 = passive cooling, 2 = active, 3–13 see manual)", register: holding, address: 37, type: int16, poll: slow}
+    - {id: schaltwert_1, name: "Schaltwert 1 (Code 38, Rohwert)", name_en: "Switching value 1 (code 38, raw value)", register: holding, address: 38, type: int16, poll: slow}
+    - {id: schaltwert_2, name: "Schaltwert 2 (Code 39, Rohwert)", name_en: "Switching value 2 (code 39, raw value)", register: holding, address: 39, type: int16, poll: slow}
+    - {id: heizkurvenfaktor_mk2, name: "Heizkurvenfaktor Vorwahl Mischerkreis 2", name_en: "Heating curve factor preset mixing circuit 2", register: holding, address: 40, type: int16, scale: 0.01, precision: 2, poll: slow}
+    - {id: heizkurvenfaktor_mk2_auto, name: "Heizkurvenfaktor automatisch Mischerkreis 2", name_en: "Heating curve factor automatic mixing circuit 2", register: holding, address: 41, type: int16, scale: 0.01, precision: 2, poll: slow}
+    - {id: sonderfunktionen, name: "Sonderfunktionen (Code 42, Rohwert)", name_en: "Special functions (code 42, raw value)", register: holding, address: 42, type: int16, poll: slow}
+    - {id: schaltwert_5, name: "Schaltwert 5 (Code 43, Rohwert)", name_en: "Switching value 5 (code 43, raw value)", register: holding, address: 43, type: int16, poll: slow}
+    - {id: schaltwert_6, name: "Schaltwert 6 (Code 44, Rohwert)", name_en: "Switching value 6 (code 44, raw value)", register: holding, address: 44, type: int16, poll: slow}
     - {id: verdampfer_wp1_temp, name: Verdampfertemperatur WP 1, name_en: Evaporator temperature HP 1, register: holding, address: 45, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
     - {id: verdampfer_wp2_temp, name: Verdampfertemperatur WP 2, name_en: Evaporator temperature HP 2, register: holding, address: 46, type: int16, unit: "°C", device_class: temperature, state_class: measurement, poll: slow}
     - {id: laufzeit_wp1, name: Laufzeit WP 1 letztes Schaltspiel, name_en: Runtime HP 1 last cycle, register: holding, address: 47, type: int16, unit: min, device_class: duration, state_class: measurement, poll: slow}
@@ -113,17 +134,17 @@ profile:
     - {id: stoer_w2_niederdruck_wp2, name: "Störungen W2 Niederdruck WP 2", name_en: "Faults W2 low pressure HP 2", register: holding, address: 51, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_w3_hochdruck_wp1, name: "Störungen W3 Hochdruck WP 1", name_en: "Faults W3 high pressure HP 1", register: holding, address: 52, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_w4_hochdruck_wp2, name: "Störungen W4 Hochdruck WP 2", name_en: "Faults W4 high pressure HP 2", register: holding, address: 53, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_f9_reservefuehler, name: "Störungen F9 Reservefühler", name_en: "Faults F9 spare sensor", register: holding, address: 54, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_s7_durchfluss, name: "Störungen S7 kein Durchfluss", name_en: "Faults S7 no flow", register: holding, address: 55, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f9_reservefuehler, name: "Störungen F9 Reservefühler (Luft-WP: Abtau-/Mischerfühler)", name_en: "Faults F9 spare sensor (air HP: defrost/mixer sensor)", register: holding, address: 54, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s7_durchfluss, name: "Störungen S7 kein Durchfluss (Luft-WP: bei Kreislaufumkehr)", name_en: "Faults S7 no flow (air HP: during cycle reversal)", register: holding, address: 55, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_s1_swe1_aus, name: "Störungen S1 SWE 1 immer aus", name_en: "Faults S1 SWE 1 always off", register: holding, address: 56, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_s2_swe2_aus, name: "Störungen S2 SWE 2 immer aus", name_en: "Faults S2 SWE 2 always off", register: holding, address: 57, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_s3_swe1_ein, name: "Störungen S3 SWE 1 immer ein", name_en: "Faults S3 SWE 1 always on", register: holding, address: 58, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_s4_swe2_ein, name: "Störungen S4 SWE 2 immer ein", name_en: "Faults S4 SWE 2 always on", register: holding, address: 59, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_s5_gw_vorrat_wp1, name: "Störungen S5 GW-Vorrat WP 1", name_en: "Faults S5 GW supply HP 1", register: holding, address: 60, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_s6_gw_vorrat_wp2, name: "Störungen S6 GW-Vorrat WP 2", name_en: "Faults S6 GW supply HP 2", register: holding, address: 61, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_w5_sole_kalt, name: "Störungen W5 Sole/GW zu kalt", name_en: "Faults W5 brine/GW too cold", register: holding, address: 62, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s5_gw_vorrat_wp1, name: "Störungen S5 GW-Vorrat WP 1 (Luft-WP: Ventilator dreht nicht)", name_en: "Faults S5 GW supply HP 1 (air HP: fan not turning)", register: holding, address: 60, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_s6_gw_vorrat_wp2, name: "Störungen S6 GW-Vorrat WP 2 (Luft-WP: Rücklauf zu kalt)", name_en: "Faults S6 GW supply HP 2 (air HP: return too cold)", register: holding, address: 61, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w5_sole_kalt, name: "Störungen W5 Sole/GW zu kalt (Luft-WP: Störung Abtauung)", name_en: "Faults W5 brine/GW too cold (air HP: defrost fault)", register: holding, address: 62, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_w6_verdampfer_wp1, name: "Störungen W6 Verdampfer WP 1", name_en: "Faults W6 evaporator HP 1", register: holding, address: 63, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_w7_verdampfer_wp2, name: "Störungen W7 Verdampfer WP 2", name_en: "Faults W7 evaporator HP 2", register: holding, address: 64, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_w7_verdampfer_wp2, name: "Störungen W7 Verdampfer WP 2 (Luft-WP: Heißgas über 130 °C)", name_en: "Faults W7 evaporator HP 2 (air HP: hot gas above 130 °C)", register: holding, address: 64, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_w8_sicherheitskette, name: "Störungen W8 Sicherheitskette/Thermorelais", name_en: "Faults W8 safety chain/thermal relay", register: holding, address: 65, type: int16, state_class: total_increasing, poll: slow}
     - {id: programmstarts, name: "Programmstarts (PS)", name_en: "Program starts (PS)", register: holding, address: 66, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_f1_aussenfuehler, name: "Störungen F1 Außenfühler", name_en: "Faults F1 outdoor sensor", register: holding, address: 67, type: int16, state_class: total_increasing, poll: slow}
@@ -131,12 +152,13 @@ profile:
     - {id: stoer_f3_vorlauffuehler, name: "Störungen F3 Vorlauffühler", name_en: "Faults F3 flow sensor", register: holding, address: 69, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_f4_pufferfuehler, name: "Störungen F4 Pufferfühler", name_en: "Faults F4 buffer sensor", register: holding, address: 70, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoer_f5_boilerfuehler, name: "Störungen F5 Boilerfühler", name_en: "Faults F5 boiler sensor", register: holding, address: 71, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_f6_solefuehler, name: "Störungen F6 Solefühler", name_en: "Faults F6 brine sensor", register: holding, address: 72, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_f7_verdampferfuehler_wp1, name: "Störungen F7 Verdampferfühler WP 1", name_en: "Faults F7 evaporator sensor HP 1", register: holding, address: 73, type: int16, state_class: total_increasing, poll: slow}
-    - {id: stoer_f8_verdampferfuehler_wp2, name: "Störungen F8 Verdampferfühler WP 2", name_en: "Faults F8 evaporator sensor HP 2", register: holding, address: 74, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f6_solefuehler, name: "Störungen F6 Solefühler (Luft-WP: Heißgasfühler)", name_en: "Faults F6 brine sensor (air HP: hot gas sensor)", register: holding, address: 72, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f7_verdampferfuehler_wp1, name: "Störungen F7 Verdampferfühler WP 1 (Luft-WP: Sauggas-/Verdampfungsdruckfühler)", name_en: "Faults F7 evaporator sensor HP 1 (air HP: suction gas/evaporation pressure sensor)", register: holding, address: 73, type: int16, state_class: total_increasing, poll: slow}
+    - {id: stoer_f8_verdampferfuehler_wp2, name: "Störungen F8 Verdampferfühler WP 2 (Luft-WP: Volumenstrom/Rücklauftemperatur)", name_en: "Faults F8 evaporator sensor HP 2 (air HP: flow rate/return temperature)", register: holding, address: 74, type: int16, state_class: total_increasing, poll: slow}
     - {id: stoerungshistorie, name: Störungshistorie (Anzahl), name_en: Fault history (count), register: holding, address: 75, type: int16, poll: slow}
 
     # --- Code 76: Digital-Eingänge (230 V) als Bitmuster --------------------
+    # An einer L200 nicht lesbar (Exception 2) – siehe Kopf der Datei.
     - id: eingaenge
       name: Digital-Eingänge
       name_en: Digital inputs

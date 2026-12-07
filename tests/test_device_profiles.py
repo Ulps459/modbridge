@@ -84,6 +84,26 @@ def test_weider_address_equals_code():
     assert _addr(p, "stoer_f8_verdampferfuehler_wp2") == 74
     assert _addr(p, "eingaenge") == 76
     assert _addr(p, "ausgaenge") == "TODO"  # contradictory in the document
+    # codes 1-49 without gaps, each at the address of its code
+    codes = sorted(pt.address for pt in p.points if pt.address != "TODO" and pt.address < 50)
+    assert codes == list(range(1, 50))
+    assert _addr(p, "exv_max_schritte_wp1") == 29
+    assert _addr(p, "schaltwert_6") == 44
+
+
+def test_weider_heating_curve_factor_is_scaled():
+    """Checked at a display: raw 60 is shown as 0.60."""
+    p = _load("weider_wp")
+    by_id = {pt.id: pt for pt in p.points}
+    for pid in (
+        "heizkurvenfaktor_roh",
+        "heizkurvenfaktor_auto_roh",
+        "heizkurvenfaktor_mk2",
+        "heizkurvenfaktor_mk2_auto",
+    ):
+        assert (by_id[pid].scale, by_id[pid].precision) == (0.01, 2)
+        assert decode_point(by_id[pid], p.defaults, [60]) == pytest.approx(0.6)
+    assert by_id["quellenbetrieb"].options is None  # air heat pumps report other values
 
 
 def test_weider_read_only_and_slow():
@@ -91,6 +111,7 @@ def test_weider_read_only_and_slow():
     assert all(pt.access == "r" for pt in p.points)
     assert {pt.poll for pt in p.points} == {"slow"}  # device updates every 60 s
     assert all(pt.type in ("int16", "bitfield") for pt in p.points)
+    assert all(pt.name_en for pt in p.points)
 
 
 # --- simulator round trip ------------------------------------------------------------

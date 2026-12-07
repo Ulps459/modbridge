@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.13.1
+
+- Profil Weider WT08 an einer Luft-Wärmepumpe (L200) abgeglichen:
+  - Heizkurvenfaktoren werden jetzt richtig skaliert (Rohwert 60 = 0,60).
+  - Codes 28–31, 33 und 38–44 ergänzt (Expansionsventil-Parameter, Schaltwerte,
+    Heizkurvenfaktor Mischerkreis 2, Sonderfunktionen) – alle Codes 1–75 sind lesbar.
+  - Namen nennen die abweichende Bedeutung bei Luft-Wärmepumpen (z. B. Code 21 =
+    Bivalenztemperatur E-Heizung, Störungszähler S5/S6/W5/W7/F6–F9).
+  - „Quellenbetrieb“ zeigt die Zahl statt „unbekannt“.
+  - Weiterhin nur lesend. Die Digital-Eingänge (Code 76) beantwortet das Gateway der
+    geprüften Anlage nicht; die Relais-Ausgänge (Code 77) bleiben offen.
+
 ## 0.13.0
 
 - **Diagnose herunterladen** (Übersicht): Zustand und Einrichtung als Datei für
