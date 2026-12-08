@@ -410,3 +410,79 @@ def test_komfovent_c6_is_read_only_until_the_address_counting_is_confirmed():
     assert pts["energie_geraet_gesamt"].address == 931
     assert pts["status"].bits[11].id == "status_alarm_f"
     assert max(pt.address for pt in p.points) < 1000  # no reset/calibration registers
+
+
+# --- Stiebel Eltron (ISG) --------------------------------------------------------
+
+
+def test_stiebel_eltron_wpm3_is_read_only_with_addresses_from_the_document():
+    p = _load("stiebel_eltron_wpm3")
+    assert (p.defaults.unit_id, p.defaults.address_base, p.defaults.gap_tolerance) == (1, 1, 0)
+    assert all(pt.access == "r" for pt in p.points)
+    pts = {pt.id: pt for pt in p.points}
+    # "Die Adressierung des ISG ist 1 basiert": table address 507 = protocol address 506
+    assert (pts["aussentemperatur"].address, pts["aussentemperatur"].protocol_address(1)) == (
+        507,
+        506,
+    )
+    assert pts["aussentemperatur"].register_type.value == "input"
+    assert (pts["aussentemperatur"].type.value, pts["aussentemperatur"].scale) == ("int16", 0.1)
+    assert (pts["heizungsdruck"].address, pts["heizungsdruck"].scale) == (520, 0.01)  # data type 7
+    assert pts["betriebsart"].register_type.value == "holding"
+    assert pts["betriebsart"].options[5] == "Warmwasserbetrieb"
+    assert pts["betriebsstatus"].bits[6].id == "status_verdichter"
+    assert pts["bus_status"].options[-3] == "Bus off"
+    assert (pts["waerme_heizen_summe_kwh"].address, pts["waerme_heizen_summe_mwh"].address) == (
+        3502,
+        3503,
+    )
+    assert (pts["strom_ww_tag"].address, pts["strom_ww_summe_mwh"].address) == (3514, 3516)
+    assert pts["sg_ready_betriebszustand"].address == 5001
+    # no factory reset (1520), no ISG restart (1521), no cascade values
+    addresses = {pt.address for pt in p.points}
+    assert not addresses & {1520, 1521} and not any(542 <= a <= 583 for a in addresses)
+    # objects that only one of the two controllers has start disabled in Home Assistant
+    assert not pts["hk1_soll_509"].enabled_by_default and not pts["hk1_soll_510"].enabled_by_default
+    assert pts["hk2_soll"].enabled_by_default
+    # only documented registers are read
+    for blocks in plan_reads(p).values():
+        for b in blocks:
+            covered = {
+                a
+                for pt in b.points
+                for a in range(pt.address - 1, pt.address - 1 + pt.register_count)
+            }
+            assert set(range(b.start, b.start + b.count)) == covered
+
+
+# --- SMA (SunSpec) ---------------------------------------------------------------
+
+
+def test_sma_sunspec_profile_uses_unit_126_and_the_integer_models():
+    from modbridge.modbus.sunspec import FoundModel, SunSpecMap, check_profile, resolve_profile
+
+    p = _load("sma_sunspec")
+    assert p.defaults.unit_id == 126  # SMA unit ID 3 + 123
+    assert check_profile(p) == []
+    assert {pt.sunspec_model for pt in p.points} == {1, 103, 120, 160}
+    assert all(pt.is_sunspec and pt.access == "r" for pt in p.points)
+
+    two_inputs = SunSpecMap(
+        40000,
+        [
+            FoundModel(1, 40002, 66),
+            FoundModel(103, 40070, 50),
+            FoundModel(120, 40122, 26),
+            FoundModel(160, 40150, 48),
+        ],
+    )
+    resolved, _, problems = resolve_profile(p, two_inputs)
+    assert problems == []
+    pts = {pt.id: pt for pt in resolved.points}
+    assert pts["ac_leistung"].address == 40070 + 14 and pts["ac_leistung"].type.value == "int16"
+    assert pts["dc2_leistung"].address == 40150 + 10 + 20 + 11
+
+    one_input = SunSpecMap(40000, [*two_inputs.models[:3], FoundModel(160, 40150, 28)])
+    resolved, _, problems = resolve_profile(p, one_input)
+    assert len(problems) == 3 and all("Block" in x for x in problems)
+    assert "dc1_leistung" in {pt.id for pt in resolved.points}

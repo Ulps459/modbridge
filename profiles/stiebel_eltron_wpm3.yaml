@@ -1,0 +1,246 @@
+# ============================================================================
+#  Stiebel Eltron / Tecalor – Wärmepumpen mit WPM 3 / WPM 3i über das
+#  Internet Service Gateway (ISG web) – NUR LESEND
+#
+#  Quelle: STIEBEL ELTRON „Software-Erweiterung für Internet Service Gateway –
+#          Modbus TCP/IP“ (Software-Dokumentation DM0000040850, Kapitel 6
+#          „Wärmepumpen mit WPM 3(i)“ und Kapitel 8 „Weitere Register“),
+#          von stiebel-eltron.de.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Anzeige am Regler
+#  bzw. in der SERVICEWELT vergleichen (die Unterlage empfiehlt dafür die
+#  Außentemperatur).
+#
+#    - Voraussetzung: ISG web mit der Software-Erweiterung „Modbus TCP/IP“.
+#      Port 502, Slave-ID 1 (laut Unterlage unveränderlich).
+#    - Zählweise der Adressen: Die Unterlage sagt „Die Adressierung des ISG
+#      ist 1 basiert“ und „je nach Konfiguration muss ggf. ein Versatz um 1
+#      berücksichtigt werden“. Hier ist deshalb `address_base: 1` eingetragen
+#      (Adresse 507 der Tabelle = Protokolladresse 506). An anderer Stelle
+#      nennt die Unterlage aber „Register 30501 → Adresse 501“. Zeigt die
+#      Außentemperatur (507) einen falschen Wert, im eigenen Profil
+#      `address_base: 0` setzen.
+#    - Nicht jedes Objekt gibt es an jedem Gerät. Für fehlende Objekte liefert
+#      das ISG den Ersatzwert 32768 (0x8000). Bei Temperaturen erscheint das
+#      als −3276,8 – solche Punkte in Home Assistant ausschalten.
+#    - WPM 3 und WPM 3i haben teils unterschiedliche Objekte (z. B. Soll-
+#      temperatur HK 1: Adresse 509 beim einen, 510 beim anderen Regler).
+#      Punkte, die laut Tabelle nur einer der beiden Regler hat, sind in Home
+#      Assistant zunächst ausgeschaltet („enabled_by_default: false“).
+#    - Energiewerte „Summe“ bestehen aus zwei Registern: einem kWh-Teil
+#      (0–999) und einem MWh-Teil. Gesamt = MWh-Teil × 1000 + kWh-Teil; das
+#      lässt sich in Home Assistant mit einem Template-Sensor zusammenrechnen.
+#    - Festwertbetrieb (1508): „AUS“ wird als 0x9000 gemeldet und erscheint
+#      hier als −2867,2.
+#    - gap_tolerance 0: es werden nur dokumentierte Register gelesen.
+#
+#  Alle Punkte sind nur lesbar. Die Unterlage nennt für Betriebsart und
+#  Sollwerte zwar Grenzen, aber solange die Zählweise der Adressen nicht am
+#  Gerät bestätigt ist, könnte ein Schreibzugriff das Nachbarregister
+#  treffen. Erst prüfen, dann im eigenen Profil freigeben.
+#
+#  Nicht enthalten:
+#    - RESET (1520, „Reset System ist ein Werksreset!“) und RESTART-ISG
+#      (1521) – bewusst weggelassen.
+#    - Werte einzelner Wärmepumpen einer Kaskade (542–583, 3523–3643).
+#    - Lüftungsintegralgeräte (LWZ/LWA, Kapitel 7 der Unterlage) – andere
+#      Registerbelegung, eigenes Profil nötig.
+# ============================================================================
+profile:
+  id: stiebel_eltron_wpm3
+  manufacturer: Stiebel Eltron
+  model: Wärmepumpe mit WPM 3 / WPM 3i (ISG web)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 1
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- Block 1: Systemwerte (Input-Register) ---------------------------------
+    - {id: fe7_ist, name: "Isttemperatur FE7", name_en: "Actual temperature FE7", register: input, address: 501, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: fe7_soll, name: "Solltemperatur FE7", name_en: "Set temperature FE7", register: input, address: 502, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: fek_ist, name: "Isttemperatur FEK", name_en: "Actual temperature FEK", register: input, address: 503, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: fek_soll, name: "Solltemperatur FEK", name_en: "Set temperature FEK", register: input, address: 504, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: raumfeuchte, name: "Raumfeuchte", name_en: "Room humidity", register: input, address: 505, type: int16, scale: 0.1, unit: "%", device_class: humidity, precision: 1, state_class: measurement}
+    - {id: taupunkt, name: "Taupunkttemperatur", name_en: "Dew point temperature", register: input, address: 506, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: aussentemperatur, name: "Außentemperatur", name_en: "Outside temperature", register: input, address: 507, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: hk1_ist, name: "Isttemperatur HK 1", name_en: "Actual temperature HC 1", register: input, address: 508, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: hk1_soll_509, name: "Solltemperatur HK 1 (Adresse 509)", name_en: "Set temperature HC 1 (address 509)", register: input, address: 509, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: hk1_soll_510, name: "Solltemperatur HK 1 (Adresse 510)", name_en: "Set temperature HC 1 (address 510)", register: input, address: 510, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: hk2_ist, name: "Isttemperatur HK 2", name_en: "Actual temperature HC 2", register: input, address: 511, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: hk2_soll, name: "Solltemperatur HK 2", name_en: "Set temperature HC 2", register: input, address: 512, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: vorlauf_wp, name: "Vorlauf-Isttemperatur WP", name_en: "Actual flow temperature HP", register: input, address: 513, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: vorlauf_nhz, name: "Vorlauf-Isttemperatur NHZ", name_en: "Actual flow temperature booster heater", register: input, address: 514, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: vorlauf_ist, name: "Vorlauf-Isttemperatur", name_en: "Actual flow temperature", register: input, address: 515, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: ruecklauf_ist, name: "Rücklauf-Isttemperatur", name_en: "Actual return temperature", register: input, address: 516, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: festwert_soll, name: "Festwert-Solltemperatur", name_en: "Fixed value set temperature", register: input, address: 517, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: puffer_ist, name: "Puffer-Isttemperatur", name_en: "Actual buffer temperature", register: input, address: 518, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: puffer_soll, name: "Puffer-Solltemperatur", name_en: "Set buffer temperature", register: input, address: 519, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: heizungsdruck, name: "Heizungsdruck", name_en: "Heating pressure", register: input, address: 520, type: int16, scale: 0.01, unit: "bar", device_class: pressure, precision: 2, state_class: measurement}
+    - {id: volumenstrom, name: "Volumenstrom", name_en: "Flow rate", register: input, address: 521, type: int16, scale: 0.1, unit: "l/min", precision: 1, state_class: measurement}
+    - {id: ww_ist, name: "Warmwasser-Isttemperatur", name_en: "Actual DHW temperature", register: input, address: 522, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: ww_soll, name: "Warmwasser-Solltemperatur", name_en: "Set DHW temperature", register: input, address: 523, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: kuehlen_geblaese_ist, name: "Kühlen Gebläse Isttemperatur", name_en: "Cooling fan actual temperature", register: input, address: 524, type: int16, scale: 0.1, unit: "K", precision: 1, state_class: measurement}
+    - {id: kuehlen_geblaese_soll, name: "Kühlen Gebläse Solltemperatur", name_en: "Cooling fan set temperature", register: input, address: 525, type: int16, scale: 0.1, unit: "K", precision: 1, state_class: measurement}
+    - {id: kuehlen_flaeche_ist, name: "Kühlen Fläche Isttemperatur", name_en: "Cooling area actual temperature", register: input, address: 526, type: int16, scale: 0.1, unit: "K", precision: 1, state_class: measurement}
+    - {id: kuehlen_flaeche_soll, name: "Kühlen Fläche Solltemperatur", name_en: "Cooling area set temperature", register: input, address: 527, type: int16, scale: 0.1, unit: "K", precision: 1, state_class: measurement}
+    - {id: solar_kollektor, name: "Solar Kollektortemperatur", name_en: "Solar collector temperature", register: input, address: 528, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: solar_speicher, name: "Solar Speichertemperatur", name_en: "Solar cylinder temperature", register: input, address: 529, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: solar_laufzeit, name: "Solar Laufzeit", name_en: "Solar runtime", register: input, address: 530, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+    - {id: extern_ist, name: "Wärmeerzeuger extern Isttemperatur", name_en: "External heat source actual temperature", register: input, address: 531, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: extern_soll, name: "Wärmeerzeuger extern Solltemperatur", name_en: "External heat source set temperature", register: input, address: 532, type: int16, scale: 0.1, unit: "K", precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: einsatzgrenze_hzg, name: "Einsatzgrenze Heizung (untere Grenze)", name_en: "Application limit heating (lower limit)", register: input, address: 533, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: einsatzgrenze_ww, name: "Einsatzgrenze Warmwasser (untere Grenze)", name_en: "Application limit DHW (lower limit)", register: input, address: 534, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: extern_laufzeit, name: "Laufzeit (Adresse 535)", name_en: "Runtime (address 535)", register: input, address: 535, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+    - {id: quellentemperatur, name: "Quellentemperatur", name_en: "Source temperature", register: input, address: 536, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: quellentemperatur_min, name: "Quellentemperatur min.", name_en: "Minimum source temperature", register: input, address: 537, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement}
+    - {id: quellendruck, name: "Quellendruck", name_en: "Source pressure", register: input, address: 538, type: int16, scale: 0.01, unit: "bar", device_class: pressure, precision: 2, state_class: measurement}
+    - {id: heissgastemperatur, name: "Heißgastemperatur", name_en: "Hot gas temperature", register: input, address: 539, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: hochdruck, name: "Druck Hochdruck", name_en: "High pressure", register: input, address: 540, type: int16, scale: 0.1, unit: "bar", device_class: pressure, precision: 1, state_class: measurement, enabled_by_default: false}
+    - {id: niederdruck, name: "Druck Niederdruck", name_en: "Low pressure", register: input, address: 541, type: int16, scale: 0.1, unit: "bar", device_class: pressure, precision: 1, state_class: measurement, enabled_by_default: false}
+
+    # --- Block 2: Systemparameter (Holding-Register, hier nur lesend) ----------
+    - id: betriebsart
+      name: Betriebsart
+      name_en: Operating mode
+      register: holding
+      address: 1501
+      type: uint16
+      poll: slow
+      options: {0: Notbetrieb, 1: Bereitschaftsbetrieb, 2: Programmbetrieb, 3: Komfortbetrieb,
+                4: ECO-Betrieb, 5: Warmwasserbetrieb}
+    - {id: hk1_komfort, name: "Komforttemperatur HK 1", name_en: "Comfort temperature HC 1", register: holding, address: 1502, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: hk1_eco, name: "ECO-Temperatur HK 1", name_en: "ECO temperature HC 1", register: holding, address: 1503, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: hk1_steigung, name: "Steigung Heizkurve HK 1", name_en: "Heating curve rise HC 1", register: holding, address: 1504, type: int16, scale: 0.01, precision: 2, poll: slow, entity_category: diagnostic}
+    - {id: hk2_komfort, name: "Komforttemperatur HK 2", name_en: "Comfort temperature HC 2", register: holding, address: 1505, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: hk2_eco, name: "ECO-Temperatur HK 2", name_en: "ECO temperature HC 2", register: holding, address: 1506, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: hk2_steigung, name: "Steigung Heizkurve HK 2", name_en: "Heating curve rise HC 2", register: holding, address: 1507, type: int16, scale: 0.01, precision: 2, poll: slow, entity_category: diagnostic}
+    - {id: festwertbetrieb, name: "Festwertbetrieb", name_en: "Fixed value operation", register: holding, address: 1508, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: bivalenz_hzg, name: "Bivalenztemperatur Heizung", name_en: "Dual mode temperature heating", register: holding, address: 1509, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: ww_komfort, name: "Warmwasser Komforttemperatur", name_en: "DHW comfort temperature", register: holding, address: 1510, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: ww_eco, name: "Warmwasser ECO-Temperatur", name_en: "DHW ECO temperature", register: holding, address: 1511, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: ww_stufen, name: "Warmwasserstufen", name_en: "DHW stages", register: holding, address: 1512, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: bivalenz_ww, name: "Bivalenztemperatur Warmwasser", name_en: "Dual mode temperature DHW", register: holding, address: 1513, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: flaechenkuehlung_vorlauf_soll, name: "Flächenkühlung Vorlaufsolltemperatur", name_en: "Area cooling set flow temperature", register: holding, address: 1514, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: flaechenkuehlung_hysterese, name: "Flächenkühlung Hysterese Vorlauftemperatur", name_en: "Area cooling flow temperature hysteresis", register: holding, address: 1515, type: int16, scale: 0.1, unit: "K", precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: flaechenkuehlung_raum_soll, name: "Flächenkühlung Raumsolltemperatur", name_en: "Area cooling set room temperature", register: holding, address: 1516, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: geblaesekuehlung_vorlauf_soll, name: "Gebläsekühlung Vorlaufsolltemperatur", name_en: "Fan cooling set flow temperature", register: holding, address: 1517, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: geblaesekuehlung_hysterese, name: "Gebläsekühlung Hysterese Vorlauftemperatur", name_en: "Fan cooling flow temperature hysteresis", register: holding, address: 1518, type: int16, scale: 0.1, unit: "K", precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: geblaesekuehlung_raum_soll, name: "Gebläsekühlung Raumsolltemperatur", name_en: "Fan cooling set room temperature", register: holding, address: 1519, type: int16, scale: 0.1, unit: "°C", device_class: temperature, precision: 1, poll: slow, entity_category: diagnostic}
+
+    # --- Block 3: Systemstatus (Input-Register) --------------------------------
+    - id: betriebsstatus
+      name: Betriebsstatus
+      name_en: Operating status
+      register: input
+      address: 2501
+      type: bitfield
+      bits:
+        0: {id: status_hk1_pumpe, name: HK 1 Pumpe, name_en: HC 1 pump, device_class: running}
+        1: {id: status_hk2_pumpe, name: HK 2 Pumpe, name_en: HC 2 pump, device_class: running}
+        2: {id: status_aufheizprogramm, name: Aufheizprogramm, name_en: Heat-up program}
+        3: {id: status_nhz, name: NHZ-Stufen in Betrieb, name_en: Booster heater stages running, device_class: running}
+        4: {id: status_heizbetrieb, name: WP im Heizbetrieb, name_en: HP in heating mode}
+        5: {id: status_warmwasserbetrieb, name: WP im Warmwasserbetrieb, name_en: HP in DHW mode}
+        6: {id: status_verdichter, name: Verdichter in Betrieb, name_en: Compressor running, device_class: running}
+        7: {id: status_sommerbetrieb, name: Sommerbetrieb aktiv, name_en: Summer mode active}
+        8: {id: status_kuehlbetrieb, name: Kühlbetrieb aktiv, name_en: Cooling mode active}
+        9: {id: status_abtauen, name: Min. eine IWS im Abtaubetrieb, name_en: At least one IWS defrosting}
+        10: {id: status_silentmode1, name: Silentmode 1 aktiv, name_en: Silent mode 1 active}
+        11: {id: status_silentmode2, name: Silentmode 2 aktiv (WP aus), name_en: Silent mode 2 active (HP off)}
+    - id: evu_status
+      name: EVU-Status
+      name_en: Power-OFF status
+      register: input
+      address: 2502
+      type: bitfield
+      bits:
+        0: {id: evu_freigabe, name: EVU-Freigabe, name_en: Power-OFF enable}
+    - id: betriebsstatus_kaskade
+      name: Betriebsstatus Verdichter und Pumpen
+      name_en: Operating status compressors and pumps
+      register: input
+      address: 2503
+      type: bitfield
+      enabled_by_default: false
+      bits:
+        0: {id: verdichter_1, name: Verdichter 1, name_en: Compressor 1, device_class: running}
+        1: {id: verdichter_2, name: Verdichter 2, name_en: Compressor 2, device_class: running}
+        2: {id: verdichter_3, name: Verdichter 3, name_en: Compressor 3, device_class: running}
+        3: {id: verdichter_4, name: Verdichter 4, name_en: Compressor 4, device_class: running}
+        4: {id: verdichter_5, name: Verdichter 5, name_en: Compressor 5, device_class: running}
+        5: {id: verdichter_6, name: Verdichter 6, name_en: Compressor 6, device_class: running}
+        6: {id: pufferladepumpe_1, name: Pufferladepumpe 1, name_en: Buffer charging pump 1, device_class: running}
+        7: {id: pufferladepumpe_2, name: Pufferladepumpe 2, name_en: Buffer charging pump 2, device_class: running}
+        8: {id: pufferladepumpe_3, name: Pufferladepumpe 3, name_en: Buffer charging pump 3, device_class: running}
+        9: {id: pufferladepumpe_4, name: Pufferladepumpe 4, name_en: Buffer charging pump 4, device_class: running}
+        10: {id: pufferladepumpe_5, name: Pufferladepumpe 5, name_en: Buffer charging pump 5, device_class: running}
+        11: {id: pufferladepumpe_6, name: Pufferladepumpe 6, name_en: Buffer charging pump 6, device_class: running}
+        12: {id: nhz_1, name: NHZ 1, name_en: Booster heater 1, device_class: running}
+        13: {id: nhz_2, name: NHZ 2, name_en: Booster heater 2, device_class: running}
+    - {id: fehlerstatus, name: Fehlerstatus, name_en: Fault status, register: input, address: 2504, type: uint16,
+       options: {0: Kein Fehler, 1: Fehler}, entity_category: diagnostic}
+    - {id: bus_status, name: Bus-Status, name_en: Bus status, register: input, address: 2505, type: int16,
+       options: {0: Status OK, -1: Status Error, -2: Error passive, -3: Bus off, -4: Physical error},
+       entity_category: diagnostic}
+
+    # --- Block 4: Energetische Daten (Input-Register), alle Wärmepumpen --------
+    - {id: waerme_heizen_tag, name: "Wärmemenge Heizen Tag", name_en: "Heat quantity heating today", register: input, address: 3501,
+       type: uint16, unit: "kWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: waerme_heizen_summe_kwh, name: "Wärmemenge Heizen Summe (kWh-Teil)", name_en: "Heat quantity heating total (kWh part)", register: input,
+       address: 3502, type: uint16, unit: "kWh", device_class: energy, poll: slow}
+    - {id: waerme_heizen_summe_mwh, name: "Wärmemenge Heizen Summe (MWh-Teil)", name_en: "Heat quantity heating total (MWh part)", register: input,
+       address: 3503, type: uint16, unit: "MWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: waerme_ww_tag, name: "Wärmemenge Warmwasser Tag", name_en: "Heat quantity DHW today", register: input, address: 3504,
+       type: uint16, unit: "kWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: waerme_ww_summe_kwh, name: "Wärmemenge Warmwasser Summe (kWh-Teil)", name_en: "Heat quantity DHW total (kWh part)", register: input,
+       address: 3505, type: uint16, unit: "kWh", device_class: energy, poll: slow}
+    - {id: waerme_ww_summe_mwh, name: "Wärmemenge Warmwasser Summe (MWh-Teil)", name_en: "Heat quantity DHW total (MWh part)", register: input,
+       address: 3506, type: uint16, unit: "MWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: waerme_nhz_heizen_summe_kwh, name: "Wärmemenge NHZ Heizen Summe (kWh-Teil)", name_en: "Heat quantity booster heater heating total (kWh part)", register: input,
+       address: 3507, type: uint16, unit: "kWh", device_class: energy, poll: slow}
+    - {id: waerme_nhz_heizen_summe_mwh, name: "Wärmemenge NHZ Heizen Summe (MWh-Teil)", name_en: "Heat quantity booster heater heating total (MWh part)", register: input,
+       address: 3508, type: uint16, unit: "MWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: waerme_nhz_ww_summe_kwh, name: "Wärmemenge NHZ Warmwasser Summe (kWh-Teil)", name_en: "Heat quantity booster heater DHW total (kWh part)", register: input,
+       address: 3509, type: uint16, unit: "kWh", device_class: energy, poll: slow}
+    - {id: waerme_nhz_ww_summe_mwh, name: "Wärmemenge NHZ Warmwasser Summe (MWh-Teil)", name_en: "Heat quantity booster heater DHW total (MWh part)", register: input,
+       address: 3510, type: uint16, unit: "MWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: strom_heizen_tag, name: "Leistungsaufnahme Heizen Tag", name_en: "Power consumption heating today", register: input, address: 3511,
+       type: uint16, unit: "kWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: strom_heizen_summe_kwh, name: "Leistungsaufnahme Heizen Summe (kWh-Teil)", name_en: "Power consumption heating total (kWh part)", register: input,
+       address: 3512, type: uint16, unit: "kWh", device_class: energy, poll: slow}
+    - {id: strom_heizen_summe_mwh, name: "Leistungsaufnahme Heizen Summe (MWh-Teil)", name_en: "Power consumption heating total (MWh part)", register: input,
+       address: 3513, type: uint16, unit: "MWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: strom_ww_tag, name: "Leistungsaufnahme Warmwasser Tag", name_en: "Power consumption DHW today", register: input, address: 3514,
+       type: uint16, unit: "kWh", device_class: energy, state_class: total_increasing, poll: slow}
+    - {id: strom_ww_summe_kwh, name: "Leistungsaufnahme Warmwasser Summe (kWh-Teil)", name_en: "Power consumption DHW total (kWh part)", register: input,
+       address: 3515, type: uint16, unit: "kWh", device_class: energy, poll: slow}
+    - {id: strom_ww_summe_mwh, name: "Leistungsaufnahme Warmwasser Summe (MWh-Teil)", name_en: "Power consumption DHW total (MWh part)", register: input,
+       address: 3516, type: uint16, unit: "MWh", device_class: energy, state_class: total_increasing, poll: slow}
+    # Laufzeiten: laut Tabelle nur bei einem der beiden Regler vorhanden
+    - {id: laufzeit_vd_heizen, name: "Laufzeit Verdichter Heizen", name_en: "Compressor runtime heating", register: input, address: 3517, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+    - {id: laufzeit_vd_ww, name: "Laufzeit Verdichter Warmwasser", name_en: "Compressor runtime DHW", register: input, address: 3518, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+    - {id: laufzeit_vd_kuehlen, name: "Laufzeit Verdichter Kühlen", name_en: "Compressor runtime cooling", register: input, address: 3519, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+    - {id: laufzeit_nhz1, name: "Laufzeit NHZ 1", name_en: "Booster heater 1 runtime", register: input, address: 3520, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+    - {id: laufzeit_nhz2, name: "Laufzeit NHZ 2", name_en: "Booster heater 2 runtime", register: input, address: 3521, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+    - {id: laufzeit_nhz12, name: "Laufzeit NHZ 1/2", name_en: "Booster heater 1/2 runtime", register: input, address: 3522, type: uint16, unit: "h", device_class: duration, precision: 0, state_class: total_increasing, poll: slow, enabled_by_default: false}
+
+    # --- Block 5/6: Energiemanagement (SG Ready), hier nur lesend --------------
+    - {id: sg_ready_funktion, name: SG Ready Funktion, name_en: SG Ready function, register: holding, address: 4001,
+       type: uint16, options: {0: Aus, 1: Ein}, poll: slow}
+    - {id: sg_ready_eingang_1, name: SG Ready Eingang 1, name_en: SG Ready input 1, register: holding, address: 4002,
+       type: uint16, options: {0: Unbeschaltet, 1: Geschaltet}}
+    - {id: sg_ready_eingang_2, name: SG Ready Eingang 2, name_en: SG Ready input 2, register: holding, address: 4003,
+       type: uint16, options: {0: Unbeschaltet, 1: Geschaltet}}
+    - id: sg_ready_betriebszustand
+      name: SG Ready Betriebszustand
+      name_en: SG Ready operating state
+      register: input
+      address: 5001
+      type: uint16
+      options: {1: "1 – Sperre (nur Frostschutz)", 2: "2 – Normalbetrieb", 3: "3 – Forcierter Betrieb",
+                4: "4 – Maximalwerte"}

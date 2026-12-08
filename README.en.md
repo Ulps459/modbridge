@@ -112,6 +112,8 @@ The button adds the repository with one click. By hand:
 | `fronius_smart_meter` | Fronius Smart Meter behind a GEN24 | SunSpec (float), unit ID 200, not verified on a device; read-only |
 | `mennekes_ecu` | MENNEKES AMTRON Professional / Charge Control (Bender CC612/CC613) | specification rev. 1.07, not verified on a device; 1 writable point |
 | `komfovent_c6` | Komfovent C6 / C6M | manufacturer manual, not verified on a device; read-only |
+| `stiebel_eltron_wpm3` | Stiebel Eltron / Tecalor heat pump with WPM 3 / WPM 3i (ISG web) | Modbus TCP/IP software documentation, not verified on a device; read-only |
+| `sma_sunspec` | SMA Sunny Tripower (three-phase) | SunSpec, unit ID 126, not verified on a device; read-only |
 
 ## Development
 

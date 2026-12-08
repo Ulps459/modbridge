@@ -1,0 +1,122 @@
+# ============================================================================
+#  SMA Sunny Tripower (dreiphasig) – über SunSpec Modbus, NUR LESEND
+#
+#  Quelle: SMA „Technical Information – SUNSPEC MODBUS – Sunny Boy / Sunny
+#          Tripower / Sunny Highpower“ (SunSpecModbus-TI-en-11, Version 1.1)
+#          und „SMA and SunSpec Modbus Interface“
+#          (SMA-Modbus-general-TI-en-10), beide von files.sma.de.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Weboberfläche des
+#  Wechselrichters bzw. dem Sunny Portal vergleichen.
+#
+#  Die Unterlage gilt für: Sunny Tripower 3.0–6.0 (STPx.0-3AV-40), 8.0/10.0
+#  (STP8.0/10.0-3AV-40), Sunny Tripower CORE1 (STP 50-41), Sunny Highpower
+#  PEAK3 sowie Sunny Boy 3.0–6.0 (SBx.x-1AV-41, einphasig – siehe unten).
+#
+#    - Modbus ist ab Werk AUS. Einschalten über den Installationsassistenten
+#      des Wechselrichters (Netzwerkkonfiguration → Modbus). Port 502.
+#      Nach dem Zurücksetzen auf Werkseinstellung ist Modbus wieder aus.
+#    - Unit-ID: SunSpec nutzt die im SMA-Profil eingestellte Unit-ID + 123.
+#      Ab Werk ist das 3 + 123 = **126**. Wurde die SMA-Unit-ID geändert, die
+#      Unit-ID am Gerät in modbridge entsprechend anpassen.
+#    - modbridge sucht die SunSpec-Modelle selbst (ab Register 40001 =
+#      Protokolladresse 40000) und rechnet die Skalierungsfaktoren laufend
+#      ein. Der Wechselrichter meldet nur Modelle, die er hat; Punkte, deren
+#      Modell fehlt, werden beim Start gemeldet und übersprungen.
+#    - Dreiphasige Geräte melden Modell 103. Einphasige Geräte (Sunny Boy)
+#      melden Modell 101 – dann im eigenen Profil die Modellnummer 103 durch
+#      101 ersetzen und die Punkte für L2/L3 entfernen; die Feldnamen sind
+#      gleich.
+#    - Modell 160 (DC-Eingänge) hat je Eingang einen Block: Block 1 = erster
+#      Eingang, Block 2 = zweiter Eingang. Hat das Gerät nur einen Eingang,
+#      werden die Punkte des zweiten beim Start gemeldet und übersprungen.
+#    - Im SunSpec-Profil 2.0 empfiehlt SMA künftig die Modelle der
+#      700er-Reihe (701, 714); die hier genutzte 100er-Reihe bleibt laut
+#      Unterlage nutzbar. Speicher (Modell 124) wird im Profil 2.0 nicht mehr
+#      angeboten und fehlt hier.
+#
+#  Nicht enthalten:
+#    - Jede Steuerung (Wirk-/Blindleistungsvorgaben, Modell 123) –
+#      SunSpec-Punkte sind in modbridge nur lesbar. SMA warnt außerdem:
+#      zyklisches Ändern von Geräteparametern zerstört den Flash-Speicher.
+#    - Das SMA-eigene Modbus-Profil (Unit-ID 3, Register ab 30001): die
+#      Registerliste ist je Gerät verschieden.
+# ============================================================================
+profile:
+  id: sma_sunspec
+  manufacturer: SMA
+  model: Sunny Tripower (SunSpec, dreiphasig)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 126
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Modell 1: Common -------------------------------------------------
+    - {id: hersteller, name: Hersteller, name_en: Manufacturer, register: holding, sunspec_model: 1, field: Mn, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
+    - {id: firmware, name: Firmware, name_en: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
+
+    # --- Modell 103: Wechselrichter dreiphasig (Ganzzahl + Skalierung) -----
+    - {id: ac_leistung, name: AC-Leistung, name_en: AC power, register: holding, sunspec_model: 103, field: W,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: ac_strom, name: AC-Strom gesamt, name_en: Total AC current, register: holding, sunspec_model: 103, field: A,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, sunspec_model: 103, field: AphA,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, sunspec_model: 103, field: AphB,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, sunspec_model: 103, field: AphC,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, sunspec_model: 103, field: PhVphA,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, sunspec_model: 103, field: PhVphB,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, sunspec_model: 103, field: PhVphC,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: frequenz, name: Netzfrequenz, name_en: Grid frequency, register: holding, sunspec_model: 103, field: Hz,
+       device_class: frequency, state_class: measurement, precision: 2}
+    - {id: scheinleistung, name: Scheinleistung, name_en: Apparent power, register: holding, sunspec_model: 103, field: VA,
+       device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: blindleistung, name: Blindleistung, name_en: Reactive power, register: holding, sunspec_model: 103, field: VAr,
+       device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: holding, sunspec_model: 103, field: PF,
+       state_class: measurement, precision: 2}
+    - {id: energie_gesamt, name: Erzeugte Energie gesamt, name_en: Total energy produced, register: holding, sunspec_model: 103,
+       field: WH, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: dc_leistung, name: DC-Leistung gesamt, name_en: Total DC power, register: holding, sunspec_model: 103, field: DCW,
+       device_class: power, state_class: measurement, precision: 0}
+    - {id: temperatur_gehaeuse, name: Gerätetemperatur, name_en: Device temperature, register: holding, sunspec_model: 103,
+       field: TmpCab, device_class: temperature, state_class: measurement, precision: 1,
+       entity_category: diagnostic}
+    - id: betriebszustand
+      name: Betriebszustand
+      name_en: Operating state
+      register: holding
+      sunspec_model: 103
+      field: St
+      options: {1: Aus, 2: Auto-Abschaltung, 3: Startet, 4: Normalbetrieb, 5: Leistungsreduktion,
+                6: Schaltet ab, 7: Fehler, 8: Standby}
+
+    # --- Modell 120: Leistungsschild --------------------------------------
+    - {id: nennleistung, name: Nennleistung, name_en: Rated power, register: holding, sunspec_model: 120, field: WRtg,
+       device_class: power, poll: slow}
+
+    # --- Modell 160: DC-Eingänge (ein Block je Eingang) -------------------
+    - {id: dc1_leistung, name: DC-Eingang 1 Leistung, name_en: DC input 1 power, register: holding, sunspec_model: 160,
+       sunspec_index: 1, field: DCW, device_class: power, state_class: measurement, precision: 0}
+    - {id: dc1_spannung, name: DC-Eingang 1 Spannung, name_en: DC input 1 voltage, register: holding, sunspec_model: 160,
+       sunspec_index: 1, field: DCV, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: dc1_strom, name: DC-Eingang 1 Strom, name_en: DC input 1 current, register: holding, sunspec_model: 160,
+       sunspec_index: 1, field: DCA, device_class: current, state_class: measurement, precision: 2}
+    - {id: dc2_leistung, name: DC-Eingang 2 Leistung, name_en: DC input 2 power, register: holding, sunspec_model: 160,
+       sunspec_index: 2, field: DCW, device_class: power, state_class: measurement, precision: 0}
+    - {id: dc2_spannung, name: DC-Eingang 2 Spannung, name_en: DC input 2 voltage, register: holding, sunspec_model: 160,
+       sunspec_index: 2, field: DCV, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: dc2_strom, name: DC-Eingang 2 Strom, name_en: DC input 2 current, register: holding, sunspec_model: 160,
+       sunspec_index: 2, field: DCA, device_class: current, state_class: measurement, precision: 2}

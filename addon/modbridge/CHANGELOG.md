@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.13.3
+
+- Neues Profil `stiebel_eltron_wpm3`: Stiebel Eltron / Tecalor Wärmepumpen mit WPM 3 / WPM 3i
+  über das ISG web (Temperaturen, Drücke, Betriebsstatus, Wärmemengen, Leistungsaufnahme,
+  SG Ready). Nur lesend; aus der Software-Dokumentation des Herstellers, nicht am Gerät
+  geprüft. Hinweise zur Zählweise der Adressen stehen im Kopf der Profildatei.
+- Neues Profil `sma_sunspec`: SMA Sunny Tripower über SunSpec (Unit-ID 126), mit Netzwerten,
+  Energie und zwei DC-Eingängen. Nur lesend, nicht am Gerät geprüft.
+
 ## 0.13.2
 
 - Home Assistant lädt jetzt fertige Images von GitHub (amd64, aarch64), statt das Image

@@ -206,6 +206,8 @@ zuerst nur lesend betreiben und die Werte mit der Anzeige am Gerät vergleichen.
 | `fronius_smart_meter` | Fronius Smart Meter am GEN24 | SunSpec (float), Unit-ID 200, nicht am Gerät geprüft; nur lesbar |
 | `mennekes_ecu` | MENNEKES AMTRON Professional / Charge Control (Bender CC612/CC613) | Spezifikation Rev. 1.07, nicht am Gerät geprüft; 1 Punkt schreibbar |
 | `komfovent_c6` | Komfovent C6 / C6M | Herstelleranleitung, nicht am Gerät geprüft; nur lesbar |
+| `stiebel_eltron_wpm3` | Stiebel Eltron / Tecalor Wärmepumpe mit WPM 3 / WPM 3i (ISG web) | Software-Dokumentation Modbus TCP/IP, nicht am Gerät geprüft; nur lesbar |
+| `sma_sunspec` | SMA Sunny Tripower (dreiphasig) | SunSpec, Unit-ID 126, nicht am Gerät geprüft; nur lesbar |
 
 Jedes andere Modbus-TCP-Gerät lässt sich über **Import** (Registerliste des Herstellers)
 oder von Hand auf der Geräteseite einrichten. SunSpec-Geräte erkennt der Scanner selbst.
