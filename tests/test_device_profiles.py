@@ -486,3 +486,42 @@ def test_sma_sunspec_profile_uses_unit_126_and_the_integer_models():
     resolved, _, problems = resolve_profile(p, one_input)
     assert len(problems) == 3 and all("Block" in x for x in problems)
     assert "dc1_leistung" in {pt.id for pt in resolved.points}
+
+
+# --- SolarEdge (SunSpec) ---------------------------------------------------------
+
+
+def test_solaredge_sunspec_profile_resolves_inverter_and_first_meter():
+    from modbridge.modbus.sunspec import FoundModel, SunSpecMap, check_profile, resolve_profile
+
+    p = _load("solaredge_sunspec")
+    assert (p.defaults.port, p.defaults.unit_id) == (1502, 1)  # SetApp default port
+    assert check_profile(p) == []
+    assert {pt.sunspec_model for pt in p.points} == {1, 103, 203}
+    assert all(pt.is_sunspec and pt.access == "r" for pt in p.points)
+
+    # block addresses of the technical note (protocol addresses, base 0)
+    with_meter = SunSpecMap(
+        40000,
+        [
+            FoundModel(1, 40002, 65),
+            FoundModel(103, 40069, 50),
+            FoundModel(1, 40121, 65),
+            FoundModel(203, 40188, 105),
+        ],
+    )
+    resolved, _, problems = resolve_profile(p, with_meter)
+    assert problems == []
+    pts = {pt.id: pt for pt in resolved.points}
+    assert pts["ac_leistung"].address == 40083  # I_AC_Power
+    assert pts["energie_gesamt"].address == 40093  # I_AC_Energy_WH
+    assert pts["temperatur_kuehlkoerper"].address == 40103  # I_Temp_Sink
+    assert pts["betriebszustand"].address == 40107  # I_Status
+    assert pts["seriennummer"].address < 40069  # the inverter's common block, not the meter's
+    assert pts["zaehler_leistung"].address == 40206  # M_AC_Power
+    assert pts["zaehler_energie_export"].address == 40226  # M_Exported
+    assert pts["zaehler_energie_import"].address == 40234  # M_Imported
+
+    resolved, _, problems = resolve_profile(p, SunSpecMap(40000, with_meter.models[:2]))
+    assert len(problems) == 9 and all("203" in x for x in problems)
+    assert "ac_leistung" in {pt.id for pt in resolved.points}

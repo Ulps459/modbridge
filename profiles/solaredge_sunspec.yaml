@@ -1,0 +1,137 @@
+# ============================================================================
+#  SolarEdge Wechselrichter (dreiphasig) mit optionalem Zähler – über
+#  SunSpec, NUR LESEND
+#
+#  Quelle: SolarEdge „Technical Note – SolarEdge Inverters – SunSpec Logging“,
+#          Version 3.3 (Oktober 2026), von knowledge-center.solaredge.com.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Anzeige in SetApp
+#  bzw. im Monitoring-Portal vergleichen.
+#
+#    - Modbus TCP ist ab Werk AUS und geht nur über LAN (kein WLAN).
+#      Einschalten in SetApp: Site Communication → Modbus TCP → Enable.
+#    - Port: bei Geräten mit SetApp ab Werk **1502** (hier eingetragen), bei
+#      Geräten mit Display (LCD) ab Werk 502. Am Gerät in modbridge anpassen,
+#      wenn der Wechselrichter einen anderen Port nutzt.
+#    - Unit-ID (Device ID) des Wechselrichters am Netzwerk ist ab Werk 1.
+#    - Der Wechselrichter erlaubt nur EINE Modbus-TCP-Verbindung gleichzeitig.
+#      Greift schon ein anderes System zu (z. B. Wallbox, Energiemanager),
+#      bekommt modbridge keine Verbindung. Abhilfe: das andere System über
+#      den nur lesenden Modbus-Proxy von modbridge anbinden.
+#    - Ohne Anfrage trennt der Wechselrichter die Verbindung nach 2 Minuten;
+#      modbridge fragt häufiger ab.
+#    - modbridge sucht die SunSpec-Modelle selbst (ab Register 40001 =
+#      Protokolladresse 40000) und rechnet die Skalierungsfaktoren laufend
+#      ein. Punkte, deren Modell im Gerät fehlt, werden beim Start gemeldet
+#      und übersprungen.
+#    - Dreiphasige Geräte melden Modell 103. Einphasige Geräte melden Modell
+#      101 – dann im eigenen Profil die Modellnummer 103 durch 101 ersetzen
+#      und die Punkte für L2/L3 entfernen; die Feldnamen sind gleich.
+#    - Spannungen L1–N/L2–N/L3–N: Die Unterlage kennzeichnet diese Felder als
+#      „nur bei Split-Phase-Netzen unterstützt“. Sie sind deshalb in Home
+#      Assistant zunächst ausgeschaltet; die verketteten Spannungen
+#      (L1–L2 usw.) sind ohne Einschränkung dokumentiert.
+#    - Zähler (Modell 203, dreiphasig mit Neutralleiter): nur vorhanden, wenn
+#      am Wechselrichter ein Zähler angeschlossen und aktiviert ist. Bei
+#      mehreren Zählern liest dieses Profil den ersten. Einphasige Zähler
+#      melden Modell 201 – dann die Modellnummer im eigenen Profil ersetzen.
+#      Vorzeichen der Zählerleistung laut Unterlage nach IEEE 1459-2000;
+#      welche Richtung Bezug bzw. Einspeisung ist, am Gerät prüfen.
+#
+#  Nicht enthalten:
+#    - Jede Steuerung (Leistungsbegrenzung, Speicher) – SunSpec-Punkte sind
+#      in modbridge nur lesbar.
+#    - Modell 160 (Einheiten bei Synergy-Wechselrichtern) und Batteriewerte.
+# ============================================================================
+profile:
+  id: solaredge_sunspec
+  manufacturer: SolarEdge
+  model: Wechselrichter dreiphasig mit Zähler (SunSpec)
+  version: 1
+  defaults:
+    port: 1502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 5
+
+  points:
+    # --- Modell 1: Common -------------------------------------------------
+    - {id: hersteller, name: Hersteller, name_en: Manufacturer, register: holding, sunspec_model: 1, field: Mn, poll: slow, entity_category: diagnostic}
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: holding, sunspec_model: 1, field: Md, poll: slow, entity_category: diagnostic}
+    - {id: firmware, name: Firmware, name_en: Firmware, register: holding, sunspec_model: 1, field: Vr, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, sunspec_model: 1, field: SN, poll: slow, entity_category: diagnostic, device_info: serial_number}
+
+    # --- Modell 103: Wechselrichter dreiphasig (Ganzzahl + Skalierung) -----
+    - {id: ac_leistung, name: AC-Leistung, name_en: AC power, register: holding, sunspec_model: 103, field: W,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: ac_strom, name: AC-Strom gesamt, name_en: Total AC current, register: holding, sunspec_model: 103, field: A,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, sunspec_model: 103, field: AphA,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, sunspec_model: 103, field: AphB,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, sunspec_model: 103, field: AphC,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: spannung_l1_l2, name: Spannung L1–L2, name_en: Voltage L1–L2, register: holding, sunspec_model: 103, field: PPVphAB,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2_l3, name: Spannung L2–L3, name_en: Voltage L2–L3, register: holding, sunspec_model: 103, field: PPVphBC,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3_l1, name: Spannung L3–L1, name_en: Voltage L3–L1, register: holding, sunspec_model: 103, field: PPVphCA,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l1, name: Spannung L1–N, name_en: Voltage L1–N, register: holding, sunspec_model: 103, field: PhVphA,
+       device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: spannung_l2, name: Spannung L2–N, name_en: Voltage L2–N, register: holding, sunspec_model: 103, field: PhVphB,
+       device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: spannung_l3, name: Spannung L3–N, name_en: Voltage L3–N, register: holding, sunspec_model: 103, field: PhVphC,
+       device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: frequenz, name: Netzfrequenz, name_en: Grid frequency, register: holding, sunspec_model: 103, field: Hz,
+       device_class: frequency, state_class: measurement, precision: 2}
+    - {id: scheinleistung, name: Scheinleistung, name_en: Apparent power, register: holding, sunspec_model: 103, field: VA,
+       device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: blindleistung, name: Blindleistung, name_en: Reactive power, register: holding, sunspec_model: 103, field: VAr,
+       device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: holding, sunspec_model: 103, field: PF,
+       unit: "%", state_class: measurement, precision: 1}
+    - {id: energie_gesamt, name: Erzeugte Energie gesamt, name_en: Total energy produced, register: holding, sunspec_model: 103,
+       field: WH, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: dc_strom, name: DC-Strom, name_en: DC current, register: holding, sunspec_model: 103, field: DCA,
+       device_class: current, state_class: measurement, precision: 2}
+    - {id: dc_spannung, name: DC-Spannung, name_en: DC voltage, register: holding, sunspec_model: 103, field: DCV,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: dc_leistung, name: DC-Leistung, name_en: DC power, register: holding, sunspec_model: 103, field: DCW,
+       device_class: power, state_class: measurement, precision: 0}
+    - {id: temperatur_kuehlkoerper, name: Kühlkörpertemperatur, name_en: Heat sink temperature, register: holding,
+       sunspec_model: 103, field: TmpSnk, device_class: temperature, state_class: measurement, precision: 1,
+       entity_category: diagnostic}
+    - id: betriebszustand
+      name: Betriebszustand
+      name_en: Operating state
+      register: holding
+      sunspec_model: 103
+      field: St
+      options: {1: Aus, 2: Nachtmodus, 3: Startet, 4: Einspeisebetrieb, 5: Leistungsreduktion,
+                6: Schaltet ab, 7: Fehler, 8: Wartung/Einrichtung}
+
+    # --- Modell 203: Zähler dreiphasig (nur mit angeschlossenem Zähler) ----
+    - {id: zaehler_leistung, name: Zähler Leistung, name_en: Meter power, register: holding, sunspec_model: 203, field: W,
+       device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: zaehler_leistung_l1, name: Zähler Leistung L1, name_en: Meter power L1, register: holding, sunspec_model: 203, field: WphA,
+       device_class: power, state_class: measurement, precision: 0}
+    - {id: zaehler_leistung_l2, name: Zähler Leistung L2, name_en: Meter power L2, register: holding, sunspec_model: 203, field: WphB,
+       device_class: power, state_class: measurement, precision: 0}
+    - {id: zaehler_leistung_l3, name: Zähler Leistung L3, name_en: Meter power L3, register: holding, sunspec_model: 203, field: WphC,
+       device_class: power, state_class: measurement, precision: 0}
+    - {id: zaehler_spannung_l1, name: Zähler Spannung L1, name_en: Meter voltage L1, register: holding, sunspec_model: 203, field: PhVphA,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: zaehler_spannung_l2, name: Zähler Spannung L2, name_en: Meter voltage L2, register: holding, sunspec_model: 203, field: PhVphB,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: zaehler_spannung_l3, name: Zähler Spannung L3, name_en: Meter voltage L3, register: holding, sunspec_model: 203, field: PhVphC,
+       device_class: voltage, state_class: measurement, precision: 1}
+    - {id: zaehler_energie_export, name: Zähler Energie exportiert, name_en: Meter energy exported, register: holding,
+       sunspec_model: 203, field: TotWhExp, device_class: energy, state_class: total_increasing, poll: slow,
+       precision: 0}
+    - {id: zaehler_energie_import, name: Zähler Energie importiert, name_en: Meter energy imported, register: holding,
+       sunspec_model: 203, field: TotWhImp, device_class: energy, state_class: total_increasing, poll: slow,
+       precision: 0}

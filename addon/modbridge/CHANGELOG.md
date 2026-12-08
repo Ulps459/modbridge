@@ -8,6 +8,9 @@
   geprüft. Hinweise zur Zählweise der Adressen stehen im Kopf der Profildatei.
 - Neues Profil `sma_sunspec`: SMA Sunny Tripower über SunSpec (Unit-ID 126), mit Netzwerten,
   Energie und zwei DC-Eingängen. Nur lesend, nicht am Gerät geprüft.
+- Neues Profil `solaredge_sunspec`: SolarEdge Wechselrichter (dreiphasig) über SunSpec, Port 1502,
+  mit Netzwerten, Energie, DC-Werten und dem ersten angeschlossenen Zähler. Nur lesend, nicht
+  am Gerät geprüft. Der Wechselrichter erlaubt nur eine Modbus-TCP-Verbindung gleichzeitig.
 
 ## 0.13.2
 

@@ -114,6 +114,7 @@ The button adds the repository with one click. By hand:
 | `komfovent_c6` | Komfovent C6 / C6M | manufacturer manual, not verified on a device; read-only |
 | `stiebel_eltron_wpm3` | Stiebel Eltron / Tecalor heat pump with WPM 3 / WPM 3i (ISG web) | Modbus TCP/IP software documentation, not verified on a device; read-only |
 | `sma_sunspec` | SMA Sunny Tripower (three-phase) | SunSpec, unit ID 126, not verified on a device; read-only |
+| `solaredge_sunspec` | SolarEdge inverter (three-phase) with meter | SunSpec, port 1502, not verified on a device; read-only |
 
 ## Development
 

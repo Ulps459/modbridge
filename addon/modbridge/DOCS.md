@@ -208,6 +208,7 @@ zuerst nur lesend betreiben und die Werte mit der Anzeige am Gerät vergleichen.
 | `komfovent_c6` | Komfovent C6 / C6M | Herstelleranleitung, nicht am Gerät geprüft; nur lesbar |
 | `stiebel_eltron_wpm3` | Stiebel Eltron / Tecalor Wärmepumpe mit WPM 3 / WPM 3i (ISG web) | Software-Dokumentation Modbus TCP/IP, nicht am Gerät geprüft; nur lesbar |
 | `sma_sunspec` | SMA Sunny Tripower (dreiphasig) | SunSpec, Unit-ID 126, nicht am Gerät geprüft; nur lesbar |
+| `solaredge_sunspec` | SolarEdge Wechselrichter (dreiphasig) mit Zähler | SunSpec, Port 1502, nicht am Gerät geprüft; nur lesbar |
 
 Jedes andere Modbus-TCP-Gerät lässt sich über **Import** (Registerliste des Herstellers)
 oder von Hand auf der Geräteseite einrichten. SunSpec-Geräte erkennt der Scanner selbst.
