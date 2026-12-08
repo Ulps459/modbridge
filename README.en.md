@@ -71,8 +71,8 @@ The button adds the repository with one click. By hand:
 
 1. **Settings → Apps → Install app → ⋮ → Repositories** and add this repository:
    `https://github.com/Ulps459/modbridge`
-2. Select **modbridge** and **Install**. Home Assistant builds the image itself the first
-   time; this takes a few minutes.
+2. Select **modbridge** and **Install**. Home Assistant pulls the prebuilt
+   image (amd64 or aarch64) from GitHub.
 3. **Start**. The web interface appears in the sidebar.
 
 ## First steps
@@ -124,7 +124,14 @@ ruff check src tests
 pytest
 python -m modbridge.simulator --profile demo_heatpump
 python tools/build_app.py     # regenerate addon/modbridge/app after every change
+python tools/build_app.py --local   # test copy without `image:` in dist/local/modbridge
 ```
+
+Home Assistant pulls prebuilt images (`image:` in `addon/modbridge/config.yaml`). Every
+version there needs an image with the same number: push the tag `v<version>` together
+with the commit and wait for the **Images** workflow. To test on your own Home Assistant
+without GitHub, copy `dist/local/modbridge` to the `addons` share; the Supervisor then
+builds it from the Dockerfile.
 
 More detail (MQTT topics, write guard, proxy, Docker) is in the German [README](README.md)
 and in [addon/modbridge/DOCS.md](addon/modbridge/DOCS.md).

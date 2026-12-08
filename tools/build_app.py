@@ -1,13 +1,17 @@
-"""Prepare the Home Assistant app folder (addon/modbridge/) for building on HA.
+"""Prepare the Home Assistant app folder (addon/modbridge/).
 
-The Supervisor builds the image only from the app folder, so the source code and the
-device library are copied into addon/modbridge/app/ (git-ignored, regenerated on every
-run). Checks that the app version in config.yaml matches pyproject.toml.
+The image is built only from the app folder, so the source code and the device library
+are copied into addon/modbridge/app/ (regenerated on every run and checked in). Checks
+that the app version in config.yaml matches pyproject.toml.
 
     python tools/build_app.py              # prepare addon/modbridge/
+    python tools/build_app.py --local      # additionally create dist/local/modbridge/
     python tools/build_app.py --zip        # additionally create dist/modbridge-app-<ver>.zip
 
-Then copy the folder addon/modbridge to the HA share "addons" (local apps).
+addon/modbridge/config.yaml names prebuilt images (`image:`), so Home Assistant pulls
+them instead of building. For testing without GitHub, `--local` writes a copy without
+that line: copy dist/local/modbridge to the HA share "addons" and the Supervisor builds
+it from the Dockerfile.
 """
 
 from __future__ import annotations
@@ -91,6 +95,21 @@ def build(app_dir: Path = APP_DIR) -> dict[str, int]:
     return counts
 
 
+def make_local_copy(app_dir: Path = APP_DIR, out: Path | None = None) -> Path:
+    """Copy of the app folder without `image:`, so the Supervisor builds it itself."""
+    out = out or REPO / "dist" / "local" / "modbridge"
+    if out.exists():
+        shutil.rmtree(out)
+    _copy_tree(app_dir, out)
+    config = out / "config.yaml"
+    lines = config.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if not line.startswith("image:")]
+    if len(kept) != len(lines) - 1:
+        raise SystemExit(f"{app_dir / 'config.yaml'}: genau eine Zeile 'image:' erwartet")
+    config.write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
+    return out
+
+
 def make_zip(app_dir: Path = APP_DIR) -> Path:
     out = REPO / "dist" / f"modbridge-app-{app_version(app_dir)}.zip"
     out.parent.mkdir(exist_ok=True)
@@ -104,6 +123,11 @@ def make_zip(app_dir: Path = APP_DIR) -> Path:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="HA-App-Ordner vorbereiten")
     parser.add_argument("--zip", action="store_true", help="zusätzlich ZIP in dist/ erzeugen")
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="zusätzlich Testkopie ohne 'image:' in dist/local/modbridge erzeugen",
+    )
     args = parser.parse_args(argv)
     counts = build()
     print(
@@ -112,7 +136,14 @@ def main(argv: list[str] | None = None) -> None:
     )
     if args.zip:
         print(f"ZIP: {make_zip()}")
-    print("Nächster Schritt: Ordner addon/modbridge auf die HA-Freigabe 'addons' kopieren.")
+    if args.local:
+        print(f"Testkopie (baut Home Assistant selbst): {make_local_copy()}")
+        print("Nächster Schritt: diesen Ordner auf die HA-Freigabe 'addons' kopieren.")
+    else:
+        print(
+            "Zum Testen auf dem eigenen Home Assistant: mit --local eine Kopie ohne "
+            "'image:' erzeugen."
+        )
 
 
 if __name__ == "__main__":

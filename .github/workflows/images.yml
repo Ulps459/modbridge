@@ -4,11 +4,10 @@
 # Starts when a tag `v<version>` is pushed (the version must match
 # addon/modbridge/config.yaml) or by hand (Actions > Images > Run workflow).
 #
-# NOT active for users yet: Home Assistant keeps building the image itself as long as
-# addon/modbridge/config.yaml has no `image:` line. To switch to prebuilt images:
-#   1. run this workflow, make the packages "modbridge-amd64" and "modbridge-aarch64"
-#      public on GitHub,
-#   2. add `image: ghcr.io/<owner>/modbridge-{arch}` to addon/modbridge/config.yaml.
+# Active for users: addon/modbridge/config.yaml names these images (`image:`), so Home
+# Assistant pulls them instead of building. Every version in config.yaml on main needs
+# its image: push the tag together with the commit that raises the version. The
+# packages "modbridge-amd64" and "modbridge-aarch64" must stay public on GitHub.
 name: Images
 
 on:

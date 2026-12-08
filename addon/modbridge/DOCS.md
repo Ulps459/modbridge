@@ -29,15 +29,18 @@ MQTT-Integration denselben Broker nutzen.
 ## Installation über GitHub
 
 **Einstellungen → Apps → App installieren → ⋮ → Repositorys**, die Adresse des
-GitHub-Repositorys eintragen, dann **modbridge** installieren und starten. Updates
-erscheinen danach von selbst im App-Store.
+GitHub-Repositorys eintragen, dann **modbridge** installieren und starten. Home
+Assistant lädt dabei das fertige Image. Updates erscheinen danach von selbst im
+App-Store.
 
 ## Installation als lokale App (ohne GitHub)
 
-1. Auf dem Entwicklungsrechner im modbridge-Ordner: `python tools/build_app.py`
+1. Auf dem Entwicklungsrechner im modbridge-Ordner: `python tools/build_app.py --local`.
+   Das erzeugt `dist\local\modbridge` – eine Kopie des App-Ordners ohne die Zeile
+   `image:`, damit Home Assistant das Image selbst baut.
 2. In Home Assistant die App **Samba share** installieren und starten.
 3. Im Windows-Explorer `\\homeassistant\addons` öffnen (je nach Version heißt die
-   Freigabe auch `local_apps`) und den Ordner `addon\modbridge` dorthin kopieren.
+   Freigabe auch `local_apps`) und den Ordner `dist\local\modbridge` dorthin kopieren.
 4. **Einstellungen → Apps → App installieren**, oben rechts **⋮ → Nach Updates suchen**.
 5. Unter **Lokale Apps** erscheint **modbridge** → **Installieren**. Beim ersten Mal
    baut Home Assistant das Image; das dauert einige Minuten.

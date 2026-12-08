@@ -77,8 +77,8 @@ Der Knopf trägt das Repository mit einem Klick ein. Von Hand geht es so:
 
 1. **Einstellungen → Apps → App installieren → ⋮ → Repositorys** und die Adresse dieses
    GitHub-Repositorys eintragen: `https://github.com/Ulps459/modbridge`
-2. **modbridge** auswählen und **Installieren**. Home Assistant baut das Image beim
-   ersten Mal selbst; das dauert einige Minuten.
+2. **modbridge** auswählen und **Installieren**. Home Assistant lädt das fertige
+   Image (amd64 oder aarch64) von GitHub.
 3. **Starten**. Die Weboberfläche erscheint in der Seitenleiste.
 
 ## Einrichtung – erste Schritte
@@ -253,13 +253,33 @@ Umgebungsvariablen haben Vorrang.
 ### App-Ordner für Home Assistant
 
 ```powershell
-python tools/build_app.py        # Code + Profile nach addon\modbridge\app kopieren
+python tools/build_app.py           # Code + Profile nach addon\modbridge\app kopieren
+python tools/build_app.py --local   # zusätzlich Testkopie in dist\local\modbridge
 ```
 
-`addon/modbridge/app` ist eine erzeugte Kopie von `src/` und `profiles/` (Home Assistant
-baut das Image aus dem Ordner `addon/modbridge`). Nach jeder Änderung neu erzeugen und
-mit einchecken. Zum Testen ohne GitHub kann der Ordner `addon\modbridge` auch als lokale
-App auf die HA-Freigabe `addons` kopiert werden.
+`addon/modbridge/app` ist eine erzeugte Kopie von `src/` und `profiles/` (das Image
+entsteht aus dem Ordner `addon/modbridge`). Nach jeder Änderung neu erzeugen und mit
+einchecken.
+
+Home Assistant lädt fertige Images (`image:` in `addon/modbridge/config.yaml`). Zum
+Testen ohne GitHub erzeugt `--local` eine Kopie ohne diese Zeile: den Ordner
+`dist\local\modbridge` auf die HA-Freigabe `addons` kopieren, dann baut Home Assistant
+das Image selbst.
+
+### Neue Version veröffentlichen
+
+Zu jeder Version in `config.yaml` muss es das Image mit derselben Nummer geben, sonst
+schlägt das Update bei den Nutzern fehl. Reihenfolge:
+
+1. Version an den drei Stellen erhöhen, `CHANGELOG.md` ergänzen, `python tools/build_app.py`,
+   Tests, Commit.
+2. Tag `v<Version>` auf diesen Commit setzen (z. B. `git tag -a v0.13.2 -m "0.13.2"`).
+3. Commit **und Tag** zusammen pushen. Der Workflow **Images** baut beide Images und
+   legt das Release an (rund 10 Minuten). In dieser Zeit zeigt Home Assistant das Update
+   schon an, das Laden klappt aber erst, wenn der Workflow grün ist.
+4. Unter **Actions → Images** prüfen, dass der Lauf grün ist.
+
+Commits ohne neue Versionsnummer (Doku, Tests) brauchen keinen Tag.
 
 ### Docker
 

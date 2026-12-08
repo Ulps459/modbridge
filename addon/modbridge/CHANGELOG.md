@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.13.2
+
+- Home Assistant lädt jetzt fertige Images von GitHub (amd64, aarch64), statt das Image
+  bei Installation und Update selbst zu bauen. Das geht schneller und braucht auf dem
+  Gerät weniger Speicher. Am Verhalten der App ändert sich nichts.
+- Für Entwickler: `python tools/build_app.py --local` erzeugt in `dist/local/modbridge`
+  eine Testkopie ohne Image-Zeile für die Installation als lokale App.
+
 ## 0.13.1
 
 - Profil Weider WT08 an einer Luft-Wärmepumpe (L200) abgeglichen:

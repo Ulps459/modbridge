@@ -1,7 +1,7 @@
 # modbridge als Home-Assistant-App (früher „Add-on“).
 # Referenz: https://contributors.home-assistant.io/apps/reference/configuration/
 name: modbridge
-version: "0.13.1"
+version: "0.13.2"
 slug: modbridge
 description: Modbus-TCP-↔-MQTT-Gateway mit Geräte-Bibliothek und Schreibschutz
 arch:
@@ -73,4 +73,9 @@ schema:
   mqtt_tls: bool
   mqtt_tls_insecure: bool
 
-# Kein `image:` – der Supervisor baut das Image aus diesem Ordner (Dockerfile).
+# Fertige Images aus .github/workflows/images.yml (ein Paket je Architektur).
+# Zu jeder Version hier muss es das Image mit gleichem Tag geben: erst Tag v<version>
+# pushen und den Workflow „Images“ abwarten. Zum Testen ohne GitHub erzeugt
+# `python tools/build_app.py --local` eine Kopie ohne diese Zeile – die baut der
+# Supervisor dann selbst aus dem Dockerfile.
+image: ghcr.io/ulps459/modbridge-{arch}

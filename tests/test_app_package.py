@@ -39,7 +39,8 @@ def test_ingress_and_no_open_ports(config):
     assert config["ports"] == {f"{p}/tcp": None for p in addon.PROXY_PORTS}
     assert set(config["ports_description"]) == set(config["ports"])
     assert f"{addon.INGRESS_PORT}/tcp" not in config["ports"]
-    assert "image" not in config  # built locally by the Supervisor
+    # prebuilt images from .github/workflows/images.yml, one package per architecture
+    assert config["image"] == "ghcr.io/ulps459/modbridge-{arch}"
 
 
 def test_mqtt_service_and_config_map(config):
@@ -105,6 +106,26 @@ def test_build_script(tmp_path, monkeypatch):
         assert (out / rel).is_file(), rel
     assert not list(out.rglob("__pycache__"))
     assert b"\r\n" not in (out / "src/modbridge/main.py").read_bytes()
+
+
+def test_local_copy_has_no_image(tmp_path):
+    """The test copy for the own Home Assistant is built by the Supervisor: it must
+    not name an image, and everything else must be the published app folder."""
+    import sys
+
+    sys.path.insert(0, str(REPO / "tools"))
+    try:
+        import build_app
+    finally:
+        sys.path.pop(0)
+    out = build_app.make_local_copy(APP, tmp_path / "modbridge")
+    local = yaml.safe_load((out / "config.yaml").read_text(encoding="utf-8"))
+    published = yaml.safe_load((APP / "config.yaml").read_text(encoding="utf-8"))
+    assert "image" not in local
+    assert local == {k: v for k, v in published.items() if k != "image"}
+    for rel in ("Dockerfile", "run.sh", "app/src/modbridge/main.py", "app/pyproject.toml"):
+        assert (out / rel).is_file(), rel
+    assert not list(out.rglob("__pycache__"))
 
 
 def test_build_script_rejects_version_mismatch(tmp_path):
