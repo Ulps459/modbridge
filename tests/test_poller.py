@@ -349,3 +349,35 @@ async def test_hint_when_a_working_connection_is_cut_again_and_again():
     await run_for(poller, 1.0)
     assert poller.diag.hint and "anderes Programm" in poller.diag.hint
     assert poller.diag.polls >= 5
+
+
+async def test_rtu_over_tcp(demo_profile):
+    """A serial converter that only passes RTU frames through: `framer: rtu`."""
+    from pymodbus import FramerType
+    from pymodbus.server import ModbusTcpServer
+
+    from modbridge.simulator import SimulatedDevice
+    from tests.conftest import free_port
+
+    port = free_port()
+    server = ModbusTcpServer(
+        SimulatedDevice(demo_profile, seed=1).build_simdevice(),
+        address=("127.0.0.1", port),
+        framer=FramerType.RTU,
+    )
+    await server.serve_forever(background=True)
+    try:
+        sink = FakeSink()
+        client = DeviceClient("127.0.0.1", port, 1, timeout=0.5, request_gap=0, framer="rtu")
+        poller = DevicePoller("demo", demo_profile, client, FAST, sink, Backoff(0.01, 0.05))
+        await run_for(poller, 0.5)
+        assert poller.online is True and poller.diag.errors == 0
+        assert isinstance(poller.last_values["vorlauf_temp"], float)
+
+        # the same device asked with plain Modbus TCP frames gives no usable answer
+        wrong = DeviceClient("127.0.0.1", port, 1, timeout=0.3, request_gap=0)
+        other = DevicePoller("demo2", demo_profile, wrong, FAST, FakeSink(), Backoff(0.01, 0.05))
+        await run_for(other, 0.6)
+        assert not other.last_values
+    finally:
+        await server.shutdown()

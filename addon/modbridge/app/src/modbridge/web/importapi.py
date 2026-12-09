@@ -5,7 +5,7 @@
     POST api/import/sheet      {token, sheet}            -> header guess, mapping, rows
     POST api/import/preview    {token, sheet, settings}  -> row results + YAML
     POST api/import/save       {..., overwrite}          -> /config/profiles/<id>.yaml
-    POST api/devices/add       {id, name, profile, host, port?, unit_id?}
+    POST api/devices/add       {id, name, profile, host, port?, unit_id?, framer?}
     POST api/devices/update    {id, name?, profile?, host?, port?, unit_id?, enabled?}
     POST api/devices/remove    {id}
     GET  api/profiles/<id>     profile as written in its file (points as plain data)
@@ -33,7 +33,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import yaml
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -105,6 +105,7 @@ class AddDeviceBody(BaseModel):
     host: str = Field(min_length=1, max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     unit_id: int | None = Field(default=None, ge=0, le=255)
+    framer: Literal["tcp", "rtu"] | None = None
 
 
 class UpdateDeviceBody(BaseModel):
@@ -116,6 +117,7 @@ class UpdateDeviceBody(BaseModel):
     host: str | None = Field(default=None, min_length=1, max_length=253)
     port: int | None = Field(default=None, ge=1, le=65535)
     unit_id: int | None = Field(default=None, ge=0, le=255)
+    framer: Literal["tcp", "rtu"] | None = None
     enabled: bool | None = None
 
 
@@ -319,6 +321,8 @@ def create_router(state: WebState) -> APIRouter:
             entry["port"] = body.port
         if body.unit_id is not None:
             entry["unit_id"] = body.unit_id
+        if body.framer == "rtu":
+            entry["framer"] = "rtu"
         try:
             append_device(cdir / "devices.yaml", entry)
         except ConfigError as err:

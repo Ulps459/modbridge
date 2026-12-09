@@ -14,7 +14,7 @@ let snippetRow = null;
 MB.api("api/status").then((st) => {
   MB.renderBridge(st);
   for (const d of st.devices) {
-    $("preset").append(h("option", { value: JSON.stringify([d.host, d.port, d.unit_id]) }, `${d.name} (${d.host}:${d.port})`));
+    $("preset").append(h("option", { value: JSON.stringify([d.host, d.port, d.unit_id, d.framer || "tcp"]) }, `${d.name} (${d.host}:${d.port})`));
   }
 }).catch((e) => MB.toast(e.message, "bad"));
 
@@ -28,8 +28,8 @@ MB.api("api/status").then((st) => {
 
 $("preset").addEventListener("change", () => {
   if (!$("preset").value) return;
-  const [host, port, unit] = JSON.parse($("preset").value);
-  $("host").value = host; $("port").value = port; $("unit").value = unit;
+  const [host, port, unit, framer] = JSON.parse($("preset").value);
+  $("host").value = host; $("port").value = port; $("unit").value = unit; $("framer").value = framer;
 });
 $("register").addEventListener("change", () => {
   const bits = $("register").value === "coil" || $("register").value === "discrete_input";
@@ -40,7 +40,7 @@ $("register").addEventListener("change", () => {
 $("form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const body = {
-    host: $("host").value.trim(), port: +$("port").value, unit_id: +$("unit").value,
+    host: $("host").value.trim(), port: +$("port").value, unit_id: +$("unit").value, framer: $("framer").value,
     register: $("register").value, start: +$("start").value, count: +$("count").value,
   };
   const box = $("result");

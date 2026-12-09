@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pymodbus import FramerType
 from pymodbus.constants import ExcCodes
 from pymodbus.server import ModbusTcpServer
 from pymodbus.simulator import DataType as SimType
@@ -533,13 +534,17 @@ async def serve(
     unit_id: int | None = None,
     seed: int | None = None,
     fixed: dict[str, object] | None = None,
+    framer: str = "tcp",
 ) -> None:
     if port_in_use(host, port):
         raise SystemExit(f"Port {port} ist bereits belegt – läuft schon ein Simulator?")
     device = SimulatedDevice(profile, seed=seed, fixed=fixed)
     # like many real devices: no answer for unknown unit ids
     server = ModbusTcpServer(
-        device.build_simdevice(unit_id), address=(host, port), ignore_missing_devices=True
+        device.build_simdevice(unit_id),
+        address=(host, port),
+        ignore_missing_devices=True,
+        framer=FramerType.RTU if framer == "rtu" else FramerType.SOCKET,
     )
     unit = profile.defaults.unit_id if unit_id is None else unit_id
     log.info(
@@ -594,6 +599,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--seed", type=int, default=None, help="Zufalls-Seed für reproduzierbare Werte"
     )
+    parser.add_argument(
+        "--framer",
+        choices=["tcp", "rtu"],
+        default="tcp",
+        help="tcp = Modbus TCP (Standard), rtu = RTU über TCP wie ein serieller Wandler",
+    )
     parser.add_argument("--log-level", default="INFO")
     args = parser.parse_args(argv)
 
@@ -609,7 +620,9 @@ def main(argv: list[str] | None = None) -> None:
     else:
         profile = resolve_profile(args.profile, [BUNDLED_PROFILE_DIR, *(args.profile_dir or [])])
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(serve(profile, args.host, args.port, args.unit_id, args.seed, fixed))
+        asyncio.run(
+            serve(profile, args.host, args.port, args.unit_id, args.seed, fixed, args.framer)
+        )
 
 
 if __name__ == "__main__":

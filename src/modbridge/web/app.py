@@ -339,6 +339,7 @@ def create_app(state: WebState) -> FastAPI:
                     "host": cfg.host,
                     "port": ctx.client.port,
                     "unit_id": ctx.client.unit_id,
+                    "framer": cfg.framer,
                     "write_enabled": cfg.write_enabled,
                     "online": bool(ctx.poller.online),
                     "diag": ctx.poller.diag.as_dict(),
@@ -363,6 +364,7 @@ def create_app(state: WebState) -> FastAPI:
                     "host": d.host,
                     "port": d.port,
                     "unit_id": d.unit_id,
+                    "framer": d.framer,
                     "enabled": d.enabled,
                 }
                 for d in configured

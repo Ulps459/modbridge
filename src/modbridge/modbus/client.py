@@ -12,6 +12,7 @@ import logging
 import time
 from typing import Any
 
+from pymodbus import FramerType
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
 
@@ -75,7 +76,11 @@ class DeviceClient:
         unit_id: int,
         timeout: float = 3.0,
         request_gap: float = 0.02,
+        framer: str = "tcp",
     ) -> None:
+        # "rtu": Modbus RTU frames (with CRC) over the TCP connection - what serial
+        # converters without their own Modbus TCP gateway pass through
+        self.framer = framer
         self.host = host
         self.port = port
         self.unit_id = unit_id
@@ -93,7 +98,12 @@ class DeviceClient:
         await self.close()
         # pymodbus' own reconnect is disabled (reconnect_delay=0); the poller decides.
         self._client = AsyncModbusTcpClient(
-            self.host, port=self.port, timeout=self.timeout, retries=0, reconnect_delay=0
+            self.host,
+            port=self.port,
+            framer=FramerType.RTU if self.framer == "rtu" else FramerType.SOCKET,
+            timeout=self.timeout,
+            retries=0,
+            reconnect_delay=0,
         )
         try:
             ok = await asyncio.wait_for(self._client.connect(), timeout=self.timeout + 1)

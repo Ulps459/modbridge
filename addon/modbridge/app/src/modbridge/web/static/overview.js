@@ -62,17 +62,18 @@ async function editDevice(d) {
   const port = h("input", { type: "number", min: 1, max: 65535, value: d.port ?? "", placeholder: "aus Profil" });
   const unit = h("input", { type: "number", min: 0, max: 255, value: d.unit_id ?? "", placeholder: "aus Profil" });
   const enabled = h("input", { type: "checkbox", checked: d.enabled !== false });
+  const framer = MB.framerSelect(d.framer);
   const dlg = h("dialog", {});
   const close = () => { dlg.close(); dlg.remove(); };
   const form = h("form", { class: "grid" },
     MB.field("Name", name), MB.field("Profil", profile), MB.field("IP-Adresse", host),
-    MB.field("Port", port), MB.field("Unit-ID", unit), MB.field("Abfrage aktiv", enabled),
+    MB.field("Port", port), MB.field("Unit-ID", unit), MB.field("Übertragung", framer), MB.field("Abfrage aktiv", enabled),
     h("div", { class: "write" },
       h("button", { class: "primary", type: "submit" }, "Speichern"),
       h("button", { type: "button", onclick: close }, "Abbrechen")));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const body = { id: d.id, name: name.value.trim(), profile: profile.value, host: host.value.trim(), enabled: enabled.checked };
+    const body = { id: d.id, name: name.value.trim(), profile: profile.value, host: host.value.trim(), enabled: enabled.checked, framer: framer.value };
     if (port.value !== "") body.port = +port.value;
     if (unit.value !== "") body.unit_id = +unit.value;
     try {
@@ -134,7 +135,7 @@ function deviceCard(d) {
       "Registerliste unter ", h("a", { href: "import" }, "Import"), " einlesen oder auf der ",
       h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, "Geräteseite"), " Punkte hinzufügen.") : null,
     h("dl", { class: "kv" },
-      h("dt", {}, "Adresse"), h("dd", { class: "mono" }, `${d.host}:${d.port} · Unit ${d.unit_id}`),
+      h("dt", {}, "Adresse"), h("dd", { class: "mono" }, `${d.host}:${d.port} · Unit ${d.unit_id}${d.framer === "rtu" ? " · RTU über TCP" : ""}`),
       h("dt", {}, "Profil"), h("dd", {}, d.profile),
       h("dt", {}, "Punkte"), h("dd", {}, `${d.points}` + (d.todo_points ? ` (+${d.todo_points} TODO)` : "")),
       h("dt", {}, "Schreiben"), h("dd", {}, d.write_enabled ? MB.pill("erlaubt", "warn") : MB.pill("nur lesen", "muted")),

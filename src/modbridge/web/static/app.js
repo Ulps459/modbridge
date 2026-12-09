@@ -113,6 +113,11 @@ MB.describeApplied = function (r, what) {
 /** Labelled form field. */
 MB.field = (label, input) => MB.h("label", {}, label, input);
 
+/** Choice between Modbus TCP and RTU frames over TCP (serial converter without gateway). */
+MB.framerSelect = (current) => MB.h("select", {
+  title: "Modbus TCP: Gerät oder Wandler spricht Modbus TCP (Normalfall). RTU über TCP: ein RS485-Wandler reicht die seriellen RTU-Telegramme nur durch („transparent“, „TCP Server“).",
+}, [["tcp", "Modbus TCP"], ["rtu", "RTU über TCP (Wandler)"]].map(([v, text]) => MB.h("option", { value: v, selected: v === (current || "tcp") }, text)));
+
 /** Header with navigation and live bridge status. */
 MB.header = function (active) {
   // relative links: the UI also runs behind the HA ingress path
@@ -180,6 +185,7 @@ MB.addDeviceForm = function (container, preset = {}) {
   const host = h("input", { required: true, size: 16, placeholder: "192.168.x.x", value: preset.host || "" });
   const port = h("input", { type: "number", min: 1, max: 65535, size: 6, value: preset.port ?? "" });
   const unit = h("input", { type: "number", min: 0, max: 255, size: 4, value: preset.unit_id ?? "" });
+  const framer = MB.framerSelect(preset.framer);
   const msg = h("div", { class: "muted" });
   let idTouched = false;
   id.addEventListener("input", () => { idTouched = true; });
@@ -211,7 +217,7 @@ MB.addDeviceForm = function (container, preset = {}) {
     msg.textContent = "Teste Verbindung …";
     try {
       await MB.api("api/explorer/read", { body: {
-        host: host.value.trim(), port: +port.value, unit_id: +unit.value, register: "holding", start: 0, count: 1 } });
+        host: host.value.trim(), port: +port.value, unit_id: +unit.value, framer: framer.value, register: "holding", start: 0, count: 1 } });
       msg.textContent = `Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value}.`;
     } catch (e) {
       msg.textContent = /Modbus-Exception/.test(e.message)
@@ -221,7 +227,7 @@ MB.addDeviceForm = function (container, preset = {}) {
   } }, "Verbindung testen");
   const form = h("form", { class: "grid" },
     field("Profil", profile), field("Name", name), field("ID", id), field("IP-Adresse", host),
-    field("Port", port), field("Unit-ID", unit), test,
+    field("Port", port), field("Unit-ID", unit), field("Übertragung", framer), test,
     h("button", { class: "primary", type: "submit" }, "Gerät eintragen"));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -230,6 +236,7 @@ MB.addDeviceForm = function (container, preset = {}) {
       const r = await MB.api("api/devices/add", { body: {
         id: id.value.trim(), name: name.value.trim(), profile: profile.value, host: host.value.trim(),
         port: port.value ? +port.value : null, unit_id: unit.value !== "" ? +unit.value : null,
+        framer: framer.value,
       } });
       const [text, kind] = MB.describeApplied(r, `„${name.value}“ eingetragen (nur lesen)`);
       msg.textContent = text;

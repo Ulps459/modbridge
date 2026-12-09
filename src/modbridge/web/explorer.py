@@ -8,7 +8,7 @@ Only Modbus read function codes (FC01-FC04) are used.
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -33,6 +33,7 @@ class ExplorerRequest(BaseModel):
     host: str = Field(min_length=1, max_length=253)
     port: int = Field(default=502, ge=1, le=65535)
     unit_id: int = Field(default=1, ge=0, le=255)
+    framer: Literal["tcp", "rtu"] = "tcp"
     register_type: RegisterType = Field(default=RegisterType.HOLDING, alias="register")
     start: int = Field(default=0, ge=0, le=65535)
     count: int = Field(default=10, ge=1, le=MAX_BITS)
@@ -95,7 +96,9 @@ async def read_registers(req: ExplorerRequest, client: DeviceClient | None = Non
     block = ReadBlock(req.register_type, req.start, req.count, "explorer", ())
     if client is not None and client.connected:
         return await client.read(block)
-    temp = DeviceClient(req.host, req.port, req.unit_id, timeout=3.0, request_gap=0)
+    temp = DeviceClient(
+        req.host, req.port, req.unit_id, timeout=3.0, request_gap=0, framer=req.framer
+    )
     try:
         await temp.connect()
         return await temp.read(block)

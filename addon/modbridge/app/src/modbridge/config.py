@@ -108,6 +108,8 @@ class DeviceConfig(_Strict):
     host: str = Field(min_length=1)
     port: int | None = Field(default=None, ge=1, le=65535)  # None = profile default
     unit_id: int | None = Field(default=None, ge=0, le=255)  # None = profile default
+    # tcp = Modbus TCP; rtu = Modbus RTU frames over TCP (serial converter without gateway)
+    framer: Literal["tcp", "rtu"] = "tcp"
     enabled: bool = True
     write_enabled: bool = False
     timeout: Duration = 3.0
@@ -358,7 +360,7 @@ def _device_ids(data: Any) -> list[Any]:
     return [d.get("id") for d in (data.get("devices") or [])] if isinstance(data, dict) else []
 
 
-EDITABLE_DEVICE_KEYS = ("name", "profile", "host", "port", "unit_id", "enabled")
+EDITABLE_DEVICE_KEYS = ("name", "profile", "host", "port", "unit_id", "framer", "enabled")
 
 
 def update_device(
