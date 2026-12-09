@@ -42,7 +42,7 @@ from modbridge.diagnostics import build_diagnostics
 from modbridge.modbus.client import ModbusConnectionError, ModbusReadError
 from modbridge.modbus.sunspec import field_unit
 from modbridge.mqtt.publisher import format_value
-from modbridge.profiles.loader import ProfileLibrary
+from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, ProfileLibrary, load_profiles
 from modbridge.profiles.model import DataType, Point
 from modbridge.safety.write_guard import DeviceContext, PendingWrite, WriteGuard, WriteLock
 from modbridge.scanner import DEFAULT_PORTS, DEFAULT_UNIT_IDS, ScanError, scan
@@ -396,9 +396,44 @@ def create_app(state: WebState) -> FastAPI:
             raise HTTPException(404, f"Unbekanntes Gerät {device_id!r}")
         return ctx
 
+    def _inactive_device(device_id: str) -> dict[str, Any]:
+        """Device from devices.yaml that is not running: its points without values, so
+        the registers can be prepared before the device is switched on."""
+        unknown = HTTPException(404, f"Unbekanntes Gerät {device_id!r}")
+        if state.config_dir is None:
+            raise unknown
+        try:
+            configured = load_config(state.config_dir / "devices.yaml").devices
+        except ConfigError as err:
+            raise unknown from err
+        cfg = next((d for d in configured if d.id == device_id), None)
+        if cfg is None:
+            raise unknown
+        profile = load_profiles([BUNDLED_PROFILE_DIR, state.config_dir / "profiles"]).get(
+            cfg.profile
+        )
+        if profile is None:
+            raise HTTPException(
+                404, f"Profil {cfg.profile!r} von Gerät {device_id!r} fehlt oder ist fehlerhaft"
+            )
+        return {
+            "id": device_id,
+            "name": cfg.name,
+            "profile": profile.id,
+            "write_enabled": cfg.write_enabled,
+            "online": False,
+            "inactive": True,
+            "enabled": cfg.enabled,
+            "diag": {},
+            "skipped": [],
+            "points": [_point_info(p, None) for p in profile.points],
+        }
+
     @app.get("/api/devices/{device_id}", dependencies=auth)
     def device(device_id: str) -> dict[str, Any]:
-        ctx = _ctx(device_id)
+        ctx = state.devices.get(device_id)
+        if ctx is None:
+            return _inactive_device(device_id)
         values = ctx.poller.last_values
         return {
             "id": device_id,
@@ -406,6 +441,7 @@ def create_app(state: WebState) -> FastAPI:
             "profile": ctx.profile.id,
             "write_enabled": ctx.config.write_enabled,
             "online": bool(ctx.poller.online),
+            "inactive": False,
             "diag": ctx.poller.diag.as_dict(),
             "skipped": list(ctx.poller.skipped_points),
             "points": [_point_info(p, values.get(p.id)) for p in ctx.profile.points],

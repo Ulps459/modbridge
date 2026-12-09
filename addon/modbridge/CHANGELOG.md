@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.13.7
+
+- Register lassen sich jetzt auch bei abgeschalteten Geräten bearbeiten: Der Gerätename
+  in der Übersicht führt zur Geräteseite, dort stehen die Punkte ohne Werte und lassen
+  sich ändern, hinzufügen und löschen. Gelesen und geschrieben wird dabei nichts.
+
 ## 0.13.6
 
 - Weboberfläche: Nach längerer Pause erschien „401: Unauthorized“, bis man in der

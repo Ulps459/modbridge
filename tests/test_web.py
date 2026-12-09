@@ -553,3 +553,40 @@ async def test_diagnostics_download(web):
     (dev,) = data["status"]["devices"]
     assert dev["id"] == "wp" and dev["host"] == "**REDACTED**" and dev["name"] == "**REDACTED**"
     assert "127.0.0.1" not in r.text and "Demo-WP" not in r.text
+
+
+async def test_switched_off_device_shows_its_points(web, tmp_path):
+    """A device with enabled: false is not running, but its registers can be prepared."""
+    _, _, make = web
+    state, http = await make()
+    state.config_dir = tmp_path
+    (tmp_path / "devices.yaml").write_text(
+        "mqtt: {host: 127.0.0.1}\n"
+        "devices:\n"
+        "  - {id: aus, name: Aus, profile: demo_heatpump, host: 127.0.0.1, enabled: false}\n"
+        "  - {id: kaputt, name: Ohne Profil, profile: gibt_es_nicht, host: 127.0.0.1}\n",
+        encoding="utf-8",
+    )
+    r = await http.get("/api/devices/aus")
+    assert r.status_code == 200
+    dev = r.json()
+    assert dev["inactive"] is True and dev["enabled"] is False and dev["online"] is False
+    assert dev["profile"] == "demo_heatpump" and dev["write_enabled"] is False
+    assert len(dev["points"]) > 5
+    assert all(p["value"] is None and p["display"] is None for p in dev["points"])
+
+    running = (await http.get("/api/devices/wp")).json()
+    assert running["inactive"] is False
+
+    r = await http.get("/api/devices/kaputt")
+    assert r.status_code == 404 and "gibt_es_nicht" in r.json()["detail"]
+    assert (await http.get("/api/devices/unbekannt")).status_code == 404
+    # nothing is written to a device that is not running
+    r = await http.post("/api/devices/aus/points/soll_temp/write", json={"value": 21})
+    assert r.status_code == 404
+
+
+async def test_inactive_device_without_config_dir(web):
+    _, _, make = web
+    _, http = await make()
+    assert (await http.get("/api/devices/aus")).status_code == 404

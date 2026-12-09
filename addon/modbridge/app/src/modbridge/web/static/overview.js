@@ -102,11 +102,12 @@ const removeButton = (d) => h("p", { class: "card-actions" },
 /** Device from devices.yaml that is not running (new since start, switched off, broken). */
 function inactiveCard(d) {
   return h("div", { class: "card" },
-    h("h3", {}, d.name, " ", MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted")),
+    h("h3", {}, h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, d.name), " ",
+      MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted")),
     h("div", { class: "sub" }, `${d.profile} · ${d.host}`),
     h("p", { class: "muted" }, d.enabled
       ? "Läuft nicht – der Grund steht im Protokoll (z. B. Profil fehlt oder fehlerhaft)."
-      : "In devices.yaml abgeschaltet (enabled: false)."),
+      : "Abgeschaltet (Abfrage aktiv: aus). Die Register lassen sich auf der Geräteseite trotzdem bearbeiten."),
     removeButton(d));
 }
 

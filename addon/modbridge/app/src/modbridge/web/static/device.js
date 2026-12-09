@@ -209,8 +209,11 @@ async function refresh() {
   MB.renderBridge(st);
   document.title = `modbridge – ${dev.name}`;
   const title = document.getElementById("title");
-  title.replaceChildren(dev.name, " ", dev.online ? MB.pill("online", "ok") : MB.pill("offline", "bad"));
-  writeEnabled = dev.write_enabled;
+  title.replaceChildren(dev.name, " ", dev.inactive
+    ? MB.pill(dev.enabled ? "nicht aktiv" : "abgeschaltet", "muted")
+    : dev.online ? MB.pill("online", "ok") : MB.pill("offline", "bad"));
+  // not running: nothing is read or written, the registers can still be edited
+  writeEnabled = dev.write_enabled && !dev.inactive;
   skipped = new Set(dev.skipped || []);
   profileId = dev.profile;
   document.getElementById("profile-note").textContent = `Profil: ${dev.profile}`;
@@ -220,7 +223,11 @@ async function refresh() {
   exp.hidden = false;
 
   const banners = [];
-  if (!writeEnabled) banners.push(h("div", { class: "banner info" }, "Schreiben ist für dieses Gerät nicht freigegeben. Eingaben werden abgelehnt. Freigeben: in der Übersicht am Gerät „Schreiben freigeben“."));
+  if (dev.inactive) {
+    banners.push(h("div", { class: "banner info" }, dev.enabled
+      ? "Das Gerät läuft nicht (der Grund steht im Protokoll). Es werden keine Werte gelesen; die Register lassen sich trotzdem bearbeiten."
+      : "Das Gerät ist abgeschaltet. Es werden keine Werte gelesen; die Register lassen sich trotzdem bearbeiten. Einschalten: in der Übersicht am Gerät „Bearbeiten“ → „Abfrage aktiv“."));
+  } else if (!writeEnabled) banners.push(h("div", { class: "banner info" }, "Schreiben ist für dieses Gerät nicht freigegeben. Eingaben werden abgelehnt. Freigeben: in der Übersicht am Gerät „Schreiben freigeben“."));
   if (st.write_lock) banners.push(h("div", { class: "banner bad" }, "Schreibschutz aktiv."));
   if (st.dry_run) banners.push(h("div", { class: "banner warn" }, "Dry-Run: es wird nichts geschrieben."));
   document.getElementById("banners").replaceChildren(...banners);
