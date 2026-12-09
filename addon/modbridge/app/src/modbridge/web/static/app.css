@@ -221,3 +221,8 @@ pre.snippet {
   header nav { gap: .4rem 1.2rem; }
   header nav a { padding: .6rem 0; }
 }
+
+/* hints that Home Assistant may reject a point */
+.ha-warn .pill { display: block; white-space: normal; margin-top: .25rem; width: fit-content; }
+form.grid textarea { font: inherit; }
+#profile-share { margin-left: .8rem; }

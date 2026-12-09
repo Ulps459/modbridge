@@ -191,6 +191,79 @@ def device_class_problem(point: Point, component: str | None = None) -> str | No
     return None
 
 
+def _names(text: str) -> frozenset[str]:
+    return frozenset(text.split())
+
+
+# Device classes Home Assistant knows (2026). A class missing here only leads to a hint
+# in the web UI - newer Home Assistant versions may know more.
+SENSOR_DEVICE_CLASSES = _names(
+    "absolute_humidity apparent_power aqi area atmospheric_pressure battery "
+    "blood_glucose_concentration carbon_dioxide carbon_monoxide conductivity current "
+    "data_rate data_size date distance duration energy energy_distance energy_storage enum "
+    "frequency gas humidity illuminance irradiance moisture monetary nitrogen_dioxide "
+    "nitrogen_monoxide nitrous_oxide ozone ph pm1 pm10 pm25 pm4 power power_factor "
+    "precipitation precipitation_intensity pressure reactive_energy reactive_power "
+    "signal_strength sound_pressure speed sulphur_dioxide temperature temperature_delta "
+    "timestamp volatile_organic_compounds volatile_organic_compounds_parts voltage volume "
+    "volume_flow_rate volume_storage water weight wind_direction wind_speed"
+)
+BINARY_SENSOR_DEVICE_CLASSES = _names(
+    "battery battery_charging carbon_monoxide cold connectivity door garage_door gas heat "
+    "light lock moisture motion moving occupancy opening plug power presence problem running "
+    "safety smoke sound tamper update vibration window"
+)
+# sensor classes that need no unit
+_UNITLESS = frozenset({"aqi", "date", "enum", "ph", "power_factor", "timestamp", "monetary"})
+
+
+def _class_hint(value: str | None, component: str | None) -> str | None:
+    if not value:
+        return None
+    if component == "binary_sensor" and value not in BINARY_SENSOR_DEVICE_CLASSES:
+        return f"Geräteklasse „{value}“ kennt Home Assistant bei Meldern (Ein/Aus) nicht"
+    if component in ("sensor", "number") and value not in SENSOR_DEVICE_CLASSES:
+        return f"Geräteklasse „{value}“ kennt Home Assistant bei Zahlenwerten nicht"
+    return None
+
+
+def point_warnings(point: Point, value: Any = None) -> list[str]:
+    """Reasons (German) why Home Assistant may reject this point or its current value.
+
+    modbridge never sees such a rejection - it only shows up in the Home Assistant log.
+    """
+    if point.is_todo:
+        return []
+    component = point.effective_ha_component()
+    found: list[str] = []
+    if problem := device_class_problem(point, component):
+        found.append(f"{problem} (wird nicht gesendet)")
+    elif component is None:  # bitfield
+        for bit in (point.bits or {}).values():
+            if hint := _class_hint(bit.device_class, "binary_sensor"):
+                found.append(f"Bit „{bit.name}“: {hint}")
+    elif not point.options:
+        if hint := _class_hint(point.device_class, component):
+            found.append(hint)
+        elif (
+            component == "sensor"
+            and point.device_class
+            and point.device_class not in _UNITLESS
+            and not field_unit(point)
+        ):
+            found.append(f"Geräteklasse „{point.device_class}“ braucht eine Einheit")
+    if point.state_class and point.type is not None and not point.type.is_numeric:
+        found.append("Zustandsklasse gibt es nur bei Zahlenwerten")
+    if (
+        point.options
+        and isinstance(value, int)
+        and not isinstance(value, bool)
+        and value not in point.options
+    ):
+        found.append(f"Wert {value} fehlt in den Auswahltexten und wird verworfen")
+    return found
+
+
 def usable_device_class(point: Point, component: str | None = None) -> str | None:
     """The point's device class, or None if Home Assistant would reject it."""
     return None if device_class_problem(point, component) else point.device_class

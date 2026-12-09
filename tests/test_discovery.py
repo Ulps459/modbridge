@@ -261,3 +261,29 @@ def test_unusable_device_class_is_left_out():
     component, payload = _single(select)
     assert component == "select" and "device_class" not in payload
     assert "Auswahl" in device_class_problem(select)
+
+
+def test_point_warnings():
+    """What Home Assistant would reject shows up as a hint in the web UI."""
+    from modbridge.mqtt.discovery import point_warnings
+
+    assert point_warnings(p(device_class="temperature", unit="°C"), 21) == []
+    assert point_warnings(p()) == []
+    assert "braucht eine Einheit" in point_warnings(p(device_class="temperature"))[0]
+    assert "kennt Home Assistant" in point_warnings(p(device_class="temprature", unit="°C"))[0]
+    assert point_warnings(p(device_class="power_factor")) == []  # needs no unit
+    coil = {"register": "coil", "type": "bool"}
+    assert "wird nicht gesendet" in point_warnings(p(**coil, access="rw", device_class="bool"))[0]
+    assert "Meldern" in point_warnings(p(**coil, device_class="temperature"))[0]
+    assert point_warnings(p(**coil, device_class="problem")) == []
+
+    enum = p(options={1: "Leer", 2: "Voll"})
+    assert point_warnings(enum, 1) == []
+    assert "Wert 0 fehlt" in point_warnings(enum, 0)[0]
+    assert point_warnings(enum, None) == []
+
+    bits = p(type="bitfield", bits={0: {"id": "b0", "name": "Störung", "device_class": "alarm"}})
+    assert "Bit „Störung“" in point_warnings(bits)[0]
+    text = p(type="string", length=2, state_class="measurement")
+    assert "Zustandsklasse" in point_warnings(text)[0]
+    assert point_warnings(p(address="TODO", device_class="bool")) == []

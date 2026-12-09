@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.14.0
+
+- Auswahltexte (z. B. 0 = Aus, 1 = Ein, 2 = Auto) und die Bits eines Bitfelds lassen
+  sich jetzt im Dialog „Bearbeiten“ auf der Geräteseite eintragen – bisher ging das nur
+  in der Profildatei. Ein schreibbarer Punkt mit Auswahltexten wird in Home Assistant
+  zur Auswahlliste.
+- Die Geräteseite zeigt am Punkt einen Hinweis, wenn Home Assistant ihn ablehnen würde:
+  unbekannte oder unpassende Geräteklasse, Geräteklasse ohne Einheit, ein Wert, der in
+  den Auswahltexten fehlt.
+- Poll-Klasse im Dialog mit Vorschlägen (fast, normal, slow).
+- Neuer Link „Profil für alle einreichen (GitHub)“ neben „Profil herunterladen“.
+
 ## 0.13.8
 
 - Schalter und andere Punkte mit unpassender Geräteklasse (z. B. „bool“ im Feld

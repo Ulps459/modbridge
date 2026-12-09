@@ -532,3 +532,61 @@ async def test_write_enabled_needs_the_confirmed_warning(tmp_path, monkeypatch):
 
         r = await c.post(url, json={"id": "gibts_nicht", "enabled": False})
         assert r.status_code == 422
+
+
+async def test_edit_option_texts_and_bits(tmp_path, monkeypatch):
+    """Option texts and bits of a point can be set in the web UI (JSON has text keys)."""
+    c, _ = await with_sync(tmp_path, monkeypatch)
+    url = "/api/profiles/demo_heatpump/points"
+    own_file = tmp_path / "profiles" / "demo_heatpump.yaml"
+
+    def saved(point_id):
+        data = yaml.safe_load(own_file.read_text(encoding="utf-8"))
+        return next(pt for pt in data["profile"]["points"] if pt["id"] == point_id)
+
+    async with c:
+        new = {
+            "id": "modus",
+            "name": "Modus",
+            "register": "holding",
+            "address": 900,
+            "type": "uint16",
+            "access": "rw",
+            "options": {"0": "Off", "1": "Man. On", "2": "Auto"},
+            "write": {"min": None, "max": None, "allowed": [0, 1, 2]},
+        }
+        r = await c.post(url, json={"point_id": None, "point": new})
+        assert r.status_code == 200, r.text
+        point = saved("modus")
+        assert point["options"] == {0: "Off", 1: "Man. On", 2: "Auto"}
+        assert point["write"] == {"allowed": [0, 1, 2]}
+
+        # remove one text, then all of them
+        change = {"options": {"0": "Off", "2": "Auto"}, "write": {"allowed": [0, 2]}}
+        assert (await c.post(url, json={"point_id": "modus", "point": change})).status_code == 200
+        assert saved("modus")["options"] == {0: "Off", 2: "Auto"}
+        change = {"options": None, "write": {"allowed": None, "min": 0, "max": 2}}
+        assert (await c.post(url, json={"point_id": "modus", "point": change})).status_code == 200
+        assert "options" not in saved("modus") and saved("modus")["write"] == {"min": 0, "max": 2}
+
+        bits = {
+            "id": "meldungen",
+            "name": "Meldungen",
+            "register": "holding",
+            "address": 901,
+            "type": "bitfield",
+            "bits": {
+                "0": {"id": "pumpe_laeuft", "name": "Pumpe läuft", "device_class": "running"},
+                "3": {"id": "filter", "name": "Filter", "device_class": None},
+            },
+        }
+        r = await c.post(url, json={"point_id": None, "point": bits})
+        assert r.status_code == 200, r.text
+        assert saved("meldungen")["bits"] == {
+            0: {"id": "pumpe_laeuft", "name": "Pumpe läuft", "device_class": "running"},
+            3: {"id": "filter", "name": "Filter"},
+        }
+        r = await c.post(
+            url, json={"point_id": "meldungen", "point": {"bits": {"16": {"id": "x", "name": "X"}}}}
+        )
+        assert r.status_code == 422 and "außerhalb" in r.json()["detail"]

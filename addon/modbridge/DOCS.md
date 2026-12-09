@@ -85,8 +85,9 @@ lesend. Die Freigabe steht in `devices.yaml` als `write_enabled`.
 unten **Punkt hinzufügen**. Die Register gehören zum Profil – eine Änderung gilt für alle
 Geräte mit diesem Profil. Bei einem mitgelieferten Profil entsteht beim ersten Speichern
 eine eigene Kopie im Unterordner `profiles/`; die vorige Fassung bleibt jeweils als
-`.bak` erhalten, Kommentare in der Profildatei gehen dabei verloren. Bits, Auswahltexte
-und SunSpec-Angaben lassen sich nur in der Profildatei ändern.
+`.bak` erhalten, Kommentare in der Profildatei gehen dabei verloren. Auswahltexte
+(je Zeile `0 = Aus`) und Bits (je Zeile `0 = Name ; Geräteklasse`) trägt man im selben Dialog ein;
+SunSpec-Angaben lassen sich nur in der Profildatei ändern.
 
 **Profile teilen:** auf der Seite **Import** unter „Profile teilen“ lässt sich jedes Profil
 als `.yaml`-Datei herunterladen (auch auf der Geräteseite: „Profil herunterladen“). Ein

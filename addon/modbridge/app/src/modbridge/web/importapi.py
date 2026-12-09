@@ -555,6 +555,19 @@ def create_router(state: WebState) -> APIRouter:
             if isinstance(merged.get("write"), dict):
                 merged["write"] = {k: v for k, v in merged["write"].items() if v is not None}
             merged = {k: v for k, v in merged.items() if v is not None and v != {}}
+            for key in ("options", "bits"):  # JSON has only text keys; the file gets numbers
+                if isinstance(merged.get(key), dict):
+                    merged[key] = {
+                        int(k) if isinstance(k, str) and k.lstrip("-").isdigit() else k: v
+                        for k, v in merged[key].items()
+                    }
+            if isinstance(merged.get("bits"), dict):
+                merged["bits"] = {
+                    n: {k: v for k, v in bit.items() if v is not None}
+                    if isinstance(bit, dict)
+                    else bit
+                    for n, bit in merged["bits"].items()
+                }
             if index is None:
                 points.append(merged)
                 action = f"Punkt {merged.get('id')!r} hinzugefügt"

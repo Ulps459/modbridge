@@ -18,6 +18,20 @@ const select = (values, current) => h("select", {},
 const num = (value, attrs = {}) => h("input", { type: "number", step: "any", value: value ?? "", ...attrs });
 const numOrNull = (input) => (input.value === "" ? null : +input.value);
 const textOrNull = (input) => (input.value.trim() === "" ? null : input.value.trim());
+const HA_ISSUE_URL = "https://github.com/Ulps459/modbridge/issues/new?template=geraeteprofil.yml";
+
+/** Lines "0 = Text" -> [[0, "Text"], ...]; throws a German message on a line it cannot read. */
+function parseLines(text, what) {
+  const out = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    const m = line.match(/^\s*(-?\d+)\s*[=:]\s*(.+?)\s*$/);
+    if (!m) throw new Error(`${what}: Zeile „${line.trim()}“ nicht verstanden. Form: 0 = Text`);
+    if (out.some(([k]) => k === +m[1])) throw new Error(`${what}: ${m[1]} kommt doppelt vor`);
+    out.push([+m[1], m[2]]);
+  }
+  return out;
+}
 
 /** Dialog: add, change or delete one point (register) of the device's profile. */
 async function editPoint(pointId) {
@@ -42,7 +56,15 @@ async function editPoint(pointId) {
   const unit = h("input", { size: 6, value: raw.unit || "" });
   const deviceClass = h("input", { size: 14, value: raw.device_class || "", placeholder: "z. B. temperature", title: "Geräteklasse von Home Assistant, z. B. temperature, power, energy. Bei Schaltern leer lassen (oder outlet/switch). Kein Datentyp wie bool." });
   const stateClass = select(STATE_CLASSES, raw.state_class);
-  const poll = h("input", { size: 8, value: raw.poll || "", placeholder: "normal" });
+  const poll = h("input", { size: 8, value: raw.poll || "", placeholder: "normal", list: "poll-classes",
+    title: "fast = alle 2 s, normal = alle 10 s, slow = alle 60 s (Zeiten in devices.yaml änderbar)" });
+  const pollList = h("datalist", { id: "poll-classes" }, ["fast", "normal", "slow"].map((v) => h("option", { value: v })));
+  const options = h("textarea", { rows: 4, cols: 26, placeholder: "0 = Aus\n1 = Ein\n2 = Auto",
+    title: "Auswahltexte: je Zeile Zahlenwert = Text. Home Assistant zeigt dann den Text statt der Zahl; ein schreibbarer Punkt wird zur Auswahlliste." },
+    Object.entries(raw.options || {}).map(([k, v]) => `${k} = ${v}`).join("\n"));
+  const bits = h("textarea", { rows: 4, cols: 34, placeholder: "0 = Hochdruckstörung ; problem\n1 = Pumpe läuft",
+    title: "Nur bei Datentyp bitfield: je Zeile Bitnummer (0–15) = Bezeichnung. Optional nach einem Strichpunkt die Geräteklasse von Home Assistant, z. B. problem, running." },
+    Object.entries(raw.bits || {}).map(([k, b]) => `${k} = ${b.name}${b.device_class ? " ; " + b.device_class : ""}`).join("\n"));
   const precision = num(raw.precision, { min: 0, max: 10, step: 1 });
   const access = select(["r", "rw", "w"], raw.access || "r");
   const category = h("select", {},
@@ -79,6 +101,8 @@ async function editPoint(pointId) {
     MB.field("Kategorie (HA)", category), MB.field("Entität in HA", enabled),
     MB.field("Abfrage (Poll-Klasse)", poll), MB.field("Zugriff", access),
     MB.field("Schreiben: Min", wMin), MB.field("Schreiben: Max", wMax),
+    sunspec ? null : MB.field("Auswahltexte (Wert = Text)", options),
+    sunspec ? null : MB.field("Bits (nur bitfield: Nr = Name)", bits), pollList,
     h("div", { class: "write" },
       h("button", { class: "primary", type: "submit" }, "Speichern"),
       h("button", { type: "button", onclick: close }, "Abbrechen"),
@@ -103,6 +127,31 @@ async function editPoint(pointId) {
       const a = address.value.trim();
       point.address = /^\d+$/.test(a) ? +a : a.toUpperCase();
       point.type = type.value;
+      let opts, bitLines;
+      try {
+        opts = parseLines(options.value, "Auswahltexte");
+        bitLines = type.value === "bitfield" ? parseLines(bits.value, "Bits") : [];
+      } catch (e) { MB.toast(e.message, "bad"); return; }
+      point.options = opts.length ? Object.fromEntries(opts) : null;
+      if (rw && opts.length && point.write.min === null && point.write.max === null) {
+        // a writable list: all texts can be chosen, unless the profile allowed only some before
+        const keys = opts.map(([k]) => k);
+        const before = w.allowed || [];
+        const wasAll = before.length === Object.keys(raw.options || {}).length;
+        const kept = before.filter((k) => keys.includes(k));
+        point.write.allowed = wasAll || !kept.length ? keys : kept;
+      } else if (rw && w.allowed && (point.write.min !== null || !opts.length && raw.options)) {
+        point.write.allowed = null;
+      }
+      const usedIds = new Set(data.profile.points.flatMap((p) => [p.id, ...Object.values(p.bits || {}).map((b) => b.id)]));
+      point.bits = bitLines.length ? Object.fromEntries(bitLines.map(([n, text]) => {
+        const [label, cls] = text.split(";").map((s) => s.trim());
+        const old = (raw.bits || {})[n];
+        let bitId = old ? old.id : MB.slug(label);
+        while (!old && usedIds.has(bitId)) bitId += "_2";  // the id is topic and entity
+        usedIds.add(bitId);
+        return [n, { ...(old || {}), id: bitId, name: label, device_class: cls || null }];
+      })) : null;
     }
     send({ point_id: pointId || null, point }, `Punkt „${point.name}“ gespeichert`);
   });
@@ -116,7 +165,7 @@ async function editPoint(pointId) {
       (data.own ? "" : "Es ist ein mitgeliefertes Profil – beim Speichern entsteht eine eigene Kopie im Konfigurationsordner (profiles/). ") +
       "Adressen und Datentypen aus der Herstellerdoku übernehmen; unbekannte Adresse: TODO. " +
       "Schreibbare Zahlenwerte brauchen Min und Max. " +
-      (raw.bits || raw.options || sunspec ? "Bits, Auswahltexte und SunSpec-Angaben bleiben unverändert (nur in der Profildatei änderbar)." : "")));
+      (sunspec ? "SunSpec-Angaben bleiben unverändert (nur in der Profildatei änderbar)." : "")));
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -189,7 +238,7 @@ function build(points) {
     const cell = h("td", { class: "num value" }, valueNode(p));
     valueCells.set(p.id, cell);
     return h("tr", {},
-      h("td", {}, p.name, h("div", { class: "muted mono" }, p.id)),
+      h("td", {}, p.name, h("div", { class: "muted mono" }, p.id), h("div", { class: "ha-warn", "data-point": p.id })),
       cell,
       h("td", { class: "mono nowrap" }, p.sunspec ? `SunSpec ${p.sunspec}` : `${p.register} ${p.address ?? "–"}`),
       h("td", { class: "mono" }, p.type || "–"),
@@ -221,6 +270,9 @@ async function refresh() {
   exp.href = `api/profiles/${encodeURIComponent(dev.profile)}/export`;
   exp.download = `${dev.profile}.yaml`;
   exp.hidden = false;
+  const share = document.getElementById("profile-share");
+  share.href = HA_ISSUE_URL;
+  share.hidden = false;
 
   const banners = [];
   if (dev.inactive) {
@@ -236,6 +288,8 @@ async function refresh() {
   for (const p of dev.points) {
     const cell = valueCells.get(p.id);
     if (cell) cell.replaceChildren(valueNode(p));
+    const warn = document.querySelector(`.ha-warn[data-point="${p.id}"]`);
+    if (warn) warn.replaceChildren(...(p.warnings || []).map((text) => h("div", { class: "pill warn" }, "Home Assistant: " + text)));
   }
 }
 

@@ -41,6 +41,7 @@ from modbridge.config import ConfigError, load_config
 from modbridge.diagnostics import build_diagnostics
 from modbridge.modbus.client import ModbusConnectionError, ModbusReadError
 from modbridge.modbus.sunspec import field_unit
+from modbridge.mqtt.discovery import point_warnings
 from modbridge.mqtt.publisher import format_value
 from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, ProfileLibrary, load_profiles
 from modbridge.profiles.model import DataType, Point
@@ -167,6 +168,7 @@ def _point_info(point: Point, value: Any) -> dict[str, Any]:
         "component": point.effective_ha_component(),
         "value": value if not isinstance(value, dict) else None,
         "display": None,
+        "warnings": point_warnings(point, value),
     }
     if point.type is DataType.BITFIELD:
         bits = value if isinstance(value, dict) else {}
