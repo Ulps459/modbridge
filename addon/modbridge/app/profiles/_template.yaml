@@ -116,3 +116,14 @@ profile:
     #   sunspec_model: 160
     #   sunspec_index: 2
     #   field: DCW
+
+  # Berechnete Punkte (optional): Werte aus anderen Punkten dieses Profils.
+  # Erlaubt: Punkt-IDs, Zahlen, + - * /, Klammern, min, max, abs, round.
+  # calculated:
+  #   - id: leistung_gesamt
+  #     name: Leistung gesamt
+  #     formula: leistung_l1 + leistung_l2 + leistung_l3
+  #     unit: W
+  #     device_class: power
+  #     state_class: measurement
+  #     precision: 0

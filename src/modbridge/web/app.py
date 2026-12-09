@@ -24,7 +24,7 @@ import logging
 import secrets
 import socket
 import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -44,7 +44,7 @@ from modbridge.modbus.sunspec import field_unit
 from modbridge.mqtt.discovery import point_warnings
 from modbridge.mqtt.publisher import format_value
 from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, ProfileLibrary, load_profiles
-from modbridge.profiles.model import DataType, Point
+from modbridge.profiles.model import DataType, Point, Profile
 from modbridge.safety.write_guard import DeviceContext, PendingWrite, WriteGuard, WriteLock
 from modbridge.scanner import DEFAULT_PORTS, DEFAULT_UNIT_IDS, ScanError, scan
 from modbridge.web.explorer import ExplorerRequest, decode_table, read_registers
@@ -200,6 +200,13 @@ def _point_info(point: Point, value: Any) -> dict[str, Any]:
             "length": point.length,
         }
     return info
+
+
+def _calculated_info(profile: Profile, values: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {**_point_info(c.as_point(), values.get(c.id)), "calculated": True, "formula": c.formula}
+        for c in profile.calculated
+    ]
 
 
 def _pending_info(p: PendingWrite, now: float) -> dict[str, Any]:
@@ -430,7 +437,8 @@ def create_app(state: WebState) -> FastAPI:
             "enabled": cfg.enabled,
             "diag": {},
             "skipped": [],
-            "points": [_point_info(p, None) for p in profile.points],
+            "points": [_point_info(p, None) for p in profile.points]
+            + _calculated_info(profile, {}),
         }
 
     @app.get("/api/devices/{device_id}", dependencies=auth)
@@ -448,7 +456,8 @@ def create_app(state: WebState) -> FastAPI:
             "inactive": False,
             "diag": ctx.poller.diag.as_dict(),
             "skipped": list(ctx.poller.skipped_points),
-            "points": [_point_info(p, values.get(p.id)) for p in ctx.profile.points],
+            "points": [_point_info(p, values.get(p.id)) for p in ctx.profile.points]
+            + _calculated_info(ctx.profile, values),
         }
 
     @app.post("/api/devices/{device_id}/points/{point_id}/write", dependencies=auth)

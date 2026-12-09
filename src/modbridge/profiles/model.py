@@ -12,6 +12,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from modbridge.common import Duration
+from modbridge.profiles.formula import names as formula_names
+from modbridge.profiles.formula import parse as parse_formula
 
 SLUG_PATTERN = r"^[a-z0-9_]+$"
 TODO = "TODO"
@@ -320,6 +322,52 @@ class Point(_Strict):
         return "binary_sensor" if is_bool else "sensor"
 
 
+class Calculated(_Strict):
+    """A value calculated from other points of the device, e.g. the sum of three phases.
+
+    Read-only; appears in MQTT and Home Assistant like a measured value. It is
+    recalculated after every poll and has no value while one of its inputs has none.
+    """
+
+    id: str = Field(pattern=SLUG_PATTERN)
+    name: str = Field(min_length=1)
+    name_en: str | None = Field(default=None, min_length=1)
+    formula: str = Field(min_length=1)
+    unit: str | None = None
+    device_class: str | None = None
+    state_class: StateClass | None = None
+    precision: int | None = Field(default=None, ge=0, le=10)
+    entity_category: Literal["diagnostic"] | None = None
+    enabled_by_default: bool = True
+
+    @field_validator("formula")
+    @classmethod
+    def _formula_readable(cls, v: str) -> str:
+        parse_formula(v)  # FormulaError is a ValueError
+        return v.strip()
+
+    @property
+    def inputs(self) -> set[str]:
+        return formula_names(parse_formula(self.formula))
+
+    def as_point(self) -> Point:
+        """The value as a point without a register, for publishing and discovery."""
+        return Point.model_construct(
+            id=self.id,
+            name=self.name,
+            name_en=self.name_en,
+            register_type=RegisterType.HOLDING,
+            address=None,
+            type=DataType.FLOAT64,
+            unit=self.unit,
+            device_class=self.device_class,
+            state_class=self.state_class,
+            precision=self.precision,
+            entity_category=self.entity_category,
+            enabled_by_default=self.enabled_by_default,
+        )
+
+
 class Profile(_Strict):
     id: str = Field(pattern=SLUG_PATTERN)
     manufacturer: str = Field(min_length=1)
@@ -327,6 +375,7 @@ class Profile(_Strict):
     version: int = Field(default=1, ge=1)
     defaults: ProfileDefaults = Field(default_factory=ProfileDefaults)
     points: list[Point] = Field(default_factory=list)
+    calculated: list[Calculated] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check(self) -> Profile:
@@ -347,7 +396,29 @@ class Profile(_Strict):
                     f"Punkt {p.id!r}: Adresse {p.address} kleiner als address_base "
                     f"{self.defaults.address_base}"
                 )
+        usable = {
+            p.id
+            for p in self.points
+            if p.is_readable and p.type not in (DataType.STRING, DataType.BITFIELD)
+        }
+        for c in self.calculated:
+            if c.id in seen:
+                raise ValueError(f"Punkt-ID {c.id!r} ist doppelt vergeben")
+            seen.add(c.id)
+            unknown = sorted(c.inputs - usable)
+            if unknown:
+                raise ValueError(
+                    f"Berechneter Punkt {c.id!r}: {', '.join(unknown)} ist kein lesbarer "
+                    "Zahlenwert dieses Profils (Punkt-ID prüfen)"
+                )
+            if not c.inputs:
+                raise ValueError(f"Berechneter Punkt {c.id!r}: die Formel nennt keinen Punkt")
         return self
+
+    @property
+    def all_points(self) -> list[Point]:
+        """Points read from the device plus the calculated ones (as points without register)."""
+        return [*self.points, *(c.as_point() for c in self.calculated)]
 
     @property
     def todo_points(self) -> list[Point]:

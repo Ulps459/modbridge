@@ -170,6 +170,76 @@ async function editPoint(pointId) {
   dlg.showModal();
 }
 
+/** Dialog: add, change or delete a calculated point (formula over other points). */
+async function editCalculated(pointId) {
+  let data;
+  try { data = await MB.api(`api/profiles/${encodeURIComponent(profileId)}`); }
+  catch (e) { MB.toast(e.message, "bad"); return; }
+  const raw = pointId ? (data.profile.calculated || []).find((p) => p.id === pointId) : {};
+  if (!raw) { MB.toast(`Punkt ${pointId} nicht im Profil`, "bad"); return; }
+  const usable = data.profile.points
+    .filter((p) => p.access !== "w" && p.type !== "string" && p.type !== "bitfield").map((p) => p.id);
+
+  const id = h("input", { required: true, size: 20, pattern: "[a-z0-9_]+", value: raw.id || "", disabled: !!pointId });
+  const name = h("input", { required: true, size: 28, value: raw.name || "" });
+  const nameEn = h("input", { size: 28, value: raw.name_en || "", placeholder: "optional" });
+  const formula = h("input", { required: true, size: 60, maxlength: 300, value: raw.formula || "",
+    placeholder: "z. B. leistung_l1 + leistung_l2 + leistung_l3",
+    title: "Punkt-IDs dieses Geräts, Zahlen, + - * /, Klammern sowie min(a, b), max(a, b), abs(a), round(a, 1)" });
+  const unit = h("input", { size: 6, value: raw.unit || "" });
+  const deviceClass = h("input", { size: 14, value: raw.device_class || "", placeholder: "z. B. power" });
+  const stateClass = select(STATE_CLASSES, raw.state_class);
+  const precision = num(raw.precision, { min: 0, max: 10, step: 1 });
+  if (!pointId) name.addEventListener("input", () => { if (!id.dataset.touched) id.value = MB.slug(name.value); });
+  id.addEventListener("input", () => { id.dataset.touched = "1"; });
+
+  const dlg = h("dialog", {});
+  const close = () => { dlg.close(); dlg.remove(); };
+  const send = async (body, what) => {
+    try {
+      const r = await MB.api(`api/profiles/${encodeURIComponent(profileId)}/points`, { body: { ...body, calculated: true } });
+      const problems = Object.entries(r.problems || {}).map(([dev, text]) => `${dev}: ${text}`);
+      if (problems.length) MB.toast(`${what}, aber:\n${problems.join("\n")}`, "bad");
+      else MB.toast(what + (r.restart_needed ? " – aktiv nach Neustart" : ""), "ok");
+      close();
+      built = false;
+    } catch (e) { MB.toast(e.message, "bad"); }
+    refresh();
+  };
+  const form = h("form", { class: "grid" },
+    MB.field("Bezeichnung", name), MB.field("ID", id), MB.field("Bezeichnung englisch (HA)", nameEn),
+    MB.field("Formel", formula),
+    MB.field("Einheit", unit), MB.field("Nachkommastellen", precision),
+    MB.field("Geräteklasse (HA)", deviceClass), MB.field("Zustandsklasse (HA)", stateClass),
+    h("div", { class: "write" },
+      h("button", { class: "primary", type: "submit" }, "Speichern"),
+      h("button", { type: "button", onclick: close }, "Abbrechen"),
+      pointId ? h("button", { type: "button", class: "danger", onclick: () => {
+        if (confirm(`Berechneten Punkt „${raw.name}“ (${pointId}) löschen?\n\nDie Entität verschwindet aus Home Assistant.`)) {
+          send({ point_id: pointId, point: null }, `Punkt „${raw.name}“ gelöscht`);
+        }
+      } }, "Punkt löschen") : null));
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const point = {
+      name: name.value.trim(), name_en: textOrNull(nameEn), formula: formula.value.trim(),
+      unit: textOrNull(unit), device_class: textOrNull(deviceClass), state_class: stateClass.value || null,
+      precision: numOrNull(precision),
+    };
+    if (!pointId) point.id = id.value.trim();
+    send({ point_id: pointId || null, point }, `Punkt „${point.name}“ gespeichert`);
+  });
+  dlg.append(
+    h("h2", { style: "margin-top:0" }, pointId ? `Berechneten Punkt bearbeiten: ${pointId}` : "Berechneten Punkt hinzufügen"),
+    form,
+    h("p", { class: "muted" },
+      "Der Wert wird nach jeder Abfrage aus anderen Punkten dieses Geräts berechnet und erscheint in MQTT und Home Assistant wie ein Messwert (nur lesbar). " +
+      "Erlaubt: Punkt-IDs, Zahlen, + - * /, Klammern, min, max, abs, round. Hat ein verwendeter Punkt keinen Wert, gibt es kein Ergebnis."),
+    h("p", { class: "muted mono" }, "Verwendbare Punkt-IDs: " + usable.join(", ")));
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
 async function write(point, value) {
   let confirmed = false;
   if (point.write && point.write.confirm) {
@@ -240,13 +310,13 @@ function build(points) {
     return h("tr", {},
       h("td", {}, p.name, h("div", { class: "muted mono" }, p.id), h("div", { class: "ha-warn", "data-point": p.id })),
       cell,
-      h("td", { class: "mono nowrap" }, p.sunspec ? `SunSpec ${p.sunspec}` : `${p.register} ${p.address ?? "–"}`),
-      h("td", { class: "mono" }, p.type || "–"),
+      h("td", { class: p.calculated ? "mono" : "mono nowrap" }, p.calculated ? `= ${p.formula}` : p.sunspec ? `SunSpec ${p.sunspec}` : `${p.register} ${p.address ?? "–"}`),
+      h("td", { class: "mono" }, p.calculated ? "berechnet" : p.type || "–"),
       h("td", {}, p.access === "rw" ? MB.pill("rw", "warn")
         : p.access === "w" ? h("span", { class: "pill warn", title: "Nur schreibbar: das Gerät gibt diesen Wert nicht zurück, es gibt keine Kontrolle durch Rücklesen." }, "w")
         : MB.pill("r", "muted")),
       h("td", {}, writeControl(p)),
-      h("td", {}, h("button", { onclick: () => editPoint(p.id) }, "Bearbeiten")));
+      h("td", {}, h("button", { onclick: () => (p.calculated ? editCalculated(p.id) : editPoint(p.id)) }, "Bearbeiten")));
   }));
   built = true;
 }
@@ -295,3 +365,4 @@ async function refresh() {
 
 MB.every(2000, refresh);
 document.getElementById("add-point").addEventListener("click", () => { if (profileId) editPoint(null); });
+document.getElementById("add-calculated").addEventListener("click", () => { if (profileId) editCalculated(null); });

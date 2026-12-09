@@ -154,7 +154,7 @@ class MqttPublisher:
         if old is not None:
             self.devices.remove(old)
             keep = {self.topics.availability(device.id)}
-            for point in profile.points:
+            for point in profile.all_points:
                 if not point.is_todo:
                     keys = [b.id for b in point.bits.values()] if point.bits else [point.id]
                     keep.update(self.topics.state(device.id, key) for key in keys)

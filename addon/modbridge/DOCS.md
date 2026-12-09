@@ -89,6 +89,23 @@ eine eigene Kopie im Unterordner `profiles/`; die vorige Fassung bleibt jeweils 
 (je Zeile `0 = Aus`) und Bits (je Zeile `0 = Name ; Geräteklasse`) trägt man im selben Dialog ein;
 SunSpec-Angaben lassen sich nur in der Profildatei ändern.
 
+**Berechnete Punkte:** mit **Berechneten Punkt hinzufügen** entsteht ein Wert, der nach
+jeder Abfrage aus anderen Punkten desselben Geräts berechnet wird, zum Beispiel
+`leistung_l1 + leistung_l2 + leistung_l3` oder `vorlauf_temp - ruecklauf_temp`. In der
+Formel stehen die IDs der Punkte (die kleine graue Zeile unter dem Namen), Zahlen,
+`+ - * /`, Klammern sowie `min(a, b)`, `max(a, b)`, `abs(a)` und `round(a, 1)`. Der Wert
+ist nur lesbar und erscheint in MQTT und Home Assistant wie ein Messwert. Hat einer der
+verwendeten Punkte keinen Wert, gibt es kein Ergebnis.
+
+**RS485-Geräte über einen Wandler:** Spricht der Wandler selbst Modbus TCP („Modbus
+Gateway“), ist nichts weiter einzustellen. Reicht er die seriellen Telegramme nur durch
+(„transparent“, „TCP Server“), beim Gerät unter **Bearbeiten** die **Übertragung** auf
+„RTU über TCP (Wandler)“ stellen; IP-Adresse und Port sind die des Wandlers, die Unit-ID
+die Busadresse des Geräts. Hängen mehrere Geräte an einem Wandler, bekommt jedes einen
+eigenen Eintrag mit derselben IP-Adresse – der Wandler muss dann mehrere Verbindungen
+zulassen. Diese Betriebsart ist gegen den Simulator geprüft, aber noch nicht an einem
+echten Wandler.
+
 **Profile teilen:** auf der Seite **Import** unter „Profile teilen“ lässt sich jedes Profil
 als `.yaml`-Datei herunterladen (auch auf der Geräteseite: „Profil herunterladen“). Ein
 Profil enthält nur die Registerbeschreibung – keine IP-Adressen, keine Zugangsdaten.

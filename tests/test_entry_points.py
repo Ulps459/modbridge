@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parents[1]
 def test_simulator_cli_profile_and_sunspec(monkeypatch):
     calls = []
 
-    async def fake_serve(profile, host, port, unit_id, seed, fixed):
+    async def fake_serve(profile, host, port, unit_id, seed, fixed, framer="tcp"):
         calls.append((profile.id, host, port, unit_id, seed, fixed))
 
     monkeypatch.setattr(simulator, "serve", fake_serve)

@@ -342,7 +342,7 @@ def device_discovery(
     `language`: "de" or "en" for the entity names; ids and topics never depend on it.
     """
     configs = []
-    for point in profile.points:
+    for point in profile.all_points:
         if point.is_todo:
             continue
         configs.extend(point_configs(topics, device, profile, point, info, language))

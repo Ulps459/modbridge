@@ -31,6 +31,8 @@ from modbridge.modbus.codec import CodecError, DecodedValue, decode_point
 from modbridge.modbus.planner import ReadBlock, plan_reads, split_block
 from modbridge.modbus.proxy import RegisterCache
 from modbridge.modbus.sunspec import SunSpecMap, SunSpecResolution, detect, resolve_profile
+from modbridge.profiles.formula import evaluate as evaluate_formula
+from modbridge.profiles.formula import parse as parse_formula
 from modbridge.profiles.model import Point, Profile
 
 log = logging.getLogger(__name__)
@@ -115,6 +117,10 @@ class DevicePoller:
         self.sunspec: SunSpecResolution | None = None
         self.sunspec_map: SunSpecMap | None = None
         self._sunspec_logged = False
+        # calculated points: (point for publishing, checked formula, ids it reads)
+        self._calculated = [
+            (c.as_point(), parse_formula(c.formula), c.inputs) for c in profile.calculated
+        ]
         self.diag = Diagnostics()
         self.last_values: dict[str, DecodedValue] = {}  # point id -> last decoded value
         self.cache: RegisterCache | None = None  # raw registers for the Modbus proxy
@@ -254,6 +260,7 @@ class DevicePoller:
             if len(self._drops) < 2:
                 self.diag.hint = None
         self.backoff.reset()
+        self._calculate()
         self._set_connected(True)
         self._publish_diag()
 
@@ -280,6 +287,26 @@ class DevicePoller:
             self.diag._bad_points.discard(p.id)
             self.last_values[p.id] = value
             self.sink.publish_point(self.device_id, p, value)
+
+    def _calculate(self) -> None:
+        """Work out the calculated points from the last values and hand them to the sink."""
+        for point, tree, inputs in self._calculated:
+            values: dict[str, float] = {}
+            for name in inputs:
+                value = self.last_values.get(name)
+                if isinstance(value, bool):
+                    value = int(value)
+                if not isinstance(value, int | float):
+                    break  # an input has no value (yet): no result
+                values[name] = value
+            else:
+                result = evaluate_formula(tree, values)
+                if result is None:
+                    continue
+                if point.precision is None:
+                    result = round(result, 6)  # no 0.30000000000000004 in MQTT
+                self.last_values[point.id] = result
+                self.sink.publish_point(self.device_id, point, result)
 
     def _no_answer(self, blocks: list[ReadBlock], i: int) -> bool:
         """A read got no answer at all. If the device answers other requests, the request

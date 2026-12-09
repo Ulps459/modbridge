@@ -7,6 +7,9 @@
   --border: #dde1e7;
   --accent: #1f6feb;
   --accent-text: #ffffff;
+  --button: #eef1f6;
+  --button-hover: #e2e7f0;
+  --field: #ffffff;
   --ok: #1a7f37;
   --ok-bg: #e6f4ea;
   --warn: #9a6700;
@@ -19,19 +22,23 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f131a;
-    --panel: #171c25;
-    --text: #e6e9ef;
-    --muted: #98a2b3;
-    --border: #2a3140;
-    --accent: #4c8dff;
+    --bg: #222935;
+    --panel: #2c3442;
+    --text: #eef1f6;
+    --muted: #aab4c4;
+    --border: #465166;
+    --accent: #6ea4ff;
+    --accent-text: #0e1726;
+    --button: #3d4859;
+    --button-hover: #4a566a;
+    --field: #1d232e;
     --ok: #4ac26b;
-    --ok-bg: #12301c;
+    --ok-bg: #1d4a2c;
     --warn: #e3b341;
-    --warn-bg: #33290c;
+    --warn-bg: #4d3d12;
     --bad: #ff6b6b;
-    --bad-bg: #3a1616;
-    --info-bg: #15233d;
+    --bad-bg: #552323;
+    --info-bg: #26395c;
     color-scheme: dark;
   }
 }
@@ -133,23 +140,24 @@ button, .btn {
   padding: .35rem .8rem;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--button);
   color: var(--text);
   cursor: pointer;
 }
-button:hover:not(:disabled), a.btn:hover { border-color: var(--accent); text-decoration: none; }
+button:hover:not(:disabled), a.btn:hover { border-color: var(--accent); background: var(--button-hover); text-decoration: none; }
 a.btn { display: inline-block; }
-button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.primary, button.primary:hover:not(:disabled) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button.danger { color: var(--bad); border-color: var(--bad); }
+button.danger { background: transparent; }
 button.danger:hover:not(:disabled) { background: var(--bad-bg); }
 button.primary:hover:not(:disabled) { filter: brightness(1.1); }
 button:disabled { opacity: .5; cursor: not-allowed; }
-input, select {
+input, select, textarea {
   font: inherit;
   padding: .3rem .5rem;
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--field);
   color: var(--text);
   min-width: 0;
 }

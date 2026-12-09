@@ -138,6 +138,7 @@ class PointBody(BaseModel):
 
     point_id: str | None = Field(default=None, pattern=SLUG_PATTERN, max_length=60)
     point: dict[str, Any] | None = None
+    calculated: bool = False  # the entry is a calculated point (profile key `calculated`)
 
 
 class ProfileUploadBody(BaseModel):
@@ -539,7 +540,8 @@ def create_router(state: WebState) -> APIRouter:
     async def edit_point(profile_id: str, body: PointBody) -> dict[str, Any]:
         cdir = need_config_dir()
         profile, own = raw_profile(profile_id)
-        points: list[dict[str, Any]] = list(profile.get("points") or [])
+        section = "calculated" if body.calculated else "points"
+        points: list[dict[str, Any]] = list(profile.get(section) or [])
         index = next((i for i, p in enumerate(points) if p.get("id") == body.point_id), None)
         if body.point_id is not None and index is None:
             raise HTTPException(404, f"Punkt {body.point_id!r} nicht im Profil")
@@ -578,7 +580,9 @@ def create_router(state: WebState) -> APIRouter:
             else:
                 points[index] = merged
                 action = f"Punkt {body.point_id!r} geändert"
-        profile = {**profile, "points": points}
+        profile = {**profile, section: points}
+        if not profile.get("calculated"):
+            profile.pop("calculated", None)
         try:
             checked = ProfileFile.model_validate({"profile": profile})
         except ValidationError as err:
@@ -586,7 +590,7 @@ def create_router(state: WebState) -> APIRouter:
         if body.point is not None:
             # Home Assistant would drop the entity without a word in the web UI
             saved_id = body.point_id or body.point.get("id")
-            saved = next((p for p in checked.profile.points if p.id == saved_id), None)
+            saved = next((p for p in checked.profile.all_points if p.id == saved_id), None)
             if saved is not None and (problem := device_class_problem(saved)):
                 raise HTTPException(422, f"Geräteklasse (HA): {problem}")
 

@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.15.0
+
+- Berechnete Punkte: ein Wert aus anderen Punkten des Geräts, z. B. die Summe dreier
+  Phasen oder die Spreizung aus Vor- und Rücklauf. Auf der Geräteseite
+  „Berechneten Punkt hinzufügen“; erlaubt sind Punkt-IDs, Zahlen, + - * /, Klammern,
+  min, max, abs und round. Der Wert erscheint in MQTT und Home Assistant wie ein Messwert.
+- Modbus RTU über TCP: für RS485-Wandler, die die seriellen Telegramme nur durchreichen
+  („transparent“). Einstellung „Übertragung“ beim Hinzufügen und Bearbeiten eines Geräts
+  und im Register-Explorer. Gegen den Simulator geprüft, noch nicht an einem echten
+  Wandler – Rückmeldungen sind willkommen.
+- Dunkles Farbschema aufgehellt; Buttons und Eingabefelder heben sich besser ab.
+
 ## 0.14.0
 
 - Auswahltexte (z. B. 0 = Aus, 1 = Ein, 2 = Auto) und die Bits eines Bitfelds lassen
