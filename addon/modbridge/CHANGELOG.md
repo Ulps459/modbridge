@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.13.8
+
+- Schalter und andere Punkte mit unpassender Geräteklasse (z. B. „bool“ im Feld
+  „Geräteklasse (HA)“) erschienen nicht in Home Assistant, weil Home Assistant die
+  Meldung ablehnte. modbridge lässt eine unpassende Geräteklasse jetzt weg, und beim
+  Speichern eines Registers gibt es eine klare Fehlermeldung.
+
 ## 0.13.7
 
 - Register lassen sich jetzt auch bei abgeschalteten Geräten bearbeiten: Der Gerätename

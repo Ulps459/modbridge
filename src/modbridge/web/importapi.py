@@ -57,6 +57,7 @@ from modbridge.config import (
     set_write_enabled,
     update_device,
 )
+from modbridge.mqtt.discovery import device_class_problem
 from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, ProfileLibrary, load_profiles
 from modbridge.profiles.model import ProfileFile
 
@@ -562,9 +563,15 @@ def create_router(state: WebState) -> APIRouter:
                 action = f"Punkt {body.point_id!r} geändert"
         profile = {**profile, "points": points}
         try:
-            ProfileFile.model_validate({"profile": profile})
+            checked = ProfileFile.model_validate({"profile": profile})
         except ValidationError as err:
             raise HTTPException(422, "Ungültig:\n" + format_validation_error(err)) from err
+        if body.point is not None:
+            # Home Assistant would drop the entity without a word in the web UI
+            saved_id = body.point_id or body.point.get("id")
+            saved = next((p for p in checked.profile.points if p.id == saved_id), None)
+            if saved is not None and (problem := device_class_problem(saved)):
+                raise HTTPException(422, f"Geräteklasse (HA): {problem}")
 
         target = cdir / "profiles" / f"{profile_id}.yaml"
         target.parent.mkdir(parents=True, exist_ok=True)

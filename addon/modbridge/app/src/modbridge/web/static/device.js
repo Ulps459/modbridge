@@ -40,7 +40,7 @@ async function editPoint(pointId) {
   const scale = num(raw.scale, { placeholder: "1" });
   const offset = num(raw.offset, { placeholder: "0" });
   const unit = h("input", { size: 6, value: raw.unit || "" });
-  const deviceClass = h("input", { size: 14, value: raw.device_class || "", placeholder: "z. B. temperature" });
+  const deviceClass = h("input", { size: 14, value: raw.device_class || "", placeholder: "z. B. temperature", title: "Geräteklasse von Home Assistant, z. B. temperature, power, energy. Bei Schaltern leer lassen (oder outlet/switch). Kein Datentyp wie bool." });
   const stateClass = select(STATE_CLASSES, raw.state_class);
   const poll = h("input", { size: 8, value: raw.poll || "", placeholder: "normal" });
   const precision = num(raw.precision, { min: 0, max: 10, step: 1 });

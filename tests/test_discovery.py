@@ -213,3 +213,51 @@ def test_english_falls_back_to_german_without_translation(demo_profile):
     profile = demo_profile.model_copy(update={"points": points})
     english = dict(device_discovery(T, "homeassistant", DEVICE, profile, None, "en"))
     assert cfg(english, "sensor", "ruecklauf_temp")["name"] == "Rücklauftemperatur"
+
+
+def _single(point):
+    """Discovery payload of one point in an otherwise empty profile."""
+    from modbridge.profiles.model import Profile
+
+    profile = Profile.model_validate(
+        {"id": "t", "manufacturer": "T", "model": "T", "points": [point.model_dump(mode="json")]}
+    )
+    found = [
+        (topic.split("/")[1], payload)
+        for topic, payload in device_discovery(T, "homeassistant", DEVICE, profile)
+        if f"/{point.id}/config" in topic
+    ]
+    assert len(found) == 1
+    return found[0]
+
+
+def test_unusable_device_class_is_left_out():
+    """Home Assistant rejects the whole entity if the device class does not fit."""
+    from modbridge.mqtt.discovery import device_class_problem
+
+    coil = {"register": "coil", "type": "bool", "access": "rw"}
+    component, payload = _single(p(**coil, device_class="bool"))
+    assert component == "switch" and "device_class" not in payload
+    assert "Datentyp" in device_class_problem(p(**coil, device_class="bool"))
+
+    _, payload = _single(p(**coil, device_class="temperature"))
+    assert "device_class" not in payload
+    assert "outlet" in device_class_problem(p(**coil, device_class="temperature"))
+
+    _, payload = _single(p(**coil, device_class="outlet"))
+    assert payload["device_class"] == "outlet"
+
+    component, payload = _single(p(device_class="temperature", unit="°C"))
+    assert component == "sensor" and payload["device_class"] == "temperature"
+    assert device_class_problem(p(device_class="temperature")) is None
+    assert device_class_problem(p()) is None
+
+    _, payload = _single(p(device_class="uint16"))  # data type typed into the wrong field
+    assert "device_class" not in payload
+
+    select = p(
+        access="rw", options={0: "Aus", 1: "An"}, write={"allowed": [0, 1]}, device_class="enum"
+    )
+    component, payload = _single(select)
+    assert component == "select" and "device_class" not in payload
+    assert "Auswahl" in device_class_problem(select)

@@ -16,7 +16,7 @@ from modbridge import __version__
 from modbridge.config import DeviceConfig
 from modbridge.modbus.sunspec import field_unit
 from modbridge.mqtt.topics import Topics
-from modbridge.profiles.model import Point, Profile
+from modbridge.profiles.model import DataType, Point, Profile
 
 ON, OFF = "ON", "OFF"
 ORIGIN = {"name": "modbridge", "sw": __version__}
@@ -124,8 +124,9 @@ def point_configs(
         "state_topic": topics.state(dev, point.id),
         **common,
     }
-    if point.device_class and not (component == "sensor" and point.options):
-        payload["device_class"] = point.device_class
+    device_class = usable_device_class(point, component)
+    if device_class and not (component == "sensor" and point.options):
+        payload["device_class"] = device_class
     if component in ("number", "select", "switch", "text"):
         payload["command_topic"] = topics.command(dev, point.id)
     if not point.is_readable:
@@ -165,6 +166,34 @@ def point_configs(
         assert point.length is not None
         payload.update(min=0, max=point.length * 2)
     return [(component, point.id, payload)]
+
+
+# Home Assistant rejects the whole discovery message (the entity never appears) if the
+# device class does not fit the component. Switches know only these two; selects and
+# texts have none.
+SWITCH_DEVICE_CLASSES = ("outlet", "switch")
+_DATA_TYPE_NAMES = frozenset(t.value for t in DataType)
+
+
+def device_class_problem(point: Point, component: str | None = None) -> str | None:
+    """Why Home Assistant would reject this point's device class (German), else None."""
+    value = point.device_class
+    if not value:
+        return None
+    component = component or point.effective_ha_component()
+    if value in _DATA_TYPE_NAMES:
+        return f"„{value}“ ist ein Datentyp, keine Geräteklasse – Feld leer lassen"
+    if component == "switch" and value not in SWITCH_DEVICE_CLASSES:
+        allowed = ", ".join(SWITCH_DEVICE_CLASSES)
+        return f"Schalter kennen nur die Geräteklassen {allowed} – oder das Feld leer lassen"
+    if component in ("select", "text"):
+        return "Auswahl- und Textfelder haben keine Geräteklasse – Feld leer lassen"
+    return None
+
+
+def usable_device_class(point: Point, component: str | None = None) -> str | None:
+    """The point's device class, or None if Home Assistant would reject it."""
+    return None if device_class_problem(point, component) else point.device_class
 
 
 def diagnostic_configs(

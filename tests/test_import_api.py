@@ -358,6 +358,14 @@ async def test_edit_points_of_a_bundled_profile(tmp_path, monkeypatch):
         soll = points["heiz_sollwert"]
         assert soll["access"] == "rw" and "min" in soll["write"]
 
+        # a device class Home Assistant would reject is refused with a clear message
+        r = await c.post(
+            f"{url}/points",
+            json={"point_id": "aussen_temp", "point": {"device_class": "int16"}},
+        )
+        assert r.status_code == 422 and "Datentyp" in r.json()["detail"]
+        assert not own_file.exists()
+
         # change: name and scale of a read-only point, max of a writable one
         r = await c.post(
             f"{url}/points",
