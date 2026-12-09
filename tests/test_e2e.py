@@ -109,7 +109,14 @@ async def test_device_offline_is_reported(mqtt_broker, demo_profile):
         await col.wait_for("modbridge/demo_wp/availability", "online")
         await server.shutdown()
         await col.wait_for("modbridge/demo_wp/availability", "offline", timeout=20)
-        diag = json.loads(await col.wait_for("modbridge/demo_wp/diag"))
+        # the diag message follows the availability message: wait for the new one,
+        # the last one seen may still be from before the device went away
+        diag: dict = {}
+        for _ in range(250):
+            diag = json.loads(await col.wait_for("modbridge/demo_wp/diag"))
+            if diag["connected"] is False:
+                break
+            await asyncio.sleep(0.02)
         assert diag["connected"] is False and diag["errors"] >= 3
         stop.set()
         await asyncio.wait_for(gateway, 15)
