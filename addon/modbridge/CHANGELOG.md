@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.13.5
+
+- Den MQTT-Zugang holt modbridge jetzt über den Unix-Socket des Supervisors statt über
+  das Netzwerk. Home Assistant kündigt den alten Weg ab („called the Supervisor API over
+  TCP“); die Warnung im Supervisor-Protokoll entfällt damit. Auf älteren
+  Home-Assistant-Versionen ohne Socket bleibt der bisherige Weg erhalten.
+
 ## 0.13.4
 
 - Eigenes AppArmor-Profil: die App darf nur noch in ihre eigenen Ordner schreiben und

@@ -22,6 +22,9 @@ profile modbridge flags=(attach_disconnected,mediate_deleted) {
   /dev/null rw,
   /dev/tty rw,
 
+  # Supervisor API (MQTT access) over its Unix socket
+  /run/supervisor/api/supervisor.sock rw,
+
   # Modbus TCP, MQTT, web interface, name resolution
   network inet stream,
   network inet dgram,

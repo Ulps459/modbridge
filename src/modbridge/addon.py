@@ -1,9 +1,12 @@
 """Running as Home Assistant app (formerly "add-on").
 
-Detected by the SUPERVISOR_TOKEN environment variable. Before the normal start:
+Detected by the SUPERVISOR_SOCKET or SUPERVISOR_TOKEN environment variable. Before the
+normal start:
 - options from /data/options.json (log level, dry-run) -> environment
 - MQTT connection details: from the app option `mqtt_host` (own broker) or, if that is
-  empty, from the Supervisor (GET http://supervisor/services/mqtt)
+  empty, from the Supervisor (GET /services/mqtt). The Supervisor is asked over its
+  Unix socket (SUPERVISOR_SOCKET, no token needed: the socket identifies the app). Older
+  Supervisors have no socket; there the request goes to http://supervisor with the token.
 - web UI in ingress mode on port 8099 (only the Supervisor may connect)
 - /config (app_config folder) gets a devices.yaml template on first start
 
@@ -12,9 +15,11 @@ Uses only the standard library (no extra dependency for one HTTP request).
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
+import socket
 import urllib.error
 import urllib.request
 from collections.abc import MutableMapping
@@ -73,7 +78,8 @@ class AppError(Exception):
 
 
 def is_app(env: MutableMapping[str, str] | None = None) -> bool:
-    return bool((os.environ if env is None else env).get("SUPERVISOR_TOKEN"))
+    env = os.environ if env is None else env
+    return bool(env.get("SUPERVISOR_SOCKET") or env.get("SUPERVISOR_TOKEN"))
 
 
 def read_options(path: Path = OPTIONS_FILE) -> dict[str, Any]:
@@ -87,20 +93,84 @@ def read_options(path: Path = OPTIONS_FILE) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def fetch_mqtt(token: str, base_url: str = SUPERVISOR_URL, timeout: float = 10.0) -> dict[str, Any]:
-    """MQTT details from the Supervisor: host, port, username, password, ssl, protocol."""
-    req = urllib.request.Request(
-        f"{base_url}/services/mqtt", headers={"Authorization": f"Bearer {token}"}
-    )
+class _UnixHTTPConnection(http.client.HTTPConnection):
+    """HTTP over the Unix socket the Supervisor listens on for this app."""
+
+    def __init__(self, socket_path: str, timeout: float) -> None:
+        super().__init__("supervisor", timeout=timeout)
+        self._socket_path = socket_path
+
+    def connect(self) -> None:
+        # getattr: AF_UNIX does not exist on Windows (development only)
+        sock = socket.socket(getattr(socket, "AF_UNIX"), socket.SOCK_STREAM)  # noqa: B009
+        sock.settimeout(self.timeout)
+        try:
+            sock.connect(self._socket_path)
+        except OSError:
+            sock.close()
+            raise
+        self.sock = sock
+
+
+def _get_over_socket(socket_path: str, path: str, timeout: float) -> tuple[int, bytes]:
+    """GET on the Supervisor's Unix socket. Raises OSError if it cannot be reached."""
+    conn = _UnixHTTPConnection(socket_path, timeout)
+    try:
+        conn.request("GET", path)
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    except (AttributeError, http.client.HTTPException) as err:
+        raise OSError(str(err)) from err
+    finally:
+        conn.close()
+
+
+def _get_over_tcp(base_url: str, path: str, token: str, timeout: float) -> tuple[int, bytes]:
+    """GET on http://supervisor with the token (Supervisors without a socket)."""
+    req = urllib.request.Request(f"{base_url}{path}", headers={"Authorization": f"Bearer {token}"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+            return int(resp.status), resp.read()
     except urllib.error.HTTPError as err:
+        return err.code, b""
+    except urllib.error.URLError as err:
+        raise OSError(str(err.reason)) from err
+
+
+def fetch_mqtt(
+    token: str,
+    base_url: str = SUPERVISOR_URL,
+    timeout: float = 10.0,
+    socket_path: str = "",
+) -> dict[str, Any]:
+    """MQTT details from the Supervisor: host, port, username, password, ssl, protocol.
+
+    Over the Unix socket if `socket_path` is given and answers, otherwise over TCP with
+    the token.
+    """
+    path = "/services/mqtt"
+    result: tuple[int, bytes] | None = None
+    if socket_path:
+        try:
+            result = _get_over_socket(socket_path, path, timeout)
+        except OSError as err:
+            if not token:
+                raise AppError(f"Supervisor nicht erreichbar: {err}") from err
+            log.debug("Supervisor-Socket %s nicht nutzbar (%s) – versuche TCP", socket_path, err)
+    if result is None:
+        try:
+            result = _get_over_tcp(base_url, path, token, timeout)
+        except OSError as err:
+            raise AppError(f"Supervisor nicht erreichbar: {err}") from err
+    status, raw = result
+    if status != 200:
         raise AppError(
-            f"Supervisor liefert keinen MQTT-Dienst (HTTP {err.code}) – "
+            f"Supervisor liefert keinen MQTT-Dienst (HTTP {status}) – "
             "ist der Mosquitto-Broker installiert und gestartet?"
-        ) from err
-    except (urllib.error.URLError, TimeoutError, ValueError) as err:
+        )
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except ValueError as err:
         raise AppError(f"Supervisor nicht erreichbar: {err}") from err
     data = body.get("data", body) if isinstance(body, dict) else {}
     if not isinstance(data, dict) or not data.get("host"):
@@ -165,7 +235,11 @@ def prepare_environment(
         return
 
     try:
-        mqtt = fetch_mqtt(env["SUPERVISOR_TOKEN"], base_url)
+        mqtt = fetch_mqtt(
+            env.get("SUPERVISOR_TOKEN", ""),
+            base_url,
+            socket_path=env.get("SUPERVISOR_SOCKET", ""),
+        )
     except AppError as err:
         log.error("%s", err)
         log.error("Alternativ in der App unter „Konfiguration“ einen eigenen MQTT-Server eintragen")

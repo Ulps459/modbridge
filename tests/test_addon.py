@@ -1,6 +1,8 @@
 """HA app mode: Supervisor services, options, devices.yaml template - with a fake Supervisor."""
 
 import json
+import socket
+import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -52,8 +54,45 @@ def supervisor():
     server.shutdown()
 
 
+needs_unix = pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="no Unix sockets")
+
+
+@pytest.fixture
+def supervisor_socket(tmp_path):
+    """Fake Supervisor on a Unix socket: knows the app by the socket, reads no token."""
+    state = {"status": 200, "body": {"result": "ok", "data": MQTT}, "auth": [], "paths": []}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            state["auth"].append(self.headers.get("Authorization"))
+            state["paths"].append(self.path)
+            payload = json.dumps(state["body"]).encode()
+            self.send_response(state["status"])
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def address_string(self):
+            return "unix"
+
+        def log_message(self, *args):
+            pass
+
+    class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+        daemon_threads = True
+
+    state["path"] = str(tmp_path / "supervisor.sock")
+    server = Server(state["path"], Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield state
+    server.shutdown()
+    server.server_close()
+
+
 def test_is_app():
     assert addon.is_app({"SUPERVISOR_TOKEN": "x"})
+    assert addon.is_app({"SUPERVISOR_SOCKET": "/run/supervisor/api/supervisor.sock"})
     assert not addon.is_app({})
     assert not addon.is_app({"SUPERVISOR_TOKEN": ""})
 
@@ -80,6 +119,48 @@ def test_fetch_mqtt_unreachable():
 
     with pytest.raises(addon.AppError, match="nicht erreichbar"):
         addon.fetch_mqtt(TOKEN, f"http://127.0.0.1:{free_port()}", timeout=1)
+
+
+@needs_unix
+def test_fetch_mqtt_over_socket(supervisor_socket):
+    data = addon.fetch_mqtt("", "http://127.0.0.1:1", socket_path=supervisor_socket["path"])
+    assert data["host"] == "core-mosquitto" and data["password"] == "geheim"
+    assert supervisor_socket["paths"] == ["/services/mqtt"]
+    assert supervisor_socket["auth"] == [None]  # no token on the socket
+
+
+@needs_unix
+def test_fetch_mqtt_over_socket_no_service(supervisor_socket):
+    supervisor_socket["status"] = 400
+    with pytest.raises(addon.AppError, match="Mosquitto"):
+        addon.fetch_mqtt("", socket_path=supervisor_socket["path"])
+
+
+@needs_unix
+def test_prepare_environment_prefers_socket(supervisor_socket, supervisor, tmp_path):
+    env = {"SUPERVISOR_TOKEN": TOKEN, "SUPERVISOR_SOCKET": supervisor_socket["path"]}
+    addon.prepare_environment(env, tmp_path / "x.json", supervisor["url"], tmp_path)
+    assert env["MQTT_HOST"] == "core-mosquitto"
+    assert supervisor["auth"] == []  # TCP with the token is not used
+    assert len(supervisor_socket["paths"]) == 1
+
+
+def test_fetch_mqtt_socket_missing_falls_back_to_tcp(supervisor, tmp_path):
+    """Older Supervisor or socket not mounted: the token over TCP still works."""
+    data = addon.fetch_mqtt(TOKEN, supervisor["url"], socket_path=str(tmp_path / "fehlt.sock"))
+    assert data["host"] == "core-mosquitto"
+    assert supervisor["auth"] == [f"Bearer {TOKEN}"]
+
+
+def test_fetch_mqtt_socket_missing_without_token(tmp_path):
+    with pytest.raises(addon.AppError, match="nicht erreichbar"):
+        addon.fetch_mqtt("", socket_path=str(tmp_path / "fehlt.sock"))
+
+
+def test_fetch_mqtt_invalid_answer(supervisor):
+    supervisor["body"] = "kein JSON-Objekt"
+    with pytest.raises(addon.AppError, match="MQTT-Host"):
+        addon.fetch_mqtt(TOKEN, supervisor["url"])
 
 
 def test_read_options(tmp_path):
