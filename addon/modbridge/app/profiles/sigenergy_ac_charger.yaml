@@ -1,0 +1,52 @@
+# ============================================================================
+#  Sigenergy AC-Wallbox (Sigen EVAC 7/11/22 kW)
+#
+#  Quelle: Sigenergy „Modbus Protocol“, Version V2.10 (2026-11-03),
+#          Tabelle 5-5 „AC-Charger running information“.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der mySigen-App
+#  vergleichen.
+#
+#    - Modbus TCP in der mySigen-App einschalten, Port 502.
+#    - Verbunden wird immer mit der IP-Adresse eines Wechselrichters der
+#      Anlage. Darüber sind alle Geräte der Anlage erreichbar – jedes unter
+#      seiner eigenen Unit-ID (Modbus-Adresse).
+#    - Unit-ID: in der mySigen-App vergeben (1–246). Hier ist 1 eingetragen –
+#      am Gerät in modbridge auf die eigene Adresse stellen.
+#    - Die Wallbox hat keinen eigenen Modbus-Zugang: Sie muss an einem
+#      Sigenergy-Wechselrichter angemeldet sein und wird über DESSEN
+#      IP-Adresse mit ihrer eigenen Unit-ID angesprochen.
+#    - Start/Stopp (42000) und Ladestrom (42001) sind dokumentiert, hier aber
+#      nicht enthalten.
+#    - Adressen wie in der Unterlage (Protokolladresse, z. B. 30005), alle
+#      Punkte sind Input-Register (Funktion 0x04).
+#    - Die Unterlage gibt einen „Gain“ an: Wert = Rohwert / Gain. Leistung in
+#      kW, Energie in kWh.
+#    - gap_tolerance 0: reservierte und nicht benutzte Register werden nicht
+#      mitgelesen. Ältere Firmware kennt neuere Register evtl. nicht – solche
+#      Punkte dann im eigenen Profil entfernen.
+#    - Mindestabstand zwischen zwei Anfragen laut Unterlage: 100 ms.
+#    - NUR LESEND. Steuerung (Betriebsart, Leistungsvorgaben, Laden) ist
+#      bewusst nicht enthalten.
+# ============================================================================
+profile:
+  id: sigenergy_ac_charger
+  manufacturer: Sigenergy
+  model: Sigen EVAC (AC-Wallbox)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    - {id: zustand, name: Ladezustand (IEC 61851), name_en: Charging state (IEC 61851), register: input, address: 32000, type: uint16, options: {0: Initialisierung, 1: A – kein Fahrzeug, 2: B1 – Fahrzeug verbunden, 3: B2 – Fahrzeug verbunden (Laden freigegeben), 4: C1 – Fahrzeug bereit, 5: C2 – Laden, 6: F – Wallbox nicht verfügbar, 7: E – Fehler}}
+    - {id: ladeleistung, name: Ladeleistung, name_en: Charging power, register: input, address: 32003, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: energie_gesamt, name: Geladene Energie gesamt, name_en: Total energy consumed, register: input, address: 32001, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: nennleistung, name: Nennleistung, name_en: Rated power, register: input, address: 32005, type: uint32, scale: 0.001, unit: kW, device_class: power, precision: 2, poll: slow, entity_category: diagnostic}
+    - {id: nennstrom, name: Nennstrom, name_en: Rated current, register: input, address: 32007, type: int32, scale: 0.01, unit: A, device_class: current, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: nennspannung, name: Nennspannung, name_en: Rated voltage, register: input, address: 32009, type: uint16, scale: 0.1, unit: V, device_class: voltage, precision: 0, poll: slow, entity_category: diagnostic}
+    - {id: sicherung_nennstrom, name: Vorsicherung Nennstrom, name_en: Input breaker rated current, register: input, address: 32010, type: int32, scale: 0.01, unit: A, device_class: current, precision: 1, poll: slow, entity_category: diagnostic}

@@ -1,0 +1,96 @@
+# ============================================================================
+#  Sigenergy Wechselrichter (SigenStor, Sigen Hybrid, Sigen PV) – Einzelgerät
+#
+#  Quelle: Sigenergy „Modbus Protocol“, Version V2.10 (2026-11-03),
+#          Tabelle 5-3 „Hybrid inverter running information“.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der mySigen-App
+#  vergleichen.
+#
+#    - Modbus TCP in der mySigen-App einschalten, Port 502.
+#    - Verbunden wird immer mit der IP-Adresse eines Wechselrichters der
+#      Anlage. Darüber sind alle Geräte der Anlage erreichbar – jedes unter
+#      seiner eigenen Unit-ID (Modbus-Adresse).
+#    - Unit-ID: in der mySigen-App vergeben (1–246). Hier ist 1 eingetragen –
+#      am Gerät in modbridge auf die eigene Adresse stellen.
+#    - Speicherpunkte gelten nur für Geräte mit Batterie. Bei reinen
+#      PV-Wechselrichtern diese Punkte im eigenen Profil entfernen, falls das
+#      Gerät sie mit einem Fehler beantwortet.
+#    - Batterie Leistung (30599): Die Unterlage nennt das Vorzeichen nur beim
+#      Anlagenwert (> 0 Laden, < 0 Entladen) – am Gerät prüfen.
+#    - Bei einphasigen Geräten (Ausgangstyp L/N) gelten nur die Werte von L1.
+#    - PV3/PV4 sind in Home Assistant zunächst ausgeschaltet; Geräte mit mehr
+#      als 4 Strings: weitere Register siehe Unterlage (31042 ff.).
+#    - Adressen wie in der Unterlage (Protokolladresse, z. B. 30005), alle
+#      Punkte sind Input-Register (Funktion 0x04).
+#    - Die Unterlage gibt einen „Gain“ an: Wert = Rohwert / Gain. Leistung in
+#      kW, Energie in kWh.
+#    - gap_tolerance 0: reservierte und nicht benutzte Register werden nicht
+#      mitgelesen. Ältere Firmware kennt neuere Register evtl. nicht – solche
+#      Punkte dann im eigenen Profil entfernen.
+#    - Mindestabstand zwischen zwei Anfragen laut Unterlage: 100 ms.
+#    - NUR LESEND. Steuerung (Betriebsart, Leistungsvorgaben, Laden) ist
+#      bewusst nicht enthalten.
+# ============================================================================
+profile:
+  id: sigenergy_inverter
+  manufacturer: Sigenergy
+  model: Wechselrichter (Hybrid / PV)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+
+    # --- Gerät -------------------------------------------------------------
+    - {id: modell, name: Modell, name_en: Model, register: input, address: 30500, type: string, length: 15, poll: slow, entity_category: diagnostic}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: input, address: 30515, type: string, length: 10, poll: slow, entity_category: diagnostic, device_info: serial_number}
+    - {id: firmware, name: Firmware, name_en: Firmware, register: input, address: 30525, type: string, length: 15, poll: slow, entity_category: diagnostic, device_info: sw_version}
+    - {id: nennleistung, name: Nennleistung, name_en: Rated active power, register: input, address: 30540, type: uint32, scale: 0.001, unit: kW, device_class: power, precision: 2, poll: slow, entity_category: diagnostic}
+    - {id: betriebszustand, name: Betriebszustand, name_en: Running state, register: input, address: 30578, type: uint16, options: {0: Bereitschaft, 1: In Betrieb, 2: Störung, 3: Abgeschaltet, 7: Umgebungsbedingungen unzulässig}}
+    - {id: ausgangstyp, name: Ausgangstyp, name_en: Output type, register: input, address: 31004, type: uint16, options: {0: L/N, 1: L1/L2/L3, 2: L1/L2/L3/N, 3: L1/L2/N}, poll: slow, entity_category: diagnostic}
+    - {id: innentemperatur, name: Innentemperatur, name_en: Internal temperature, register: input, address: 31003, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, entity_category: diagnostic}
+    - {id: isolationswiderstand, name: Isolationswiderstand, name_en: Insulation resistance, register: input, address: 31037, type: uint16, scale: 0.001, unit: "MΩ", state_class: measurement, precision: 3, poll: slow, entity_category: diagnostic}
+
+    # --- AC-Seite ----------------------------------------------------------
+    - {id: wirkleistung, name: Wirkleistung, name_en: Active power, register: input, address: 30587, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: blindleistung, name: Blindleistung, name_en: Reactive power, register: input, address: 30589, type: int32, scale: 0.001, unit: kvar, device_class: reactive_power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: netzfrequenz, name: Netzfrequenz, name_en: Grid frequency, register: input, address: 31002, type: uint16, scale: 0.01, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: input, address: 31011, type: uint32, scale: 0.01, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: input, address: 31013, type: uint32, scale: 0.01, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: input, address: 31015, type: uint32, scale: 0.01, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: input, address: 31017, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: input, address: 31019, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: input, address: 31021, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: input, address: 31023, type: int16, scale: 0.001, state_class: measurement, precision: 3}
+
+    # --- PV (Anzahl Strings: Register 31025) -------------------------------
+    - {id: pv_strings, name: PV-Strings, name_en: PV string count, register: input, address: 31025, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: pv_leistung, name: PV-Leistung, name_en: PV power, register: input, address: 31035, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: pv1_spannung, name: PV1 Spannung, name_en: PV1 voltage, register: input, address: 31027, type: int16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: pv1_strom, name: PV1 Strom, name_en: PV1 current, register: input, address: 31028, type: int16, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: pv2_spannung, name: PV2 Spannung, name_en: PV2 voltage, register: input, address: 31029, type: int16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: pv2_strom, name: PV2 Strom, name_en: PV2 current, register: input, address: 31030, type: int16, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: pv3_spannung, name: PV3 Spannung, name_en: PV3 voltage, register: input, address: 31031, type: int16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: pv3_strom, name: PV3 Strom, name_en: PV3 current, register: input, address: 31032, type: int16, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: pv4_spannung, name: PV4 Spannung, name_en: PV4 voltage, register: input, address: 31033, type: int16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: pv4_strom, name: PV4 Strom, name_en: PV4 current, register: input, address: 31034, type: int16, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: pv_energie_tag, name: PV-Energie heute, name_en: PV energy today, register: input, address: 31509, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: pv_energie_gesamt, name: PV-Energie gesamt, name_en: PV energy total, register: input, address: 31511, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+
+    # --- Speicher (nur Geräte mit Batterie) --------------------------------
+    - {id: batterie_leistung, name: Batterie Leistung, name_en: Battery power, register: input, address: 30599, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: batterie_soc, name: Batterie Ladezustand, name_en: Battery state of charge, register: input, address: 30601, type: uint16, scale: 0.1, unit: "%", device_class: battery, state_class: measurement, precision: 1}
+    - {id: batterie_soh, name: Batterie Gesundheitszustand, name_en: Battery state of health, register: input, address: 30602, type: uint16, scale: 0.1, unit: "%", state_class: measurement, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: batterie_zelltemperatur, name: Batterie Zelltemperatur (Mittel), name_en: Battery average cell temperature, register: input, address: 30603, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: batterie_zellspannung, name: Batterie Zellspannung (Mittel), name_en: Battery average cell voltage, register: input, address: 30604, type: uint16, scale: 0.001, unit: V, device_class: voltage, state_class: measurement, precision: 3, entity_category: diagnostic}
+    - {id: batterie_nennkapazitaet, name: Batterie Nennkapazität, name_en: Battery rated capacity, register: input, address: 30548, type: uint32, scale: 0.01, unit: kWh, device_class: energy_storage, state_class: measurement, precision: 2, poll: slow, entity_category: diagnostic}
+    - {id: batterie_ladung_tag, name: Batterie geladen heute, name_en: Battery charged today, register: input, address: 30566, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: batterie_ladung_gesamt, name: Batterie geladen gesamt, name_en: Battery charged total, register: input, address: 30568, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: batterie_entladung_tag, name: Batterie entladen heute, name_en: Battery discharged today, register: input, address: 30572, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: batterie_entladung_gesamt, name: Batterie entladen gesamt, name_en: Battery discharged total, register: input, address: 30574, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}

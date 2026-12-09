@@ -564,3 +564,38 @@ def test_solaredge_sunspec_profile_resolves_inverter_and_first_meter():
     resolved, _, problems = resolve_profile(p, SunSpecMap(40000, with_meter.models[:2]))
     assert len(problems) == 9 and all("203" in x for x in problems)
     assert "ac_leistung" in {pt.id for pt in resolved.points}
+
+
+# --- Sigenergy ------------------------------------------------------------------
+
+
+def test_sigenergy_profiles_are_read_only_input_registers_from_the_document():
+    # Sigenergy Modbus Protocol V2.10: tables 5-1 (plant), 5-3 (inverter), 5-5 (AC charger)
+    plant, inv, evac = (_load(f"sigenergy_{n}") for n in ("plant", "inverter", "ac_charger"))
+    assert (plant.defaults.unit_id, plant.defaults.word_order, plant.defaults.gap_tolerance) == (
+        247,
+        "big",
+        0,
+    )
+    for p in (plant, inv, evac):
+        assert all(pt.access == "r" and pt.register_type.value == "input" for pt in p.points)
+        assert all(pt.name_en for pt in p.points)
+    assert (_addr(plant, "netz_leistung"), _addr(plant, "batterie_soc")) == (30005, 30014)
+    assert (_addr(plant, "pv_leistung"), _addr(plant, "batterie_leistung")) == (30035, 30037)
+    assert (_addr(plant, "netz_energie_bezug"), _addr(plant, "netz_energie_einspeisung")) == (
+        30216,
+        30220,
+    )
+    assert (_addr(inv, "seriennummer"), _addr(inv, "wirkleistung")) == (30515, 30587)
+    assert (_addr(inv, "spannung_l1"), _addr(inv, "pv1_spannung"), _addr(inv, "pv_leistung")) == (
+        31011,
+        31027,
+        31035,
+    )
+    assert (_addr(evac, "zustand"), _addr(evac, "ladeleistung")) == (32000, 32003)
+    # reserved ranges of the document must never be read
+    reserved = set(range(30073, 30083)) | set(range(30287, 30292)) | set(range(30554, 30566))
+    for p in (plant, inv):
+        for blocks in plan_reads(p).values():
+            for block in blocks:
+                assert not reserved & set(range(block.start, block.start + block.count))

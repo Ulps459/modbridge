@@ -1,0 +1,97 @@
+# ============================================================================
+#  Sigenergy Anlage – Gesamtwerte über die Anlagenadresse 247
+#
+#  Quelle: Sigenergy „Modbus Protocol“, Version V2.10 (2026-11-03),
+#          Tabelle 5-1 „Plant running information“.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der mySigen-App
+#  vergleichen.
+#
+#    - Modbus TCP in der mySigen-App einschalten, Port 502.
+#    - Verbunden wird immer mit der IP-Adresse eines Wechselrichters der
+#      Anlage. Darüber sind alle Geräte der Anlage erreichbar – jedes unter
+#      seiner eigenen Unit-ID (Modbus-Adresse).
+#    - Unit-ID 247 ist die feste „Anlagenadresse“: Gesamtwerte der Anlage
+#      (Netz, PV, Speicher, Verbrauch), unabhängig von der Zahl der Geräte.
+#    - Speicherwerte gibt es nur bei SigenStor, Sigen Hybrid und Sigen PV
+#      M1-HYB; Strom/Spannung am Netzsensor nur bei SigenStor und Sigen Hybrid.
+#    - Energiezähler 30200–30223: Die Unterlage nennt zusätzlich eine „neue
+#      Statistik“ (30228–30268), die nach einem Firmware-Update bei 0 beginnt;
+#      sie ist hier nicht enthalten.
+#    - Adressen wie in der Unterlage (Protokolladresse, z. B. 30005), alle
+#      Punkte sind Input-Register (Funktion 0x04).
+#    - Die Unterlage gibt einen „Gain“ an: Wert = Rohwert / Gain. Leistung in
+#      kW, Energie in kWh.
+#    - gap_tolerance 0: reservierte und nicht benutzte Register werden nicht
+#      mitgelesen. Ältere Firmware kennt neuere Register evtl. nicht – solche
+#      Punkte dann im eigenen Profil entfernen.
+#    - Mindestabstand zwischen zwei Anfragen laut Unterlage: 100 ms.
+#    - NUR LESEND. Steuerung (Betriebsart, Leistungsvorgaben, Laden) ist
+#      bewusst nicht enthalten.
+# ============================================================================
+profile:
+  id: sigenergy_plant
+  manufacturer: Sigenergy
+  model: Anlage (Wechselrichter, Speicher, Netzsensor)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 247
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+
+    # --- Betrieb -----------------------------------------------------------
+    - {id: ems_betriebsart, name: EMS-Betriebsart, name_en: EMS work mode, register: input, address: 30003, type: uint16, options: {0: Maximaler Eigenverbrauch, 1: KI-Modus, 2: Zeittarif (TOU), 5: Volleinspeisung, 7: Externes EMS, 9: Benutzerdefiniert}}
+    - {id: netzsensor_status, name: Netzsensor, name_en: Grid sensor, register: input, address: 30004, type: uint16, options: {0: Nicht verbunden, 1: Verbunden}, entity_category: diagnostic}
+    - {id: netzbetrieb, name: Netzbetrieb, name_en: On/off grid status, register: input, address: 30009, type: uint16, options: {0: Am Netz, 1: Inselbetrieb (automatisch), 2: Inselbetrieb (manuell)}}
+    - {id: anlagenzustand, name: Anlagenzustand, name_en: Plant running state, register: input, address: 30051, type: uint16, options: {0: Bereitschaft, 1: In Betrieb, 2: Störung, 3: Abgeschaltet, 7: Umgebungsbedingungen unzulässig}}
+
+    # --- Netzanschlusspunkt (> 0 Bezug, < 0 Einspeisung) -------------------
+    - {id: netz_leistung, name: Netz Leistung, name_en: Grid power, register: input, address: 30005, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: netz_blindleistung, name: Netz Blindleistung, name_en: Grid reactive power, register: input, address: 30007, type: int32, scale: 0.001, unit: kvar, device_class: reactive_power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: netz_leistung_l1, name: Netz Leistung L1, name_en: Grid power L1, register: input, address: 30052, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2}
+    - {id: netz_leistung_l2, name: Netz Leistung L2, name_en: Grid power L2, register: input, address: 30054, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2}
+    - {id: netz_leistung_l3, name: Netz Leistung L3, name_en: Grid power L3, register: input, address: 30056, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2}
+
+    # --- Anlage ------------------------------------------------------------
+    - {id: anlage_leistung, name: Anlage Leistung, name_en: Plant active power, register: input, address: 30031, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2}
+    - {id: anlage_blindleistung, name: Anlage Blindleistung, name_en: Plant reactive power, register: input, address: 30033, type: int32, scale: 0.001, unit: kvar, device_class: reactive_power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: anlage_leistung_l1, name: Anlage Leistung L1, name_en: Plant power L1, register: input, address: 30015, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: anlage_leistung_l2, name: Anlage Leistung L2, name_en: Plant power L2, register: input, address: 30017, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: anlage_leistung_l3, name: Anlage Leistung L3, name_en: Plant power L3, register: input, address: 30019, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: pv_leistung, name: PV-Leistung, name_en: PV power, register: input, address: 30035, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: verbrauch_leistung, name: Verbrauch Leistung, name_en: Total load power, register: input, address: 30284, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: fremdwechselrichter_leistung, name: Fremd-Wechselrichter Leistung, name_en: Third-party inverter power, register: input, address: 30194, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, enabled_by_default: false}
+
+    # --- Speicher (Leistung: > 0 Laden, < 0 Entladen) ----------------------
+    - {id: batterie_leistung, name: Batterie Leistung, name_en: Battery power, register: input, address: 30037, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, poll: fast}
+    - {id: batterie_soc, name: Batterie Ladezustand, name_en: Battery state of charge, register: input, address: 30014, type: uint16, scale: 0.1, unit: "%", device_class: battery, state_class: measurement, precision: 1}
+    - {id: batterie_soh, name: Batterie Gesundheitszustand, name_en: Battery state of health, register: input, address: 30087, type: uint16, scale: 0.1, unit: "%", state_class: measurement, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: batterie_max_ladeleistung, name: Batterie max. Ladeleistung, name_en: Battery max. charging power, register: input, address: 30047, type: uint32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: batterie_max_entladeleistung, name: Batterie max. Entladeleistung, name_en: Battery max. discharging power, register: input, address: 30049, type: uint32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: batterie_ladbare_energie, name: Batterie ladbare Energie, name_en: Battery chargeable energy, register: input, address: 30064, type: uint32, scale: 0.01, unit: kWh, device_class: energy_storage, state_class: measurement, precision: 2}
+    - {id: batterie_entladbare_energie, name: Batterie entladbare Energie, name_en: Battery dischargeable energy, register: input, address: 30066, type: uint32, scale: 0.01, unit: kWh, device_class: energy_storage, state_class: measurement, precision: 2}
+    - {id: batterie_nennkapazitaet, name: Batterie Nennkapazität, name_en: Battery rated capacity, register: input, address: 30083, type: uint32, scale: 0.01, unit: kWh, device_class: energy_storage, state_class: measurement, precision: 2, poll: slow, entity_category: diagnostic}
+    - {id: batterie_zelltemperatur, name: Batterie Zelltemperatur (Mittel), name_en: Battery average cell temperature, register: input, address: 30286, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+
+    # --- Energiezähler -----------------------------------------------------
+    - {id: pv_energie_tag, name: PV-Energie heute, name_en: PV energy today, register: input, address: 30272, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: pv_energie_gesamt, name: PV-Energie gesamt, name_en: PV energy total, register: input, address: 30088, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: verbrauch_energie_tag, name: Verbrauch heute, name_en: Load consumption today, register: input, address: 30092, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: verbrauch_energie_gesamt, name: Verbrauch gesamt, name_en: Load consumption total, register: input, address: 30094, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: netz_energie_bezug, name: Netzbezug gesamt, name_en: Grid import total, register: input, address: 30216, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: netz_energie_einspeisung, name: Einspeisung gesamt, name_en: Grid export total, register: input, address: 30220, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: batterie_energie_geladen, name: Batterie geladen gesamt, name_en: Battery charged total, register: input, address: 30200, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: batterie_energie_entladen, name: Batterie entladen gesamt, name_en: Battery discharged total, register: input, address: 30204, type: uint64, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+
+    # --- Netzsensor Strom/Spannung (nur SigenStor und Sigen Hybrid) --------
+    - {id: netz_strom_l1, name: Netz Strom L1, name_en: Grid current L1, register: input, address: 30292, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: netz_strom_l2, name: Netz Strom L2, name_en: Grid current L2, register: input, address: 30294, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: netz_strom_l3, name: Netz Strom L3, name_en: Grid current L3, register: input, address: 30296, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}
+    - {id: netz_spannung_l1, name: Netz Spannung L1, name_en: Grid voltage L1, register: input, address: 30298, type: uint32, scale: 0.01, unit: V, device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: netz_spannung_l2, name: Netz Spannung L2, name_en: Grid voltage L2, register: input, address: 30300, type: uint32, scale: 0.01, unit: V, device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: netz_spannung_l3, name: Netz Spannung L3, name_en: Grid voltage L3, register: input, address: 30302, type: uint32, scale: 0.01, unit: V, device_class: voltage, state_class: measurement, precision: 1, enabled_by_default: false}

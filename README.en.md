@@ -128,6 +128,9 @@ The button adds the repository with one click. By hand:
 | `shelly_pro_em` | Shelly Pro EM (Pro EM-50) | Shelly API docs, not verified on a device; relay writable |
 | `shelly_gen4_1pm` | Shelly 1 / 1PM Gen4 (also Mini) | Shelly API docs, not verified on a device; read-only |
 | `shelly_gen4_2pm` | Shelly 2PM Gen4 | Shelly API docs, not verified on a device; read-only |
+| `sigenergy_plant` | Sigenergy plant (SigenStor, Sigen Hybrid, Sigen PV) – totals, unit ID 247 | Sigenergy Modbus Protocol V2.10, not verified on a device; read-only |
+| `sigenergy_inverter` | Sigenergy inverter (single device, unit ID from the mySigen app) | Sigenergy Modbus Protocol V2.10, not verified on a device; read-only |
+| `sigenergy_ac_charger` | Sigen EVAC (AC wallbox, via the inverter's IP) | Sigenergy Modbus Protocol V2.10, not verified on a device; read-only |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, not verified on a device; read-only |
 | `fronius_gen24` | Fronius GEN24 / GEN24 Plus (three-phase) | SunSpec (float) with MPP trackers and battery power, not verified on a device; read-only |
 | `fronius_smart_meter` | Fronius Smart Meter behind a GEN24 | SunSpec (float), unit ID 200, not verified on a device; read-only |

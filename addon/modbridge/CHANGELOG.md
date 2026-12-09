@@ -1,5 +1,13 @@
 # Änderungen
 
+## Nächste Version
+
+- Neue Profile nach dem „Sigenergy Modbus Protocol“ V2.10 (nicht am Gerät geprüft,
+  nur lesend): `sigenergy_plant` (Gesamtwerte der Anlage über Unit-ID 247: Netz, PV,
+  Speicher, Verbrauch, Energiezähler), `sigenergy_inverter` (einzelner Wechselrichter)
+  und `sigenergy_ac_charger` (Wallbox Sigen EVAC, erreichbar über die IP-Adresse des
+  Wechselrichters).
+
 ## 0.16.0
 
 - Oberfläche auch auf Englisch. Die Sprache richtet sich nach dem Benutzer in Home

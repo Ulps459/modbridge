@@ -223,6 +223,9 @@ zuerst nur lesend betreiben und die Werte mit der Anzeige am Gerät vergleichen.
 | `shelly_pro_em` | Shelly Pro EM (Pro EM-50) | Shelly-API-Doku, nicht am Gerät geprüft; Relais schreibbar |
 | `shelly_gen4_1pm` | Shelly 1 / 1PM Gen4 (auch Mini) | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
 | `shelly_gen4_2pm` | Shelly 2PM Gen4 | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
+| `sigenergy_plant` | Sigenergy Anlage (SigenStor, Sigen Hybrid, Sigen PV) – Gesamtwerte, Unit-ID 247 | Sigenergy Modbus Protocol V2.10, nicht am Gerät geprüft; nur lesbar |
+| `sigenergy_inverter` | Sigenergy Wechselrichter (Einzelgerät, Unit-ID aus der mySigen-App) | Sigenergy Modbus Protocol V2.10, nicht am Gerät geprüft; nur lesbar |
+| `sigenergy_ac_charger` | Sigen EVAC (AC-Wallbox, über die IP des Wechselrichters) | Sigenergy Modbus Protocol V2.10, nicht am Gerät geprüft; nur lesbar |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, nicht am Gerät geprüft; nur lesbar |
 | `fronius_gen24` | Fronius GEN24 / GEN24 Plus (dreiphasig) | SunSpec (float) mit MPP-Trackern und Batterieleistung, nicht am Gerät geprüft; nur lesbar |
 | `fronius_smart_meter` | Fronius Smart Meter am GEN24 | SunSpec (float), Unit-ID 200, nicht am Gerät geprüft; nur lesbar |
