@@ -1,17 +1,15 @@
 "use strict";
-const { h } = MB;
+const { h, T } = MB;
 MB.header("./");
 
 let lockActive = false;
 
 async function removeDevice(d) {
-  const text = `Gerät „${d.name}“ (${d.id}) wirklich löschen?\n\n` +
-    "Der Eintrag wird aus devices.yaml entfernt (Sicherung: devices.yaml.bak). " +
-    "Die Abfrage stoppt sofort und die Entitäten verschwinden aus Home Assistant.";
+  const text = T`Gerät „${d.name}“ (${d.id}) wirklich löschen?\n\nDer Eintrag wird aus devices.yaml entfernt (Sicherung: devices.yaml.bak). Die Abfrage stoppt sofort und die Entitäten verschwinden aus Home Assistant.`;
   if (!confirm(text)) return;
   try {
     await MB.api("api/devices/remove", { body: { id: d.id } });
-    MB.toast(`„${d.name}“ gelöscht`, "ok");
+    MB.toast(T`„${d.name}“ gelöscht`, "ok");
   } catch (e) { MB.toast(e.message, "bad"); }
   refresh();
 }
@@ -21,7 +19,7 @@ async function setWriteEnabled(d, enabled) {
   const send = async () => {
     try {
       const r = await MB.api("api/devices/write_enabled", { body: { id: d.id, enabled, confirm: enabled } });
-      MB.toast(...MB.describeApplied(r, enabled ? `Schreiben für „${d.name}“ freigegeben` : `„${d.name}“ ist wieder nur lesend`));
+      MB.toast(...MB.describeApplied(r, enabled ? T`Schreiben für „${d.name}“ freigegeben` : T`„${d.name}“ ist wieder nur lesend`));
     } catch (e) { MB.toast(e.message, "bad"); }
     refresh();
   };
@@ -32,14 +30,13 @@ async function setWriteEnabled(d, enabled) {
   const ok = h("button", { class: "danger", type: "button", disabled: true, onclick: () => { close(); send(); } }, "Schreiben freigeben");
   understood.addEventListener("change", () => { ok.disabled = !understood.checked; });
   dlg.append(
-    h("h2", { style: "margin-top:0" }, `Schreiben freigeben: ${d.name}`),
+    h("h2", { style: "margin-top:0" }, T`Schreiben freigeben: ${d.name}`),
     h("div", { class: "banner bad" }, "Achtung: Danach kann modbridge Werte in dieses Gerät schreiben – " +
       "aus dieser Oberfläche, aus Home Assistant (Automationen, Dashboards) und über MQTT."),
     h("p", {}, "Falsche Werte können die Anlage verstellen oder beschädigen. Geschrieben werden nur Punkte, " +
       "die im Profil schreibbar sind (access: rw), und nur innerhalb von Min/Max. Vorher prüfen, " +
       "ob Adressen und Grenzen im Profil zum Gerät passen."),
-    h("p", { class: "muted" }, `Gerät: ${d.id} · ${d.host} · Profil ${d.profile}. ` +
-      "Die Freigabe steht danach in devices.yaml (write_enabled: true) und lässt sich hier jederzeit wieder sperren."),
+    h("p", { class: "muted" }, T`Gerät: ${d.id} · ${d.host} · Profil ${d.profile}. Die Freigabe steht danach in devices.yaml (write_enabled: true) und lässt sich hier jederzeit wieder sperren.`),
     h("p", {}, h("label", {}, understood, " Ich habe die Warnung gelesen und will das Schreiben freigeben.")),
     h("div", { class: "write" }, ok, h("button", { type: "button", onclick: close }, "Abbrechen")));
   document.body.append(dlg);
@@ -55,7 +52,7 @@ async function editDevice(d) {
   const ids = profileList.map((p) => p.id);
   const options = profileList.map((p) =>
     h("option", { value: p.id, selected: p.id === d.profile }, `${p.id} – ${p.manufacturer} ${p.model}`));
-  if (!ids.includes(d.profile)) options.unshift(h("option", { value: d.profile, selected: true }, `${d.profile} (fehlt)`));
+  if (!ids.includes(d.profile)) options.unshift(h("option", { value: d.profile, selected: true }, T`${d.profile} (fehlt)`));
   const name = h("input", { required: true, size: 24, maxlength: 80, value: d.name });
   const profile = h("select", {}, options);
   const host = h("input", { required: true, size: 18, value: d.host });
@@ -78,13 +75,13 @@ async function editDevice(d) {
     if (unit.value !== "") body.unit_id = +unit.value;
     try {
       const r = await MB.api("api/devices/update", { body });
-      MB.toast(...MB.describeApplied(r, `„${body.name}“ gespeichert`));
+      MB.toast(...MB.describeApplied(r, T`„${body.name}“ gespeichert`));
       close();
     } catch (e) { MB.toast(e.message, "bad"); }
     refresh();
   });
   dlg.append(
-    h("h2", { style: "margin-top:0" }, `Gerät bearbeiten: ${d.id}`),
+    h("h2", { style: "margin-top:0" }, T`Gerät bearbeiten: ${d.id}`),
     form,
     h("p", { class: "muted" }, "Änderungen wirken sofort; die Entitäten in Home Assistant bleiben erhalten. " +
       "Die ID lässt sich nur in devices.yaml ändern; die Schreibfreigabe hat einen eigenen Knopf am Gerät. " +
@@ -103,7 +100,7 @@ const removeButton = (d) => h("p", { class: "card-actions" },
 /** Device from devices.yaml that is not running (new since start, switched off, broken). */
 function inactiveCard(d) {
   return h("div", { class: "card" },
-    h("h3", {}, h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, d.name), " ",
+    h("h3", {}, h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ",
       MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted")),
     h("div", { class: "sub" }, `${d.profile} · ${d.host}`),
     h("p", { class: "muted" }, d.enabled
@@ -115,7 +112,7 @@ function inactiveCard(d) {
 function proxyText(p) {
   if (!p) return "–";
   if (!p.listening) return MB.pill(p.error || "startet …", p.error ? "bad" : "muted");
-  return `Port ${p.port}, nur lesend · ${p.clients} verbunden · ${p.requests} Anfragen`;
+  return T`Port ${p.port}, nur lesend · ${p.clients} verbunden · ${p.requests} Anfragen`;
 }
 
 function deviceCard(d) {
@@ -128,21 +125,21 @@ function deviceCard(d) {
       ? MB.pill("online", "ok")
       : MB.pill(diag.polls ? "offline" : "verbindet …", diag.polls ? "bad" : "muted");
   return h("div", { class: "card" },
-    h("h3", {}, h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, d.name), " ", state),
+    h("h3", {}, h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ", state),
     h("div", { class: "sub" }, `${d.manufacturer} · ${d.model}`),
     empty ? h("div", { class: "banner warn" },
-      `Das Profil „${d.profile}“ enthält noch keine Register mit Adresse – deshalb wird das Gerät nicht abgefragt. `,
+      T`Das Profil „${d.profile}“ enthält noch keine Register mit Adresse – deshalb wird das Gerät nicht abgefragt. `,
       "Registerliste unter ", h("a", { href: "import" }, "Import"), " einlesen oder auf der ",
       h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, "Geräteseite"), " Punkte hinzufügen.") : null,
     h("dl", { class: "kv" },
-      h("dt", {}, "Adresse"), h("dd", { class: "mono" }, `${d.host}:${d.port} · Unit ${d.unit_id}${d.framer === "rtu" ? " · RTU über TCP" : ""}`),
+      h("dt", {}, "Adresse"), h("dd", { class: "mono" }, `${d.host}:${d.port} · Unit ${d.unit_id}${d.framer === "rtu" ? MB.t(" · RTU über TCP") : ""}`),
       h("dt", {}, "Profil"), h("dd", {}, d.profile),
       h("dt", {}, "Punkte"), h("dd", {}, `${d.points}` + (d.todo_points ? ` (+${d.todo_points} TODO)` : "")),
       h("dt", {}, "Schreiben"), h("dd", {}, d.write_enabled ? MB.pill("erlaubt", "warn") : MB.pill("nur lesen", "muted")),
       h("dt", {}, "Watchdog"), h("dd", {}, d.watchdog ? `${d.watchdog.point} (${d.watchdog.mode}, ${d.watchdog.interval} s)` : "–"),
       h("dt", {}, "Modbus-Proxy"), h("dd", {}, proxyText(d.proxy)),
       h("dt", {}, "Abfragen"), h("dd", {}, String(diag.polls ?? 0)),
-      h("dt", {}, "Fehler"), h("dd", {}, String(diag.errors ?? 0)),
+      h("dt", {}, MB.dict ? "Errors" : "Fehler"), h("dd", {}, String(diag.errors ?? 0)),
       h("dt", {}, "Latenz"), h("dd", {}, diag.latency_ms != null ? `${diag.latency_ms} ms` : "–"),
       h("dt", {}, "Letzter Fehler"), h("dd", { class: "muted" }, diag.last_error || "–"),
       (diag.skipped || []).length ? h("dt", {}, "Übersprungen") : null,
@@ -165,8 +162,8 @@ function renderPending(items) {
   box.replaceChildren(h("table", {},
     h("thead", {}, h("tr", {}, ["Gerät", "Punkt", "Wert", "Quelle", "Läuft ab in", ""].map((t) => h("th", {}, t)))),
     h("tbody", {}, items.map((p) => h("tr", {},
-      h("td", {}, p.device),
-      h("td", {}, p.point_name, h("div", { class: "muted mono" }, p.point)),
+      h("td", {}, MB.data(p.device)),
+      h("td", {}, MB.data(p.point_name), h("div", { class: "muted mono" }, p.point)),
       h("td", { class: "value" }, MB.fmtValue(p.value)),
       h("td", {}, p.source),
       h("td", { class: "nowrap" }, `${Math.floor(p.expires_in / 60)}:${String(p.expires_in % 60).padStart(2, "0")} min`),
@@ -187,13 +184,12 @@ async function restoreBackup() {
   try {
     const info = await MB.api("api/backup/restore", { body: { data } });
     const lines = [
-      `Sicherung „${file.name}“ einspielen?`, "",
-      `Geräte: ${info.devices.length ? info.devices.join(", ") : "keine"}`,
-      `Profile: ${info.profiles.length ? info.profiles.join(", ") : "keine"}`,
+      T`Sicherung „${file.name}“ einspielen?`, "",
+      T`Geräte: ${info.devices.length ? info.devices.join(", ") : MB.t("keine")}`,
+      T`Profile: ${info.profiles.length ? info.profiles.join(", ") : MB.t("keine")}`,
     ];
-    if (info.write_enabled.length) lines.push("", `ACHTUNG – mit Schreibfreigabe: ${info.write_enabled.join(", ")}`);
-    lines.push("", "Die jetzige Geräteliste und gleichnamige Profile werden ersetzt (vorige Fassung als .bak). " +
-      "Danach muss modbridge neu gestartet werden.");
+    if (info.write_enabled.length) lines.push("", T`ACHTUNG – mit Schreibfreigabe: ${info.write_enabled.join(", ")}`);
+    lines.push("", MB.t("Die jetzige Geräteliste und gleichnamige Profile werden ersetzt (vorige Fassung als .bak). Danach muss modbridge neu gestartet werden."));
     if (!confirm(lines.join("\n"))) return;
     await MB.api("api/backup/restore", { body: { data, confirm: true } });
     MB.toast("Sicherung eingespielt. Bitte modbridge jetzt neu starten.", "warn");
@@ -214,7 +210,7 @@ async function refresh() {
 
   const box = document.getElementById("devices");
   // fixed order: reloading a device must not shuffle the cards
-  const byName = (a, b) => a.name.localeCompare(b.name, "de");
+  const byName = (a, b) => a.name.localeCompare(b.name, MB.lang);
   const cards = [
     ...[...st.devices].sort(byName).map(deviceCard),
     ...[...(st.inactive_devices || [])].sort(byName).map(inactiveCard),
@@ -223,13 +219,13 @@ async function refresh() {
   renderPending(pending);
 
   const btn = document.getElementById("lock-btn");
-  btn.textContent = lockActive ? "Schreibschutz aufheben" : "Schreibschutz aktivieren";
+  btn.textContent = lockActive ? MB.t("Schreibschutz aufheben") : MB.t("Schreibschutz aktivieren");
   btn.className = lockActive ? "" : "danger";
 }
 
 document.getElementById("lock-btn").addEventListener("click", async () => {
   const next = !lockActive;
-  if (!next && !confirm("Schreibschutz wirklich aufheben? Danach sind Schreibbefehle wieder möglich.")) return;
+  if (!next && !confirm(MB.t("Schreibschutz wirklich aufheben? Danach sind Schreibbefehle wieder möglich."))) return;
   try {
     await MB.api("api/write_lock", { body: { active: next } });
     MB.toast(next ? "Schreibschutz aktiviert" : "Schreibschutz aufgehoben", next ? "ok" : "warn");

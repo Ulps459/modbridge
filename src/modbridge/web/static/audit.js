@@ -22,7 +22,7 @@ async function load() {
     h("tbody", {}, entries.map((e) => h("tr", {},
       h("td", { class: "nowrap" }, MB.fmtTime(e.ts)),
       h("td", {}, e.source),
-      h("td", {}, e.device),
+      h("td", {}, MB.data(e.device)),
       h("td", { class: "mono" }, e.point),
       h("td", { class: "num" }, MB.fmtValue(e.old_value)),
       h("td", { class: "num value" }, MB.fmtValue(e.new_value ?? e.payload)),

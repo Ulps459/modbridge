@@ -322,8 +322,11 @@ wurde nicht von Home Assistant geprüft.
 - Modbus TCP ist unverschlüsselt und kennt keine Anmeldung – nur im eigenen Netz betreiben.
 - Viele Geräte erlauben nur **eine** Modbus-Verbindung. Andere Programme müssen dann über
   den Modbus-Proxy von modbridge lesen; der Proxy schreibt nicht.
-- Oberfläche und Meldungen sind **deutsch**. Entitätsnamen gibt es über die Option
-  `language` auch englisch; Auswahltexte (z. B. Betriebsarten) bleiben deutsch.
+- Die Oberfläche gibt es **deutsch und englisch**. Sie richtet sich nach der Sprache des
+  Benutzers in Home Assistant (außerhalb davon nach dem Browser); oben rechts lässt sie
+  sich umschalten. Fehlermeldungen vom Server, Protokoll und diese Dokumentation sind noch
+  deutsch. Entitätsnamen gibt es über die Option `language` auch englisch; Auswahltexte
+  (z. B. Betriebsarten) bleiben deutsch.
 - Unterstützt werden `amd64` und `aarch64` (z. B. Raspberry Pi 4/5 mit 64 Bit).
 - Geschrieben werden nur einzelne Punkte mit Grenzen oder erlaubten Werten; Bitfelder und
   `int8` sind nur lesbar.

@@ -72,6 +72,7 @@ header .brand { font-weight: 700; color: var(--text); }
 header nav { display: flex; gap: 1rem; flex-wrap: wrap; }
 header nav a.active { font-weight: 600; text-decoration: underline; }
 header .status { margin-left: auto; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+header select.lang { padding: .2rem .3rem; font-size: .85rem; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
 

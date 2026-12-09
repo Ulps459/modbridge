@@ -170,6 +170,7 @@ async def test_static_assets(web):
     _, http = await make()
     for f in (
         "app.js",
+        "lang-en.js",
         "app.css",
         "overview.js",
         "device.js",

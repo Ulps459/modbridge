@@ -1,5 +1,5 @@
 "use strict";
-const { h } = MB;
+const { h, T } = MB;
 MB.header("scanner");
 const $ = (id) => document.getElementById(id);
 MB.api("api/status").then(MB.renderBridge).catch(() => {});
@@ -34,7 +34,7 @@ function openSnippet(r, profile) {
 function render(data) {
   const box = $("result");
   if (!data.results.length) {
-    box.replaceChildren(h("div", { class: "empty" }, `Keine Modbus-Geräte in ${data.network} gefunden.`));
+    box.replaceChildren(h("div", { class: "empty" }, T`Keine Modbus-Geräte in ${data.network} gefunden.`));
     return;
   }
   box.replaceChildren(h("table", {},
@@ -42,7 +42,7 @@ function render(data) {
     h("tbody", {}, data.results.map((r) => {
       const ss = r.sunspec
         ? h("div", {}, h("strong", {}, `${r.sunspec.manufacturer} ${r.sunspec.model}`),
-            h("div", { class: "muted" }, `SN ${r.sunspec.serial || "–"} · Unit ${r.sunspec_unit} · Modelle ${r.sunspec.models.join(", ")}`))
+            h("div", { class: "muted" }, T`SN ${r.sunspec.serial || "–"} · Unit ${r.sunspec_unit} · Modelle ${r.sunspec.models.join(", ")}`))
         : h("span", { class: "muted" }, "–");
       const suggestion = r.suggestions.length ? r.suggestions.join(", ") : h("span", { class: "muted" }, "–");
       return h("tr", {},

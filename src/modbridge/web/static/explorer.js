@@ -1,5 +1,5 @@
 "use strict";
-const { h } = MB;
+const { h, T } = MB;
 MB.header("explorer");
 
 const ORDERS = ["ABCD", "CDAB", "BADC", "DCBA"];
@@ -117,8 +117,8 @@ function updateSnippet() {
   const [bo, wo] = ORDER_DEFAULTS[$("sn-order").value];
   const wide = ["uint32", "int32", "float32"].includes(type);
   $("sn-hint").textContent = wide
-    ? `Reihenfolge ${$("sn-order").value} gilt für das ganze Profil: defaults → byte_order: ${bo}, word_order: ${wo}.`
-    : "Adresse ist die Protokolladresse – im Profil address_base: 0 verwenden.";
+    ? T`Reihenfolge ${$("sn-order").value} gilt für das ganze Profil: defaults → byte_order: ${bo}, word_order: ${wo}.`
+    : MB.t("Adresse ist die Protokolladresse – im Profil address_base: 0 verwenden.");
 }
 
 function openSnippet(row, type) {

@@ -1,5 +1,12 @@
 # Änderungen
 
+## Nächste Version
+
+- Oberfläche auch auf Englisch. Die Sprache richtet sich nach dem Benutzer in Home
+  Assistant, sonst nach dem Browser; oben rechts gibt es einen Umschalter (DE/EN).
+  Punkte zeigen dann ihren englischen Namen, wenn das Profil einen hat. Fehlermeldungen
+  vom Server und das Protokoll sind noch deutsch.
+
 ## 0.15.0
 
 - Berechnete Punkte: ein Wert aus anderen Punkten des Geräts, z. B. die Summe dreier

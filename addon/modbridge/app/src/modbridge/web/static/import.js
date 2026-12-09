@@ -1,5 +1,5 @@
 "use strict";
-const { h } = MB;
+const { h, T } = MB;
 MB.header("import");
 const $ = (id) => document.getElementById(id);
 MB.api("api/status").then(MB.renderBridge).catch(() => {});
@@ -17,18 +17,18 @@ $("upload-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const file = $("file").files[0];
   if (!file) return;
-  if (file.size > 5_000_000) { $("upload-msg").textContent = "Datei zu groß (höchstens 5 MB)"; return; }
-  $("upload-msg").textContent = "Lade hoch …";
+  if (file.size > 5_000_000) { $("upload-msg").textContent = MB.t("Datei zu groß (höchstens 5 MB)"); return; }
+  $("upload-msg").textContent = MB.t("Lade hoch …");
   const data = await new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(",", 2)[1] || "");
-    r.onerror = () => reject(new Error("Datei nicht lesbar"));
+    r.onerror = () => reject(new Error(MB.t("Datei nicht lesbar")));
     r.readAsDataURL(file);
   });
   try {
     upload = await MB.api("api/import/upload", { body: { filename: file.name, data } });
-    $("upload-msg").textContent = `${upload.filename}: ${upload.sheets.length} Tabellenblatt/-blätter, ${upload.total_rows} Zeilen.`;
-    $("sheet").replaceChildren(...upload.sheets.map((s) => h("option", { value: s }, s)));
+    $("upload-msg").textContent = T`${upload.filename}: ${upload.sheets.length} Tabellenblatt/-blätter, ${upload.total_rows} Zeilen.`;
+    $("sheet").replaceChildren(...upload.sheets.map((s) => h("option", { value: s }, MB.data(s))));
     const base = file.name.replace(/\.[^.]+$/, "");
     if (!$("model").value) $("model").value = base;
     if (!$("profile-id").value) $("profile-id").value = MB.slug(base);
@@ -65,10 +65,10 @@ function renderMapping(mapping) {
   const options = (selected) => [
     h("option", { value: "" }, "– keine –"),
     ...Array.from({ length: sheetInfo.width }, (_, i) =>
-      h("option", { value: i, selected: selected === i ? true : null }, `${COLS(i)}: ${header[i] || "(leer)"}`)),
+      h("option", { value: i, selected: selected === i ? true : null }, `${COLS(i)}: ${header[i] || MB.t("(leer)")}`)),
   ];
   $("mapping").replaceChildren(...Object.entries(upload.fields).map(([key, label]) =>
-    h("label", {}, label + (key === "address" ? " *" : ""), h("select", { "data-field": key }, options(mapping[key])))));
+    h("label", {}, MB.t(label) + (key === "address" ? " *" : ""), h("select", { "data-field": key }, options(mapping[key])))));
 }
 
 function currentMapping() {
@@ -88,7 +88,7 @@ function renderRaw() {
     h("thead", {}, h("tr", {}, h("th", { class: "num" }, "Zeile"),
       ...Array.from({ length: sheetInfo.width }, (_, i) => h("th", {}, COLS(i))))),
     h("tbody", {}, rows.map((r, i) => h("tr", { style: i === headerIdx ? "font-weight:600" : null },
-      h("td", { class: "num muted" }, i + 1), ...r.map((c) => h("td", {}, c)))))));
+      h("td", { class: "num muted" }, i + 1), ...r.map((c) => h("td", {}, MB.data(c))))))));
 }
 
 function settings() {
@@ -133,8 +133,8 @@ function renderPreview(res) {
   $("step-preview").hidden = false;
   const c = res.counts;
   $("preview-summary").replaceChildren(
-    h("p", {}, MB.pill(`${c.ok} ok`, "ok"), " ", MB.pill(`${c.hinweis} mit Hinweis`, "warn"), " ",
-      MB.pill(`${c.fehler} fehlerhaft (werden nicht übernommen)`, c.fehler ? "bad" : "muted")),
+    h("p", {}, MB.pill(`${c.ok} ok`, "ok"), " ", MB.pill(T`${c.hinweis} mit Hinweis`, "warn"), " ",
+      MB.pill(T`${c.fehler} fehlerhaft (werden nicht übernommen)`, c.fehler ? "bad" : "muted")),
     ...res.errors.map((e) => h("div", { class: "banner bad" }, e)),
     res.bundled ? h("div", { class: "banner warn" }, "Diese Profil-ID gibt es auch in der mitgelieferten Bibliothek – dein Profil ersetzt sie.") : null,
   );
@@ -147,12 +147,12 @@ function renderPreview(res) {
         h("td", { class: "num muted" }, r.row),
         h("td", {}, MB.pill(label, kind)),
         h("td", { class: "mono" }, p.id || ""),
-        h("td", {}, p.name || ""),
+        h("td", {}, MB.data(p.name)),
         h("td", { class: "mono" }, p.register || ""),
         h("td", { class: "num mono" }, p.address ?? ""),
         h("td", { class: "mono" }, p.type || ""),
         h("td", { class: "num" }, p.scale ?? ""),
-        h("td", {}, p.unit || ""),
+        h("td", {}, MB.data(p.unit)),
         h("td", {}, p.access === "rw" ? MB.pill(`rw ${p.write.min}…${p.write.max}`, "warn") : (r.point ? "r" : "")),
         h("td", { class: "muted" }, r.messages.join("; ")));
     }))));
@@ -168,16 +168,15 @@ $("save").addEventListener("click", async () => {
     const r = await MB.api("api/import/save", { body: {
       token: upload.token, sheet: $("sheet").value, settings: settings(), overwrite: $("overwrite").checked,
     } });
-    MB.toast(`Profil ${r.profile} gespeichert (${r.points} Punkte)`, "ok");
+    MB.toast(T`Profil ${r.profile} gespeichert (${r.points} Punkte)`, "ok");
     $("step-device").hidden = false;
     const form = $("device-form");
     form.replaceChildren();
     if (r.devices && r.devices.length) {
       // the profile is already in use: nothing to add, the devices were reloaded
       const bad = Object.entries(r.problems || {}).map(([id, p]) => `${id}: ${p}`);
-      form.append(MB.h("p", {}, `Dieses Profil wird schon verwendet von: ${r.devices.join(", ")}. `
-        + "Die Änderung gilt dort sofort – ein weiteres Gerät musst du nicht eintragen."));
-      if (bad.length) form.append(MB.h("p", { class: "bad" }, `Problem beim Neuladen: ${bad.join("; ")}`));
+      form.append(MB.h("p", {}, T`Dieses Profil wird schon verwendet von: ${r.devices.join(", ")}. Die Änderung gilt dort sofort – ein weiteres Gerät musst du nicht eintragen.`));
+      if (bad.length) form.append(MB.h("p", { class: "bad" }, T`Problem beim Neuladen: ${bad.join("; ")}`));
     } else {
       MB.addDeviceForm(form, {
         profile: r.profile, port: +$("port").value, unit_id: +$("unit").value,
@@ -194,7 +193,7 @@ async function loadProfileList() {
   const rows = list.map((p) => h("tr", {},
     h("td", {}, `${p.manufacturer} ${p.model}`),
     h("td", {}, h("code", {}, p.id)),
-    h("td", {}, `${p.points} Punkte`),
+    h("td", {}, T`${p.points} Punkte`),
     h("td", {}, p.own ? "eigenes" : "mitgeliefert"),
     h("td", {}, h("a", { href: `api/profiles/${encodeURIComponent(p.id)}/export`, download: `${p.id}.yaml` }, "Herunterladen")),
   ));
@@ -216,10 +215,11 @@ $("profile-upload").addEventListener("submit", async (ev) => {
     const r = await MB.api("api/profiles/upload", { body: {
       filename: file.name, data: btoa(bin), overwrite: $("profile-overwrite").checked,
     } });
-    let msg = `Profil ${r.profile} übernommen (${r.points} Punkte`;
-    msg += r.writable ? `, davon ${r.writable} schreibbar – Schreiben bleibt je Gerät aus)` : ")";
+    let msg = r.writable
+      ? T`Profil ${r.profile} übernommen (${r.points} Punkte, davon ${r.writable} schreibbar – Schreiben bleibt je Gerät aus)`
+      : T`Profil ${r.profile} übernommen (${r.points} Punkte)`;
     const bad = Object.keys(r.problems || {});
-    if (bad.length) msg += ` – Problem bei: ${bad.join(", ")}`;
+    if (bad.length) msg += T` – Problem bei: ${bad.join(", ")}`;
     MB.toast(msg, bad.length ? "warn" : "ok");
     ev.target.reset();
     await loadProfileList();

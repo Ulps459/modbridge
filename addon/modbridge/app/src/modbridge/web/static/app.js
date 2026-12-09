@@ -3,6 +3,71 @@
 
 const MB = {};
 
+// --- language -------------------------------------------------------------------
+// The source texts are German. For English, lang-en.js holds a dictionary
+// "German text" -> "English text" (window.MB_EN). Fixed texts are looked up where they
+// are shown (MB.h, MB.toast and the static HTML); texts with values in them are written
+// with the tag MB.T in front of a template text and looked up with {0}, {1} in place
+// of the values.
+(function () {
+  let stored = null;
+  try { stored = localStorage.getItem("modbridge-lang"); } catch (e) { /* storage blocked */ }
+  // inside Home Assistant (ingress frame, same origin): the language of the HA user
+  let found = null;
+  try {
+    const ha = window.parent !== window && window.parent.document.querySelector("home-assistant");
+    if (ha && ha.hass && ha.hass.language) found = String(ha.hass.language);
+  } catch (e) { /* other origin */ }
+  found = found || navigator.language || "de";
+  const auto = found.toLowerCase().startsWith("de") ? "de" : "en";
+  MB.lang = stored === "de" || stored === "en" ? stored : auto;
+  // dates and times: the regional form of the user if it fits the language
+  MB.locale = found.toLowerCase().startsWith(MB.lang) ? found : (MB.lang === "de" ? "de-DE" : "en-GB");
+  document.documentElement.lang = MB.lang;
+})();
+
+MB.dict = (MB.lang === "en" && window.MB_EN) || null;
+const mbKey = (text) => text.trim().replace(/\s+/g, " ");
+
+/** Fixed text in the language of the user; unknown texts (names, values) stay as they are. */
+MB.t = function (text) {
+  if (!MB.dict || typeof text !== "string") return text;
+  const found = MB.dict[mbKey(text)];
+  if (found === undefined) return text;
+  return text.match(/^\s*/)[0] + found + text.match(/\s*$/)[0];
+};
+
+/** Text with values: MB.T`„${name}“ gelöscht` */
+MB.T = function (strings, ...values) {
+  const found = MB.dict && MB.dict[mbKey(strings.reduce((acc, part, i) => `${acc}{${i - 1}}${part}`))];
+  if (found === undefined || found === null) return strings.reduce((acc, part, i) => acc + values[i - 1] + part);
+  return found.replace(/\{(\d+)\}/g, (_, i) => values[+i]);
+};
+
+/** Text that is data (names from profiles, cells of a file): shown as it is, never looked up. */
+MB.data = (value) => document.createTextNode(value === null || value === undefined ? "" : String(value));
+
+/** English name of a point or bit if there is one and the UI is English. */
+MB.name = (item) => (MB.lang === "en" && item.name_en ? item.name_en : item.name);
+
+/** Translate the texts written in the HTML file (once, at load). */
+MB.translatePage = function () {
+  if (!MB.dict) return;
+  const prefix = "modbridge – ";
+  if (document.title.startsWith(prefix)) document.title = prefix + MB.t(document.title.slice(prefix.length));
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const tag = node.parentElement && node.parentElement.tagName;
+      if (tag !== "SCRIPT" && tag !== "STYLE" && tag !== "PRE") node.nodeValue = MB.t(node.nodeValue);
+    } else {
+      for (const attr of MB.TEXT_ATTRS) if (node.hasAttribute(attr)) node.setAttribute(attr, MB.t(node.getAttribute(attr)));
+    }
+  }
+};
+MB.TEXT_ATTRS = ["title", "placeholder", "aria-label"];
+MB.translatePage();
+
 /** Create an element: h("td", {class: "num"}, "text", childNode, ...) */
 MB.h = function (tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -10,11 +75,11 @@ MB.h = function (tag, attrs, ...children) {
     if (value === null || value === undefined || value === false) continue;
     if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
     else if (key === "class") el.className = value;
-    else el.setAttribute(key, value === true ? "" : value);
+    else el.setAttribute(key, value === true ? "" : MB.TEXT_ATTRS.includes(key) ? MB.t(value) : value);
   }
   for (const child of children.flat()) {
     if (child === null || child === undefined) continue;
-    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    el.append(child instanceof Node ? child : document.createTextNode(MB.t(String(child))));
   }
   return el;
 };
@@ -52,20 +117,20 @@ MB.api = async function (path, options = {}) {
     res = await fetch(path, opts);
     if (res.status === 401) {
       throw new Error(MB.renewIngress()
-        ? "Sitzung bei Home Assistant abgelaufen – Seite wird neu geladen"
-        : "Sitzung bei Home Assistant abgelaufen – bitte die Seite neu laden (F5)");
+        ? MB.t("Sitzung bei Home Assistant abgelaufen – Seite wird neu geladen")
+        : MB.t("Sitzung bei Home Assistant abgelaufen – bitte die Seite neu laden (F5)"));
     }
   }
   if (res.status === 401 && !location.pathname.endsWith("/login")) {
     location.href = "login?next=" + encodeURIComponent(location.pathname + location.search);
-    throw new Error("Anmeldung erforderlich");
+    throw new Error(MB.t("Anmeldung erforderlich"));
   }
   let data = null;
   try { data = await res.json(); } catch (e) { /* empty body */ }
   if (!res.ok) {
     let detail = data && data.detail;
     if (Array.isArray(detail)) detail = detail.map((d) => d.msg).join("; ");
-    throw new Error(detail || `Fehler ${res.status}`);
+    throw new Error(detail || MB.T`Fehler ${res.status}`);
   }
   return data;
 };
@@ -74,7 +139,7 @@ MB.toast = function (text, kind = "") {
   let box = document.getElementById("toast");
   if (!box) { box = MB.h("div", { id: "toast" }); document.body.append(box); }
   // announced by screen readers: errors at once, everything else when idle
-  const item = MB.h("div", { class: kind, role: kind === "bad" ? "alert" : "status" }, text);
+  const item = MB.h("div", { class: kind, role: kind === "bad" ? "alert" : "status" }, MB.t(text));
   box.append(item);
   setTimeout(() => item.remove(), kind === "bad" ? 9000 : 5000);
 };
@@ -84,12 +149,12 @@ MB.pill = (text, kind) => MB.h("span", { class: "pill " + kind }, text);
 MB.fmtTime = function (iso) {
   if (!iso) return "–";
   const d = new Date(iso);
-  return isNaN(d) ? iso : d.toLocaleString("de-DE");
+  return isNaN(d) ? iso : d.toLocaleString(MB.locale);
 };
 
 MB.fmtValue = function (v) {
   if (v === null || v === undefined) return "–";
-  if (typeof v === "boolean") return v ? "Ein" : "Aus";
+  if (typeof v === "boolean") return v ? MB.t("Ein") : MB.t("Aus");
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 };
@@ -97,17 +162,17 @@ MB.fmtValue = function (v) {
 /** Text for a write result from the API. */
 MB.describeResult = function (r) {
   const what = `${r.device}.${r.point}`;
-  if (r.pending) return [`${what}: wartet auf Freigabe`, "warn"];
-  if (r.ok && r.dry_run) return [`${what} = ${MB.fmtValue(r.value)}\nDRY-RUN: geprüft, aber nicht geschrieben`, "warn"];
-  if (r.ok) return [`${what} = ${MB.fmtValue(r.value)} geschrieben`, "ok"];
+  if (r.pending) return [MB.T`${what}: wartet auf Freigabe`, "warn"];
+  if (r.ok && r.dry_run) return [MB.T`${what} = ${MB.fmtValue(r.value)}\nDRY-RUN: geprüft, aber nicht geschrieben`, "warn"];
+  if (r.ok) return [MB.T`${what} = ${MB.fmtValue(r.value)} geschrieben`, "ok"];
   return [`${what}: ${r.error}`, "bad"];
 };
 
 /** Text for the answer to adding/changing a device: active now, restart needed, or problem. */
 MB.describeApplied = function (r, what) {
-  if (r.problem) return [`${what}, aber nicht aktiv: ${r.problem}`, "bad"];
-  if (r.restart_needed) return [`${what}. Aktiv nach Neustart von modbridge.`, "warn"];
-  return [`${what} und sofort aktiv.`, "ok"];
+  if (r.problem) return [MB.T`${what}, aber nicht aktiv: ${r.problem}`, "bad"];
+  if (r.restart_needed) return [MB.T`${what}. Aktiv nach Neustart von modbridge.`, "warn"];
+  return [MB.T`${what} und sofort aktiv.`, "ok"];
 };
 
 /** Labelled form field. */
@@ -129,11 +194,15 @@ MB.header = function (active) {
     await MB.api("api/logout", { body: {} });
     location.href = "login";
   } }, "Abmelden");
+  const lang = MB.h("select", { class: "lang", "aria-label": "Sprache", onchange: () => {
+    try { localStorage.setItem("modbridge-lang", lang.value); } catch (e) { /* storage blocked */ }
+    location.reload();
+  } }, [["de", "DE"], ["en", "EN"]].map(([v, text]) => MB.h("option", { value: v, selected: v === MB.lang }, text)));
   const header = MB.h("header", {},
     MB.h("a", { class: "brand", href: "./" }, "modbridge"),
     MB.h("nav", { "aria-label": "Hauptnavigation" }, links.map(([href, label]) =>
       MB.h("a", { href, class: href === active ? "active" : null, "aria-current": href === active ? "page" : null }, label))),
-    status, logout);
+    status, lang, logout);
   document.body.prepend(header);
   MB.api("api/session").then((s) => { if (s.password_required) logout.hidden = false; }).catch(() => {});
 };
@@ -146,7 +215,7 @@ MB.renderBridge = function (st) {
     MB.pill(st.dry_run ? "Dry-Run" : "Schreiben aktiv", st.dry_run ? "warn" : "ok"),
     MB.pill(st.write_lock ? "Schreibschutz AN" : "Schreibschutz aus", st.write_lock ? "bad" : "muted"),
   ];
-  if (st.pending) pills.push(MB.pill(`${st.pending} Freigabe(n) offen`, "warn"));
+  if (st.pending) pills.push(MB.pill(MB.T`${st.pending} Freigabe(n) offen`, "warn"));
   box.replaceChildren(...pills);  // replaceChildren(null) would show the text "null"
 };
 
@@ -196,7 +265,7 @@ MB.addDeviceForm = function (container, preset = {}) {
     profiles = list;
     for (const p of list) {
       profile.append(h("option", { value: p.id },
-        `${p.id} – ${p.manufacturer} ${p.model}${p.todo ? ` (${p.todo} TODO)` : ""}${p.own ? " · eigenes" : ""}`));
+        `${p.id} – ${p.manufacturer} ${p.model}` + (p.todo ? ` (${p.todo} TODO)` : "") + (p.own ? MB.t(" · eigenes") : "")));
     }
     if (preset.profile) { profile.value = preset.profile; profile.dispatchEvent(new Event("change")); }
   }).catch((e) => { msg.textContent = e.message; });
@@ -211,18 +280,18 @@ MB.addDeviceForm = function (container, preset = {}) {
   // read-only check before saving: any Modbus answer (also an exception) means "it is there"
   const test = h("button", { type: "button", onclick: async () => {
     if (!host.value.trim() || !port.value || unit.value === "") {
-      msg.textContent = "Zum Testen IP-Adresse, Port und Unit-ID eintragen (oder erst das Profil wählen).";
+      msg.textContent = MB.t("Zum Testen IP-Adresse, Port und Unit-ID eintragen (oder erst das Profil wählen).");
       return;
     }
-    msg.textContent = "Teste Verbindung …";
+    msg.textContent = MB.t("Teste Verbindung …");
     try {
       await MB.api("api/explorer/read", { body: {
         host: host.value.trim(), port: +port.value, unit_id: +unit.value, framer: framer.value, register: "holding", start: 0, count: 1 } });
-      msg.textContent = `Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value}.`;
+      msg.textContent = MB.T`Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value}.`;
     } catch (e) {
       msg.textContent = /Modbus-Exception/.test(e.message)
-        ? `Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value} (Register 0 gibt es dort nicht – das ist in Ordnung).`
-        : `Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`;
+        ? MB.T`Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value} (Register 0 gibt es dort nicht – das ist in Ordnung).`
+        : MB.T`Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`;
     }
   } }, "Verbindung testen");
   const form = h("form", { class: "grid" },
@@ -231,14 +300,14 @@ MB.addDeviceForm = function (container, preset = {}) {
     h("button", { class: "primary", type: "submit" }, "Gerät eintragen"));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    msg.textContent = "Trage ein …";
+    msg.textContent = MB.t("Trage ein …");
     try {
       const r = await MB.api("api/devices/add", { body: {
         id: id.value.trim(), name: name.value.trim(), profile: profile.value, host: host.value.trim(),
         port: port.value ? +port.value : null, unit_id: unit.value !== "" ? +unit.value : null,
         framer: framer.value,
       } });
-      const [text, kind] = MB.describeApplied(r, `„${name.value}“ eingetragen (nur lesen)`);
+      const [text, kind] = MB.describeApplied(r, MB.T`„${name.value}“ eingetragen (nur lesen)`);
       msg.textContent = text;
       MB.toast(text, kind);
     } catch (e) {

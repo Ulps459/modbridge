@@ -8,7 +8,7 @@ MB.api("api/session").then((s) => { if (s.logged_in) location.href = target; }).
 document.getElementById("login").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const msg = document.getElementById("msg");
-  msg.textContent = "Prüfe …";
+  msg.textContent = MB.t("Prüfe …");
   try {
     await MB.api("api/login", { body: { password: document.getElementById("password").value } });
     location.href = target;

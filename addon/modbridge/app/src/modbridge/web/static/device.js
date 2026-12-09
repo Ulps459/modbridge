@@ -1,5 +1,5 @@
 "use strict";
-const { h } = MB;
+const { h, T } = MB;
 MB.header("");
 
 const deviceId = new URLSearchParams(location.search).get("id");
@@ -26,8 +26,8 @@ function parseLines(text, what) {
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
     const m = line.match(/^\s*(-?\d+)\s*[=:]\s*(.+?)\s*$/);
-    if (!m) throw new Error(`${what}: Zeile „${line.trim()}“ nicht verstanden. Form: 0 = Text`);
-    if (out.some(([k]) => k === +m[1])) throw new Error(`${what}: ${m[1]} kommt doppelt vor`);
+    if (!m) throw new Error(T`${what}: Zeile „${line.trim()}“ nicht verstanden. Form: 0 = Text`);
+    if (out.some(([k]) => k === +m[1])) throw new Error(T`${what}: ${m[1]} kommt doppelt vor`);
     out.push([+m[1], m[2]]);
   }
   return out;
@@ -39,7 +39,7 @@ async function editPoint(pointId) {
   try { data = await MB.api(`api/profiles/${encodeURIComponent(profileId)}`); }
   catch (e) { MB.toast(e.message, "bad"); return; }
   const raw = pointId ? data.profile.points.find((p) => p.id === pointId) : {};
-  if (!raw) { MB.toast(`Punkt ${pointId} nicht im Profil`, "bad"); return; }
+  if (!raw) { MB.toast(T`Punkt ${pointId} nicht im Profil`, "bad"); return; }
   const sunspec = raw.sunspec_model != null;
   const w = raw.write || {};
 
@@ -84,9 +84,9 @@ async function editPoint(pointId) {
     try {
       const r = await MB.api(`api/profiles/${encodeURIComponent(profileId)}/points`, { body });
       const problems = Object.entries(r.problems || {}).map(([dev, text]) => `${dev}: ${text}`);
-      if (problems.length) MB.toast(`${what}, aber:\n${problems.join("\n")}`, "bad");
-      else MB.toast(what + (r.restart_needed ? " – aktiv nach Neustart" : "") +
-        (r.copied_from_bundled ? "\nDas mitgelieferte Profil wurde als eigene Kopie gespeichert." : ""), "ok");
+      if (problems.length) MB.toast(T`${what}, aber:\n${problems.join("\n")}`, "bad");
+      else MB.toast(what + (r.restart_needed ? MB.t(" – aktiv nach Neustart") : "") +
+        (r.copied_from_bundled ? "\n" + MB.t("Das mitgelieferte Profil wurde als eigene Kopie gespeichert.") : ""), "ok");
       close();
       built = false;
     } catch (e) { MB.toast(e.message, "bad"); }
@@ -107,8 +107,8 @@ async function editPoint(pointId) {
       h("button", { class: "primary", type: "submit" }, "Speichern"),
       h("button", { type: "button", onclick: close }, "Abbrechen"),
       pointId ? h("button", { type: "button", class: "danger", onclick: () => {
-        if (confirm(`Punkt „${raw.name}“ (${pointId}) aus dem Profil löschen?\n\nDie Entität verschwindet aus Home Assistant.`)) {
-          send({ point_id: pointId, point: null }, `Punkt „${raw.name}“ gelöscht`);
+        if (confirm(T`Punkt „${raw.name}“ (${pointId}) aus dem Profil löschen?\n\nDie Entität verschwindet aus Home Assistant.`)) {
+          send({ point_id: pointId, point: null }, T`Punkt „${raw.name}“ gelöscht`);
         }
       } }, "Punkt löschen") : null));
   form.addEventListener("submit", (ev) => {
@@ -129,7 +129,7 @@ async function editPoint(pointId) {
       point.type = type.value;
       let opts, bitLines;
       try {
-        opts = parseLines(options.value, "Auswahltexte");
+        opts = parseLines(options.value, MB.t("Auswahltexte"));
         bitLines = type.value === "bitfield" ? parseLines(bits.value, "Bits") : [];
       } catch (e) { MB.toast(e.message, "bad"); return; }
       point.options = opts.length ? Object.fromEntries(opts) : null;
@@ -153,19 +153,21 @@ async function editPoint(pointId) {
         return [n, { ...(old || {}), id: bitId, name: label, device_class: cls || null }];
       })) : null;
     }
-    send({ point_id: pointId || null, point }, `Punkt „${point.name}“ gespeichert`);
+    send({ point_id: pointId || null, point }, T`Punkt „${point.name}“ gespeichert`);
   });
   const others = data.devices.filter((x) => x !== deviceId);
   dlg.append(
-    h("h2", { style: "margin-top:0" }, pointId ? `Punkt bearbeiten: ${pointId}` : "Punkt hinzufügen"),
+    h("h2", { style: "margin-top:0" }, pointId ? T`Punkt bearbeiten: ${pointId}` : "Punkt hinzufügen"),
     form,
     h("p", { class: "muted" },
-      `Der Punkt gehört zum Profil „${profileId}“` +
-      (others.length ? ` und gilt auch für: ${others.join(", ")}. ` : ". ") +
-      (data.own ? "" : "Es ist ein mitgeliefertes Profil – beim Speichern entsteht eine eigene Kopie im Konfigurationsordner (profiles/). ") +
-      "Adressen und Datentypen aus der Herstellerdoku übernehmen; unbekannte Adresse: TODO. " +
-      "Schreibbare Zahlenwerte brauchen Min und Max. " +
-      (sunspec ? "SunSpec-Angaben bleiben unverändert (nur in der Profildatei änderbar)." : "")));
+      [
+        others.length
+          ? T`Der Punkt gehört zum Profil „${profileId}“ und gilt auch für: ${others.join(", ")}.`
+          : T`Der Punkt gehört zum Profil „${profileId}“.`,
+        data.own ? "" : MB.t("Es ist ein mitgeliefertes Profil – beim Speichern entsteht eine eigene Kopie im Konfigurationsordner (profiles/)."),
+        MB.t("Adressen und Datentypen aus der Herstellerdoku übernehmen; unbekannte Adresse: TODO. Schreibbare Zahlenwerte brauchen Min und Max."),
+        sunspec ? MB.t("SunSpec-Angaben bleiben unverändert (nur in der Profildatei änderbar).") : "",
+      ].filter(Boolean).join(" ")));
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -176,7 +178,7 @@ async function editCalculated(pointId) {
   try { data = await MB.api(`api/profiles/${encodeURIComponent(profileId)}`); }
   catch (e) { MB.toast(e.message, "bad"); return; }
   const raw = pointId ? (data.profile.calculated || []).find((p) => p.id === pointId) : {};
-  if (!raw) { MB.toast(`Punkt ${pointId} nicht im Profil`, "bad"); return; }
+  if (!raw) { MB.toast(T`Punkt ${pointId} nicht im Profil`, "bad"); return; }
   const usable = data.profile.points
     .filter((p) => p.access !== "w" && p.type !== "string" && p.type !== "bitfield").map((p) => p.id);
 
@@ -199,8 +201,8 @@ async function editCalculated(pointId) {
     try {
       const r = await MB.api(`api/profiles/${encodeURIComponent(profileId)}/points`, { body: { ...body, calculated: true } });
       const problems = Object.entries(r.problems || {}).map(([dev, text]) => `${dev}: ${text}`);
-      if (problems.length) MB.toast(`${what}, aber:\n${problems.join("\n")}`, "bad");
-      else MB.toast(what + (r.restart_needed ? " – aktiv nach Neustart" : ""), "ok");
+      if (problems.length) MB.toast(T`${what}, aber:\n${problems.join("\n")}`, "bad");
+      else MB.toast(what + (r.restart_needed ? MB.t(" – aktiv nach Neustart") : ""), "ok");
       close();
       built = false;
     } catch (e) { MB.toast(e.message, "bad"); }
@@ -215,8 +217,8 @@ async function editCalculated(pointId) {
       h("button", { class: "primary", type: "submit" }, "Speichern"),
       h("button", { type: "button", onclick: close }, "Abbrechen"),
       pointId ? h("button", { type: "button", class: "danger", onclick: () => {
-        if (confirm(`Berechneten Punkt „${raw.name}“ (${pointId}) löschen?\n\nDie Entität verschwindet aus Home Assistant.`)) {
-          send({ point_id: pointId, point: null }, `Punkt „${raw.name}“ gelöscht`);
+        if (confirm(T`Berechneten Punkt „${raw.name}“ (${pointId}) löschen?\n\nDie Entität verschwindet aus Home Assistant.`)) {
+          send({ point_id: pointId, point: null }, T`Punkt „${raw.name}“ gelöscht`);
         }
       } }, "Punkt löschen") : null));
   form.addEventListener("submit", (ev) => {
@@ -227,15 +229,15 @@ async function editCalculated(pointId) {
       precision: numOrNull(precision),
     };
     if (!pointId) point.id = id.value.trim();
-    send({ point_id: pointId || null, point }, `Punkt „${point.name}“ gespeichert`);
+    send({ point_id: pointId || null, point }, T`Punkt „${point.name}“ gespeichert`);
   });
   dlg.append(
-    h("h2", { style: "margin-top:0" }, pointId ? `Berechneten Punkt bearbeiten: ${pointId}` : "Berechneten Punkt hinzufügen"),
+    h("h2", { style: "margin-top:0" }, pointId ? T`Berechneten Punkt bearbeiten: ${pointId}` : "Berechneten Punkt hinzufügen"),
     form,
     h("p", { class: "muted" },
       "Der Wert wird nach jeder Abfrage aus anderen Punkten dieses Geräts berechnet und erscheint in MQTT und Home Assistant wie ein Messwert (nur lesbar). " +
       "Erlaubt: Punkt-IDs, Zahlen, + - * /, Klammern, min, max, abs, round. Hat ein verwendeter Punkt keinen Wert, gibt es kein Ergebnis."),
-    h("p", { class: "muted mono" }, "Verwendbare Punkt-IDs: " + usable.join(", ")));
+    h("p", { class: "muted mono" }, MB.t("Verwendbare Punkt-IDs: ") + usable.join(", ")));
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -243,7 +245,7 @@ async function editCalculated(pointId) {
 async function write(point, value) {
   let confirmed = false;
   if (point.write && point.write.confirm) {
-    if (!confirm(`„${point.name}“ auf ${MB.fmtValue(value)} setzen?\n\nDieser Punkt verlangt eine ausdrückliche Bestätigung.`)) return;
+    if (!confirm(T`„${MB.name(point)}“ auf ${MB.fmtValue(value)} setzen?\n\nDieser Punkt verlangt eine ausdrückliche Bestätigung.`)) return;
     confirmed = true;
   }
   try {
@@ -265,7 +267,7 @@ function writeControl(p) {
       h("button", { onclick: () => write(p, "OFF") }, "Aus"), flag);
   }
   if (p.options) {
-    const sel = h("select", {}, p.options.map((o) => h("option", { value: o.label }, o.label)));
+    const sel = h("select", {}, p.options.map((o) => h("option", { value: o.label }, MB.data(o.label))));
     return h("div", { class: "write" }, sel, h("button", { onclick: () => write(p, sel.value) }, "Setzen"), flag);
   }
   if (p.type === "string") {
@@ -279,7 +281,7 @@ function writeControl(p) {
   const send = () => { if (inp.value !== "") write(p, inp.value); };
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
   const range = w.min != null ? h("span", { class: "muted" }, `${w.min} … ${w.max}${p.unit ? " " + p.unit : ""}`)
-    : w.allowed ? h("span", { class: "muted" }, `erlaubt: ${w.allowed.join(", ")}`) : null;
+    : w.allowed ? h("span", { class: "muted" }, T`erlaubt: ${w.allowed.join(", ")}`) : null;
   return h("div", { class: "write" }, inp, h("button", { onclick: send }, "Setzen"), range, flag);
 }
 
@@ -287,7 +289,7 @@ function valueNode(p) {
   if (p.bits) {
     return h("div", { class: "bits" }, p.bits.map((b) => {
       const kind = b.value === null || b.value === undefined ? "muted" : b.value ? (b.problem ? "bad" : "ok") : "muted";
-      return h("span", { class: "pill " + kind, title: b.id }, `${b.name}: ${b.value == null ? "–" : b.value ? "Ein" : "Aus"}`);
+      return h("span", { class: "pill " + kind, title: b.id }, `${MB.name(b)}: ${b.value == null ? "–" : MB.t(b.value ? "Ein" : "Aus")}`);
     }));
   }
   if (p.todo) return h("span", { class: "muted" }, "Adresse TODO");
@@ -297,8 +299,8 @@ function valueNode(p) {
   }
   if (p.display === null || p.display === undefined) return "–";
   let text = p.display;
-  if (text === "ON") text = "Ein";
-  else if (text === "OFF") text = "Aus";
+  if (text === "ON") text = MB.t("Ein");
+  else if (text === "OFF") text = MB.t("Aus");
   return p.unit ? `${text} ${p.unit}` : text;
 }
 
@@ -308,7 +310,7 @@ function build(points) {
     const cell = h("td", { class: "num value" }, valueNode(p));
     valueCells.set(p.id, cell);
     return h("tr", {},
-      h("td", {}, p.name, h("div", { class: "muted mono" }, p.id), h("div", { class: "ha-warn", "data-point": p.id })),
+      h("td", {}, MB.data(MB.name(p)), h("div", { class: "muted mono" }, p.id), h("div", { class: "ha-warn", "data-point": p.id })),
       cell,
       h("td", { class: p.calculated ? "mono" : "mono nowrap" }, p.calculated ? `= ${p.formula}` : p.sunspec ? `SunSpec ${p.sunspec}` : `${p.register} ${p.address ?? "–"}`),
       h("td", { class: "mono" }, p.calculated ? "berechnet" : p.type || "–"),
@@ -322,20 +324,20 @@ function build(points) {
 }
 
 async function refresh() {
-  if (!deviceId) { document.getElementById("title").textContent = "Kein Gerät gewählt"; return; }
+  if (!deviceId) { document.getElementById("title").textContent = MB.t("Kein Gerät gewählt"); return; }
   const [dev, st] = await Promise.all([
     MB.api(`api/devices/${encodeURIComponent(deviceId)}`), MB.api("api/status")]);
   MB.renderBridge(st);
   document.title = `modbridge – ${dev.name}`;
   const title = document.getElementById("title");
-  title.replaceChildren(dev.name, " ", dev.inactive
+  title.replaceChildren(MB.data(dev.name), " ", dev.inactive
     ? MB.pill(dev.enabled ? "nicht aktiv" : "abgeschaltet", "muted")
     : dev.online ? MB.pill("online", "ok") : MB.pill("offline", "bad"));
   // not running: nothing is read or written, the registers can still be edited
   writeEnabled = dev.write_enabled && !dev.inactive;
   skipped = new Set(dev.skipped || []);
   profileId = dev.profile;
-  document.getElementById("profile-note").textContent = `Profil: ${dev.profile}`;
+  document.getElementById("profile-note").textContent = T`Profil: ${dev.profile}`;
   const exp = document.getElementById("profile-export");
   exp.href = `api/profiles/${encodeURIComponent(dev.profile)}/export`;
   exp.download = `${dev.profile}.yaml`;

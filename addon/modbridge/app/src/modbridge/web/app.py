@@ -157,6 +157,7 @@ def _point_info(point: Point, value: Any) -> dict[str, Any]:
     info: dict[str, Any] = {
         "id": point.id,
         "name": point.name,
+        "name_en": point.name_en,  # shown instead when the web UI runs in English
         "register": point.register_type.value,
         "address": point.address,
         "type": point.type.value if point.type else None,
@@ -176,6 +177,7 @@ def _point_info(point: Point, value: Any) -> dict[str, Any]:
             {
                 "id": b.id,
                 "name": b.name,
+                "name_en": b.name_en,
                 "value": bits.get(b.id),
                 "problem": b.device_class == "problem",
             }
