@@ -11,6 +11,8 @@
   und im Register-Explorer. Gegen den Simulator geprüft, noch nicht an einem echten
   Wandler – Rückmeldungen sind willkommen.
 - Dunkles Farbschema aufgehellt; Buttons und Eingabefelder heben sich besser ab.
+- Behoben: Die Namen und Beschreibungen der Einstellungen fehlten in Home Assistant,
+  weil die Übersetzungsdateien ungültiges YAML enthielten (Issue #2).
 
 ## 0.14.0
 

@@ -55,6 +55,19 @@ def test_options_match_schema(config):
     assert config["schema"]["log_level"].startswith("list(")
 
 
+def test_translations_are_valid_yaml(config):
+    """The Supervisor drops a translation file it cannot parse (a ": " inside an
+    unquoted text is enough), so the options lose their names and descriptions."""
+    files = sorted((APP / "translations").glob("*.yaml"))
+    assert {f.stem for f in files} >= {"de", "en"}
+    for file in files:
+        data = yaml.safe_load(file.read_text(encoding="utf-8"))
+        assert set(data["configuration"]) == set(config["schema"]), file.name
+        for key, entry in data["configuration"].items():
+            assert isinstance(entry["name"], str), f"{file.name}: {key}"
+            assert isinstance(entry.get("description", ""), str), f"{file.name}: {key}"
+
+
 def test_repository_yaml():
     repo = yaml.safe_load((REPO / "repository.yaml").read_text(encoding="utf-8"))
     assert repo["name"]
