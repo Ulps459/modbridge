@@ -1,6 +1,6 @@
 # Änderungen
 
-## Nächste Version
+## 0.16.0
 
 - Oberfläche auch auf Englisch. Die Sprache richtet sich nach dem Benutzer in Home
   Assistant, sonst nach dem Browser; oben rechts gibt es einen Umschalter (DE/EN).

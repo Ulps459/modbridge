@@ -1,7 +1,7 @@
 # modbridge als Home-Assistant-App (früher „Add-on“).
 # Referenz: https://contributors.home-assistant.io/apps/reference/configuration/
 name: modbridge
-version: "0.15.0"
+version: "0.16.0"
 slug: modbridge
 description: Modbus-TCP-↔-MQTT-Gateway mit Geräte-Bibliothek und Schreibschutz
 arch:
