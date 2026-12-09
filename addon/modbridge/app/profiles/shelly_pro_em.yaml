@@ -1,0 +1,68 @@
+# ============================================================================
+#  Shelly Pro EM (Pro EM-50) – zwei Messkanäle und ein Relais
+#
+#  Quelle: Shelly „Gen2+ Device API“ (shelly-api-docs.shelly.cloud), Seiten
+#          „Modbus“, „EM1“, „EM1Data“ und „Switch“, Stand 2026-12-09.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Shelly-Anzeige
+#  vergleichen.
+#
+#    - Modbus TCP am Gerät einschalten (Einstellungen → Modbus bzw.
+#      Modbus.SetConfig enable: true), Port 502. Seit Firmware 2.2.2-beta1
+#      ist der Server ab Werk AUS.
+#    - Die Doku nennt die Register in 3xxxx-Schreibweise (Input-Register).
+#      Adresse hier = Nummer − 30000, z. B. 32003 → 2003.
+#    - Unit-ID steht nicht in der Doku. 1 ist eingetragen – im Scanner prüfen.
+#    - Wortreihenfolge: nicht ausdrücklich beschrieben; das Doku-Beispiel liest
+#      mit „-B mixed“, deshalb ist hier `word_order: little` eingetragen.
+#      Zeigen Spannung/Leistung unsinnige Werte, im eigenen Profil
+#      `word_order: big` setzen.
+#    - gap_tolerance 0: reservierte Register werden nicht mitgelesen.
+#    - Relais: laut Doku Coil 100 + Schalternummer × 10, also Coil 100. Ob die
+#      Zählung auf der Leitung bei 0 beginnt, steht nicht in der Doku. Der Punkt
+#      ist schreibbar; geschrieben wird erst nach der Schreibfreigabe am Gerät.
+#
+#  Nicht enthalten: Zeitstempel, Blindenergie, Energiezähler „seit
+#  Zurücksetzen“ (nur die Dauerzähler „perpetual“), Gerätename, MAC.
+# ============================================================================
+profile:
+  id: shelly_pro_em
+  manufacturer: Shelly
+  model: Pro EM / Pro EM-50
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: little
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: input, address: 6, type: string, length: 10, poll: slow, entity_category: diagnostic}
+
+    # --- Kanal 1 (EM1:0, EM1Data:0) ---------------------------------
+    - {id: fehler_1, name: Messfehler Kanal 1, name_en: Measurement error channel 1, register: input, address: 2002, type: bool, device_class: problem}
+    - {id: spannung_1, name: Spannung Kanal 1, name_en: Voltage channel 1, register: input, address: 2003, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_1, name: Strom Kanal 1, name_en: Current channel 1, register: input, address: 2005, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_1, name: Wirkleistung Kanal 1, name_en: Active power channel 1, register: input, address: 2007, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_1, name: Scheinleistung Kanal 1, name_en: Apparent power channel 1, register: input, address: 2009, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_1, name: Leistungsfaktor Kanal 1, name_en: Power factor channel 1, register: input, address: 2011, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_1, name: Frequenz Kanal 1, name_en: Frequency channel 1, register: input, address: 2016, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: energie_bezug_1, name: Energie Bezug Kanal 1, name_en: Energy import channel 1, register: input, address: 2310, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_1, name: Energie Einspeisung Kanal 1, name_en: Energy feed-in channel 1, register: input, address: 2312, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+
+    # --- Kanal 2 (EM1:1, EM1Data:1) ---------------------------------
+    - {id: fehler_2, name: Messfehler Kanal 2, name_en: Measurement error channel 2, register: input, address: 2022, type: bool, device_class: problem}
+    - {id: spannung_2, name: Spannung Kanal 2, name_en: Voltage channel 2, register: input, address: 2023, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_2, name: Strom Kanal 2, name_en: Current channel 2, register: input, address: 2025, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_2, name: Wirkleistung Kanal 2, name_en: Active power channel 2, register: input, address: 2027, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: scheinleistung_2, name: Scheinleistung Kanal 2, name_en: Apparent power channel 2, register: input, address: 2029, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor_2, name: Leistungsfaktor Kanal 2, name_en: Power factor channel 2, register: input, address: 2031, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz_2, name: Frequenz Kanal 2, name_en: Frequency channel 2, register: input, address: 2036, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: energie_bezug_2, name: Energie Bezug Kanal 2, name_en: Energy import channel 2, register: input, address: 2330, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_einspeisung_2, name: Energie Einspeisung Kanal 2, name_en: Energy feed-in channel 2, register: input, address: 2332, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+
+    # --- Relais (Switch:0, potentialfreier Kontakt) -----------------------------
+    - {id: relais_status, name: Relais Zustand, name_en: Relay state, register: input, address: 3000, type: bool}
+    - {id: relais, name: Relais, name_en: Relay, register: coil, address: 100, type: bool, access: rw}

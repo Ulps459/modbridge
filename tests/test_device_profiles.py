@@ -223,6 +223,45 @@ def test_victron_gx_reads_the_system_service_only():
 # --- Shelly, NIBE, Fronius (from manufacturer documents, not verified on a device) ---
 
 
+def test_shelly_em1_profiles_use_documented_blocks():
+    # EM1:n starts at 32000 + 20 n, EM1Data:n at 32300 + 20 n (documentation numbers)
+    for name, channels in (("shelly_pro_em", 2), ("shelly_pro_3em_mono", 3)):
+        p = _load(name)
+        assert p.defaults.word_order == "little" and p.defaults.gap_tolerance == 0
+        for n in range(channels):
+            s, b, d = n + 1, 2000 + 20 * n, 2300 + 20 * n
+            assert _addr(p, f"spannung_{s}") == b + 3
+            assert _addr(p, f"leistung_{s}") == b + 7
+            assert _addr(p, f"frequenz_{s}") == b + 16
+            assert _addr(p, f"energie_bezug_{s}") == d + 10
+            assert _addr(p, f"energie_einspeisung_{s}") == d + 12
+    mono = _load("shelly_pro_3em_mono")
+    assert all(pt.access == "r" for pt in mono.points)
+    relay = next(pt for pt in _load("shelly_pro_em").points if pt.id == "relais")
+    assert (relay.register_type.value, relay.address, relay.access) == ("coil", 100, "rw")
+
+
+def test_shelly_gen4_profiles_are_read_only():
+    # Switch:n starts at 33000 + 20 n; inputs are discrete inputs 100 + 10 n
+    one, two = _load("shelly_gen4_1pm"), _load("shelly_gen4_2pm")
+    assert all(pt.access == "r" for pt in [*one.points, *two.points])
+    assert (_addr(one, "ausgang"), _addr(one, "leistung"), _addr(one, "energie")) == (
+        3000,
+        3005,
+        3011,
+    )
+    assert (_addr(two, "ausgang_2"), _addr(two, "leistung_2"), _addr(two, "ueberlast_2")) == (
+        3020,
+        3025,
+        3038,
+    )
+    assert (_addr(two, "eingang_1"), _addr(two, "eingang_2")) == (100, 110)
+    reserved = {3019, 3039}
+    for blocks in plan_reads(two).values():
+        for block in blocks:
+            assert not reserved & set(range(block.start, block.start + block.count))
+
+
 def test_shelly_pro_3em_uses_documented_input_registers():
     p = _load("shelly_pro_3em")
     assert p.defaults.word_order == "little"  # the documentation example reads "-B mixed"

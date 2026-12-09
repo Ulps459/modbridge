@@ -1,0 +1,76 @@
+# ============================================================================
+#  Shelly 2PM Gen4 – zwei Ausgänge, NUR LESEND
+#
+#  Quelle: Shelly „Gen2+ Device API“ (shelly-api-docs.shelly.cloud), Seiten
+#          „Modbus“, „Switch“ und „Input“, Stand 2026-12-09.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Shelly-Anzeige
+#  vergleichen.
+#
+#    - Modbus TCP am Gerät einschalten (Einstellungen → Modbus bzw.
+#      Modbus.SetConfig enable: true), Port 502. Seit Firmware 2.2.2-beta1
+#      ist der Server ab Werk AUS.
+#    - Die Doku nennt die Register in 3xxxx-Schreibweise (Input-Register).
+#      Adresse hier = Nummer − 30000, z. B. 32003 → 2003.
+#    - Unit-ID steht nicht in der Doku. 1 ist eingetragen – im Scanner prüfen.
+#    - Wortreihenfolge: nicht ausdrücklich beschrieben; das Doku-Beispiel liest
+#      mit „-B mixed“, deshalb ist hier `word_order: little` eingetragen.
+#      Zeigen Spannung/Leistung unsinnige Werte, im eigenen Profil
+#      `word_order: big` setzen.
+#    - gap_tolerance 0: reservierte Register werden nicht mitgelesen.
+#    - Gilt für den Shelly 2PM Gen4 im Schalter-Profil (nicht als Rollladen).
+#      Ohne Leistungsmessung (Geräte ohne „PM“) liefern nur „Ausgang“ und die
+#      Eingänge Werte; die Messpunkte dann löschen – modbridge überspringt
+#      Punkte ohne Antwort ohnehin.
+#    - NUR LESEND: Die Doku nennt das Schalten über Coils nur für Pro EM und
+#      Pro 3EM mit Zusatzmodul. Schalten weiter über die Shelly-Integration.
+#    - Eingänge: laut Doku Discrete Input 100 + Eingangsnummer × 10. Ob die
+#      Zählung auf der Leitung bei 0 beginnt, steht nicht in der Doku.
+# ============================================================================
+profile:
+  id: shelly_gen4_2pm
+  manufacturer: Shelly
+  model: 2PM Gen4 (Schalter-Profil)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: little
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    - {id: geraetemodell, name: Gerätemodell, name_en: Device model, register: input, address: 6, type: string, length: 10, poll: slow, entity_category: diagnostic}
+
+    # --- Ausgang 1 (Switch:0) ------------------------------------------------
+    - {id: ausgang_1, name: Ausgang 1, name_en: Output 1, register: input, address: 3000, type: bool}
+    - {id: spannung_1, name: Spannung Ausgang 1, name_en: Voltage Output 1, register: input, address: 3001, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_1, name: Strom Ausgang 1, name_en: Current Output 1, register: input, address: 3003, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_1, name: Wirkleistung Ausgang 1, name_en: Active power Output 1, register: input, address: 3005, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: frequenz_1, name: Frequenz Ausgang 1, name_en: Frequency Output 1, register: input, address: 3007, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: leistungsfaktor_1, name: Leistungsfaktor Ausgang 1, name_en: Power factor Output 1, register: input, address: 3009, type: float32, state_class: measurement, precision: 2}
+    - {id: energie_1, name: Energie Ausgang 1, name_en: Energy Output 1, register: input, address: 3011, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_rueck_1, name: Energie zurück Ausgang 1, name_en: Energy returned Output 1, register: input, address: 3013, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: unterspannung_1, name: Unterspannung Ausgang 1, name_en: Undervoltage Output 1, register: input, address: 3015, type: bool, device_class: problem}
+    - {id: ueberspannung_1, name: Überspannung Ausgang 1, name_en: Overvoltage Output 1, register: input, address: 3016, type: bool, device_class: problem}
+    - {id: ueberstrom_1, name: Überstrom Ausgang 1, name_en: Overcurrent Output 1, register: input, address: 3017, type: bool, device_class: problem}
+    - {id: ueberlast_1, name: Überlast Ausgang 1, name_en: Overpower Output 1, register: input, address: 3018, type: bool, device_class: problem}
+
+    # --- Ausgang 2 (Switch:1) ------------------------------------------------
+    - {id: ausgang_2, name: Ausgang 2, name_en: Output 2, register: input, address: 3020, type: bool}
+    - {id: spannung_2, name: Spannung Ausgang 2, name_en: Voltage Output 2, register: input, address: 3021, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_2, name: Strom Ausgang 2, name_en: Current Output 2, register: input, address: 3023, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: leistung_2, name: Wirkleistung Ausgang 2, name_en: Active power Output 2, register: input, address: 3025, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: frequenz_2, name: Frequenz Ausgang 2, name_en: Frequency Output 2, register: input, address: 3027, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: leistungsfaktor_2, name: Leistungsfaktor Ausgang 2, name_en: Power factor Output 2, register: input, address: 3029, type: float32, state_class: measurement, precision: 2}
+    - {id: energie_2, name: Energie Ausgang 2, name_en: Energy Output 2, register: input, address: 3031, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: energie_rueck_2, name: Energie zurück Ausgang 2, name_en: Energy returned Output 2, register: input, address: 3033, type: float32, unit: Wh, device_class: energy, state_class: total_increasing, poll: slow, precision: 0}
+    - {id: unterspannung_2, name: Unterspannung Ausgang 2, name_en: Undervoltage Output 2, register: input, address: 3035, type: bool, device_class: problem}
+    - {id: ueberspannung_2, name: Überspannung Ausgang 2, name_en: Overvoltage Output 2, register: input, address: 3036, type: bool, device_class: problem}
+    - {id: ueberstrom_2, name: Überstrom Ausgang 2, name_en: Overcurrent Output 2, register: input, address: 3037, type: bool, device_class: problem}
+    - {id: ueberlast_2, name: Überlast Ausgang 2, name_en: Overpower Output 2, register: input, address: 3038, type: bool, device_class: problem}
+
+    # --- Eingänge (Input, Discrete Inputs 100 + Nr × 10) ------------------------
+    - {id: eingang_1, name: Eingang 1, name_en: Input 1, register: discrete_input, address: 100, type: bool}
+    - {id: eingang_2, name: Eingang 2, name_en: Input 2, register: discrete_input, address: 110, type: bool}

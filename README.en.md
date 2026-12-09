@@ -124,6 +124,10 @@ The button adds the repository with one click. By hand:
 | `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, not verified on a device; 2 write-only points (current, enable) |
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | register list 3.81, system values, not verified on a device; read-only |
 | `shelly_pro_3em` | Shelly Pro 3EM | Shelly API docs, not verified on a device; read-only |
+| `shelly_pro_3em_mono` | Shelly Pro 3EM in the "monophase" profile | Shelly API docs, not verified on a device; read-only |
+| `shelly_pro_em` | Shelly Pro EM (Pro EM-50) | Shelly API docs, not verified on a device; relay writable |
+| `shelly_gen4_1pm` | Shelly 1 / 1PM Gen4 (also Mini) | Shelly API docs, not verified on a device; read-only |
+| `shelly_gen4_2pm` | Shelly 2PM Gen4 | Shelly API docs, not verified on a device; read-only |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, not verified on a device; read-only |
 | `fronius_gen24` | Fronius GEN24 / GEN24 Plus (three-phase) | SunSpec (float) with MPP trackers and battery power, not verified on a device; read-only |
 | `fronius_smart_meter` | Fronius Smart Meter behind a GEN24 | SunSpec (float), unit ID 200, not verified on a device; read-only |

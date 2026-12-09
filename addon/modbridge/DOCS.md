@@ -219,6 +219,10 @@ zuerst nur lesend betreiben und die Werte mit der Anzeige am Gerät vergleichen.
 | `keba_p30` | KEBA KeContact P30 | Programmers Guide V1.07, nicht am Gerät geprüft; 2 Punkte nur schreibbar (Ladestrom, Freigabe) |
 | `victron_gx` | Victron GX (Cerbo, Venus OS) | Registerliste 3.81, Systemwerte, nicht am Gerät geprüft; nur lesbar |
 | `shelly_pro_3em` | Shelly Pro 3EM | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
+| `shelly_pro_3em_mono` | Shelly Pro 3EM im Messprofil „monophase“ | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
+| `shelly_pro_em` | Shelly Pro EM (Pro EM-50) | Shelly-API-Doku, nicht am Gerät geprüft; Relais schreibbar |
+| `shelly_gen4_1pm` | Shelly 1 / 1PM Gen4 (auch Mini) | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
+| `shelly_gen4_2pm` | Shelly 2PM Gen4 | Shelly-API-Doku, nicht am Gerät geprüft; nur lesbar |
 | `nibe_s1155_s1255` | NIBE S1155 / S1255 | NIBE M12676, nicht am Gerät geprüft; nur lesbar |
 | `fronius_gen24` | Fronius GEN24 / GEN24 Plus (dreiphasig) | SunSpec (float) mit MPP-Trackern und Batterieleistung, nicht am Gerät geprüft; nur lesbar |
 | `fronius_smart_meter` | Fronius Smart Meter am GEN24 | SunSpec (float), Unit-ID 200, nicht am Gerät geprüft; nur lesbar |

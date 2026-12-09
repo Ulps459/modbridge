@@ -6,6 +6,11 @@
   Assistant, sonst nach dem Browser; oben rechts gibt es einen Umschalter (DE/EN).
   Punkte zeigen dann ihren englischen Namen, wenn das Profil einen hat. Fehlermeldungen
   vom Server und das Protokoll sind noch deutsch.
+- Neue Profile nach der Shelly-API-Doku (nicht am Gerät geprüft): `shelly_pro_em`
+  (Pro EM / Pro EM-50), `shelly_pro_3em_mono` (Pro 3EM im Messprofil „monophase“),
+  `shelly_gen4_1pm` (1 / 1PM Gen4, auch Mini) und `shelly_gen4_2pm` (2PM Gen4).
+  Für andere Shelly-Geräte (Pro 1/2/3/4PM, Dimmer, RGBWW, Batteriegeräte) nennt die
+  Doku keine Modbus-Register.
 
 ## 0.15.0
 
