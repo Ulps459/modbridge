@@ -1,6 +1,6 @@
 # Änderungen
 
-## Nächste Version
+## 0.16.1
 
 - Neue Profile nach dem „Sigenergy Modbus Protocol“ V2.10 (nicht am Gerät geprüft,
   nur lesend): `sigenergy_plant` (Gesamtwerte der Anlage über Unit-ID 247: Netz, PV,
