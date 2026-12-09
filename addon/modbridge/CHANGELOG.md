@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.13.6
+
+- Weboberfläche: Nach längerer Pause erschien „401: Unauthorized“, bis man in der
+  Seitenleiste weg- und zurückwechselte. Ursache war die abgelaufene Sitzung von Home
+  Assistant; modbridge leitete dann auf eine Anmeldeseite um, die es als App nicht gibt.
+  Jetzt wird die Anfrage einmal wiederholt und sonst die Home-Assistant-Seite neu geladen.
+
 ## 0.13.5
 
 - Den MQTT-Zugang holt modbridge jetzt über den Unix-Socket des Supervisors statt über

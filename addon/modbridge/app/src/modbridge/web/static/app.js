@@ -19,7 +19,25 @@ MB.h = function (tag, attrs, ...children) {
   return el;
 };
 
-/** JSON API call. 401 -> login page. Throws Error(detail) on failure. */
+/** Opened through Home Assistant ingress (as app)? Then HA does the login, not modbridge. */
+MB.ingress = location.pathname.includes("/api/hassio_ingress/");
+
+/**
+ * Home Assistant's ingress session ran out (tab idle for a long time): only the HA page
+ * around this frame can get a new one, so reload that. At most once a minute - if the
+ * reload does not help, the message stays instead of a reload loop.
+ */
+MB.renewIngress = function () {
+  const key = "modbridge-ingress-reload";
+  let last = 0;
+  try { last = +sessionStorage.getItem(key) || 0; } catch (e) { /* storage blocked */ }
+  if (Date.now() - last < 60000) return false;
+  try { sessionStorage.setItem(key, String(Date.now())); } catch (e) { /* storage blocked */ }
+  try { window.top.location.reload(); } catch (e) { location.reload(); }
+  return true;
+};
+
+/** JSON API call. 401 -> login page (ingress: new HA session). Throws Error(detail) on failure. */
 MB.api = async function (path, options = {}) {
   const opts = { headers: {}, ...options };
   if (opts.body !== undefined) {
@@ -27,7 +45,17 @@ MB.api = async function (path, options = {}) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(opts.body);
   }
-  const res = await fetch(path, opts);
+  let res = await fetch(path, opts);
+  if (res.status === 401 && MB.ingress) {
+    // answered by Home Assistant, the request never reached modbridge: safe to repeat
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    res = await fetch(path, opts);
+    if (res.status === 401) {
+      throw new Error(MB.renewIngress()
+        ? "Sitzung bei Home Assistant abgelaufen – Seite wird neu geladen"
+        : "Sitzung bei Home Assistant abgelaufen – bitte die Seite neu laden (F5)");
+    }
+  }
   if (res.status === 401 && !location.pathname.endsWith("/login")) {
     location.href = "login?next=" + encodeURIComponent(location.pathname + location.search);
     throw new Error("Anmeldung erforderlich");
