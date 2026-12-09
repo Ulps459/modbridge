@@ -60,6 +60,23 @@ gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
 - Optionaler Modbus-Proxy (nur lesend) für weitere Programme
 - Eingebauter Simulator für Entwicklung und Tests
 
+## Aufbau nach den Home-Assistant-Vorgaben für Apps
+
+modbridge hält sich an die [Vorgaben von Home Assistant für Apps](https://contributors.home-assistant.io/apps/):
+
+- Weboberfläche nur über **Ingress**: kein offener Port, die Anmeldung übernimmt Home Assistant.
+- Die Ports des Modbus-Proxys sind zu, bis man sie in der App unter „Netzwerk“ selbst einträgt.
+- Den MQTT-Zugang liefert der Mosquitto-Broker automatisch; Passwörter muss man dafür nicht eintragen.
+- Geräte erscheinen über **MQTT-Discovery** – ohne YAML in Home Assistant.
+- Daten liegen nur im eigenen Ordner der App. Auf die Konfiguration von Home Assistant
+  greift modbridge nicht zu.
+- Kein Host-Netzwerk, keine erweiterten Rechte, kein Zugriff auf die Home-Assistant-API.
+- Eigenes **AppArmor-Profil**: die App darf nur in ihre eigenen Ordner schreiben.
+- Fertige Images für `amd64` und `aarch64`; Optionen auf Deutsch und Englisch.
+
+modbridge ist ein unabhängiges Projekt und kein offizielles Home-Assistant-Projekt; es
+wurde nicht von Home Assistant geprüft.
+
 ## Bilder
 
 | Geräteseite mit Live-Werten | Register-Explorer |

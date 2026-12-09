@@ -67,6 +67,23 @@ def test_run_sh():
     assert b"exec modbridge" in raw
 
 
+def test_apparmor_profile(config):
+    raw = (APP / "apparmor.txt").read_bytes()
+    assert b"\r\n" not in raw
+    text = raw.decode("utf-8")
+    # the Supervisor replaces the profile name with the slug; keep them equal anyway
+    assert f"profile {config['slug']} flags=(attach_disconnected,mediate_deleted) {{" in text
+    assert text.count("{") == text.count("}") == 1
+    assert "/config/** rwk," in text and "/data/** rwk," in text
+    for line in text.splitlines():  # every rule ends with a comma
+        rule = line.strip()
+        if rule and not rule.startswith("#") and not rule.endswith(("{", "}")):
+            assert rule.endswith(","), line
+    # no extended privileges in the manifest either
+    for key in ("host_network", "privileged", "full_access", "hassio_api", "homeassistant_api"):
+        assert not config.get(key), key
+
+
 def test_dockerfile():
     text = (APP / "Dockerfile").read_text(encoding="utf-8")
     assert "FROM python:3.12-slim" in text.splitlines()

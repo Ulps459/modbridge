@@ -280,6 +280,23 @@ Messwerte lassen sich wie jeder andere Sensor im Energie-Dashboard, in Karten un
 Automationen verwenden; schreibbare Punkte über die üblichen Aktionen (`number.set_value`,
 `select.select_option`, `switch.turn_on`).
 
+## Aufbau und Sicherheit
+
+modbridge hält sich an die [Vorgaben von Home Assistant für Apps](https://contributors.home-assistant.io/apps/):
+
+- Weboberfläche nur über **Ingress**: kein offener Port, die Anmeldung übernimmt Home Assistant.
+- Die Ports des Modbus-Proxys sind zu, bis man sie in der App unter „Netzwerk“ selbst einträgt.
+- Den MQTT-Zugang liefert der Mosquitto-Broker automatisch; Passwörter muss man dafür nicht eintragen.
+- Geräte erscheinen über **MQTT-Discovery** – ohne YAML in Home Assistant.
+- Daten liegen nur im eigenen Ordner der App. Auf die Konfiguration von Home Assistant
+  greift modbridge nicht zu.
+- Kein Host-Netzwerk, keine erweiterten Rechte, kein Zugriff auf die Home-Assistant-API.
+- Eigenes **AppArmor-Profil**: die App darf nur in ihre eigenen Ordner schreiben.
+- Fertige Images für `amd64` und `aarch64`; Optionen auf Deutsch und Englisch.
+
+modbridge ist ein unabhängiges Projekt und kein offizielles Home-Assistant-Projekt; es
+wurde nicht von Home Assistant geprüft.
+
 ## Bekannte Einschränkungen
 
 - Nur **Modbus TCP**. Serielle Geräte (Modbus RTU) brauchen einen Umsetzer, der Modbus

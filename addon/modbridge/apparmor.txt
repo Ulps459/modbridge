@@ -1,0 +1,40 @@
+#include <tunables/global>
+
+# AppArmor profile of the modbridge app. The Supervisor loads it when the app is
+# installed or updated and replaces the profile name with the app's slug.
+# modbridge is a single Python process: it reads its image, writes only to its own
+# folders and talks TCP/IP (Modbus, MQTT, web interface). Nothing else is allowed.
+profile modbridge flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # Read and run what is in the image (shell, Python, libraries)
+  / r,
+  /** mrix,
+
+  # Write only here: app folder (devices.yaml, profiles, state, audit log),
+  # options from the Supervisor, temporary files (uploads)
+  /config/ rw,
+  /config/** rwk,
+  /data/ rw,
+  /data/** rwk,
+  /tmp/ rw,
+  /tmp/** rwk,
+  /dev/null rw,
+  /dev/tty rw,
+
+  # Modbus TCP, MQTT, web interface, name resolution
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+  network netlink raw,
+  network unix stream,
+  network unix dgram,
+
+  # Stopping and restarting by Home Assistant
+  signal (receive) peer=unconfined,
+  signal (send, receive) peer=modbridge,
+
+  # Files in /config copied in by other apps (Samba, editor) may belong to another user
+  capability dac_override,
+}

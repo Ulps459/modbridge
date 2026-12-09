@@ -60,6 +60,23 @@ plant – cause damage to property or injury.
 - Optional read-only Modbus proxy for other programs
 - Built-in simulator for development and tests
 
+## Built to the Home Assistant rules for apps
+
+modbridge follows the [Home Assistant rules for apps](https://contributors.home-assistant.io/apps/):
+
+- Web interface through **ingress** only: no open port, Home Assistant handles the login.
+- The ports of the Modbus proxy stay closed until you enter them under "Network" in the app.
+- MQTT access comes from the Mosquitto broker automatically; no password to type in.
+- Devices appear through **MQTT discovery** – no YAML in Home Assistant.
+- Data lives in the app's own folder only. modbridge does not touch the Home Assistant
+  configuration.
+- No host network, no extended privileges, no access to the Home Assistant API.
+- Own **AppArmor profile**: the app can write to its own folders only.
+- Prebuilt images for `amd64` and `aarch64`; options in German and English.
+
+modbridge is an independent project and not an official Home Assistant project; it has
+not been reviewed by Home Assistant.
+
 ## Installation in Home Assistant
 
 Requirements: Home Assistant OS or Supervised, an MQTT broker (usually the app

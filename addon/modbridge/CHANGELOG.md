@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.13.4
+
+- Eigenes AppArmor-Profil: die App darf nur noch in ihre eigenen Ordner schreiben und
+  nur TCP/IP-Verbindungen aufbauen. Am Verhalten ändert sich nichts.
+- Doku: Abschnitt „Aufbau und Sicherheit“ – was modbridge nach den Vorgaben von
+  Home Assistant für Apps umsetzt.
+
 ## 0.13.3
 
 - Neues Profil `stiebel_eltron_wpm3`: Stiebel Eltron / Tecalor Wärmepumpen mit WPM 3 / WPM 3i

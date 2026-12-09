@@ -90,7 +90,7 @@ def build(app_dir: Path = APP_DIR) -> dict[str, int]:
     }
     for name in ("pyproject.toml", "README.md"):
         _copy_file(REPO / name, target / name)
-    for name in ("run.sh",):  # own files of the app folder: enforce LF as well
+    for name in ("run.sh", "apparmor.txt"):  # own files of the app folder: enforce LF as well
         _copy_file(app_dir / name, app_dir / name)
     return counts
 
