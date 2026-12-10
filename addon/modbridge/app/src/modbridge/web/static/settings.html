@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Einstellungen</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main>
+    <h1>Einstellungen</h1>
+    <div id="banners"></div>
+
+    <h2>Sicherung</h2>
+    <div class="card">
+      <p class="muted" style="margin-top:0">
+        Geräteliste (devices.yaml) und eigene Profile als eine Datei – vor Updates oder für einen Umzug.
+        Enthält keine Messwerte und kein Audit-Log.
+      </p>
+      <div class="write">
+        <a class="btn" id="backup-download" href="api/backup" download>Sicherung herunterladen</a>
+        <input type="file" id="backup-file" accept=".zip" aria-label="Sicherungsdatei">
+        <button id="backup-restore">Sicherung einspielen …</button>
+      </div>
+    </div>
+
+    <h2>Diagnose</h2>
+    <div class="card">
+      <p class="muted" style="margin-top:0">
+        Zustand und Einrichtung als Datei, zum Beispiel für eine Fehlermeldung. Adressen, Namen,
+        Benutzer und Passwörter sind geschwärzt, Messwerte sind nicht enthalten. Vor dem Weitergeben
+        trotzdem kurz durchsehen.
+      </p>
+      <div class="write">
+        <a class="btn" href="api/diagnostics" download>Diagnose herunterladen</a>
+      </div>
+    </div>
+
+    <h2 id="schreibschutz">Schreibschutz</h2>
+    <div class="card" id="lock-card">
+      <p class="muted" style="margin-top:0">
+        Bei aktivem Schreibschutz wird nichts auf Geräte geschrieben – auch der Watchdog pausiert.
+        Der Zustand bleibt über Neustarts erhalten.
+      </p>
+      <button id="lock-btn">…</button>
+    </div>
+  </main>
+  <script src="static/lang-en.js"></script>
+  <script src="static/app.js"></script>
+  <script src="static/settings.js"></script>
+</body>
+</html>

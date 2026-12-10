@@ -65,6 +65,7 @@ PAGES = {
     "audit": "audit.html",
     "help": "help.html",
     "setup": "setup.html",
+    "settings": "settings.html",
     "login": "login.html",
 }
 

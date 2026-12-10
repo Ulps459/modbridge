@@ -175,7 +175,7 @@ wie viele Programme verbunden sind.
 
 ## Sicherung
 
-In der **Übersicht** unter **Sicherung**: **Sicherung herunterladen** speichert die
+Unter **Einstellungen** → **Sicherung**: **Sicherung herunterladen** speichert die
 Geräteliste (`devices.yaml`) und alle eigenen Profile als eine Zip-Datei. **Sicherung
 einspielen …** zeigt zuerst, was die Datei enthält, ersetzt nach Bestätigung Geräteliste und
 gleichnamige Profile (vorige Fassung als `.bak`) und verlangt danach einen Neustart der App.
@@ -190,7 +190,7 @@ Geschrieben wird nur, wenn **alle** Bedingungen erfüllt sind:
 - der Punkt ist im Profil schreibbar (`access: rw` oder `w`) und der Wert liegt im
   erlaubten Bereich,
 - der **Schreibschutz** ist aus (Schalter „Schreibschutz“ am Gerät „modbridge“ in
-  Home Assistant oder in der Übersicht der App).
+  Home Assistant oder unter **Einstellungen** in der App).
 
 Jeder Schreibversuch steht im **Audit-Log** (Web-UI), mit dem angemeldeten
 Home-Assistant-Benutzer. Der Schreibschutz bleibt über Neustarts erhalten.
@@ -351,7 +351,7 @@ wurde nicht von Home Assistant geprüft.
 
 ## App entfernen
 
-1. Wer die Einrichtung behalten will: in der Übersicht die **Sicherung** herunterladen.
+1. Wer die Einrichtung behalten will: unter **Einstellungen** die **Sicherung** herunterladen.
 2. In der Übersicht von modbridge die Geräte **löschen** – dabei verschwinden ihre
    Entitäten aus Home Assistant.
 3. **Einstellungen → Apps → modbridge → Deinstallieren**.
@@ -362,7 +362,7 @@ wurde nicht von Home Assistant geprüft.
 
 ## Diagnose für Fehlermeldungen
 
-In der Übersicht unter **Diagnose** lässt sich eine Datei mit Zustand und Einrichtung
+Unter **Einstellungen** → **Diagnose** lässt sich eine Datei mit Zustand und Einrichtung
 herunterladen. Adressen (IP, Hostname, MAC), Namen, Benutzer und Passwörter sind darin
 geschwärzt, Messwerte sind nicht enthalten. Eigene Profile stehen mit ihren Registern
 drin, weil eine Fehlermeldung sie braucht. Vor dem Weitergeben trotzdem kurz durchsehen.

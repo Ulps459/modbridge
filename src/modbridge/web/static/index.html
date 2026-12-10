@@ -12,51 +12,24 @@
     <div id="banners"></div>
     <div class="cards" id="devices"><div class="empty">Lade …</div></div>
 
-    <h2>Wartende Freigaben</h2>
-    <div class="panel" id="pending"><div class="empty">Keine.</div></div>
+    <div id="pending-box" hidden>
+      <h2>Wartende Freigaben</h2>
+      <div class="panel" id="pending"></div>
+    </div>
 
     <h2>Gerät hinzufügen</h2>
     <div class="card">
       <p style="margin-top:0"><a class="btn primary" href="setup">Einrichtungsassistent starten</a>
         <span class="muted">Schritt für Schritt, mit Erklärung zu jedem Feld – empfohlen für das erste Gerät.</span></p>
-      <p class="muted">Oder alles auf einmal eintragen:</p>
-      <div id="add-device"></div>
-      <p class="muted">Profil fehlt? Unter <a href="import">Import</a> eine Registerliste hochladen
-        oder dort ein leeres Profil anlegen. IP-Adresse unbekannt? Der <a href="scanner">Scanner</a> durchsucht das Netz.</p></div>
-
-    <h2>Sicherung</h2>
-    <div class="card">
-      <p class="muted" style="margin-top:0">
-        Geräteliste (devices.yaml) und eigene Profile als eine Datei – vor Updates oder für einen Umzug.
-        Enthält keine Messwerte und kein Audit-Log.
-      </p>
-      <div class="write">
-        <a class="btn" id="backup-download" href="api/backup" download>Sicherung herunterladen</a>
-        <input type="file" id="backup-file" accept=".zip" aria-label="Sicherungsdatei">
-        <button id="backup-restore">Sicherung einspielen …</button>
-      </div>
+      <details class="fold">
+        <summary>Oder alles auf einmal eintragen</summary>
+        <div id="add-device"></div>
+        <p class="muted">Profil fehlt? Unter <a href="import">Import</a> eine Registerliste hochladen
+          oder dort ein leeres Profil anlegen. IP-Adresse unbekannt? Der <a href="scanner">Scanner</a> durchsucht das Netz.</p>
+      </details>
     </div>
 
-    <h2>Diagnose</h2>
-    <div class="card">
-      <p class="muted" style="margin-top:0">
-        Zustand und Einrichtung als Datei, zum Beispiel für eine Fehlermeldung. Adressen, Namen,
-        Benutzer und Passwörter sind geschwärzt, Messwerte sind nicht enthalten. Vor dem Weitergeben
-        trotzdem kurz durchsehen.
-      </p>
-      <div class="write">
-        <a class="btn" href="api/diagnostics" download>Diagnose herunterladen</a>
-      </div>
-    </div>
-
-    <h2>Schreibschutz</h2>
-    <div class="card" id="lock-card">
-      <p class="muted" style="margin-top:0">
-        Bei aktivem Schreibschutz wird nichts auf Geräte geschrieben – auch der Watchdog pausiert.
-        Der Zustand bleibt über Neustarts erhalten.
-      </p>
-      <button id="lock-btn">…</button>
-    </div>
+    <p class="muted">Sicherung, Diagnose und Schreibschutz stehen unter <a href="settings">Einstellungen</a>.</p>
   </main>
   <script src="static/lang-en.js"></script>
   <script src="static/app.js"></script>

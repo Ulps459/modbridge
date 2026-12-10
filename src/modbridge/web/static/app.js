@@ -188,7 +188,7 @@ MB.header = function (active) {
   // relative links: the UI also runs behind the HA ingress path
   const links = [["./", "Übersicht"], ["explorer", "Register-Explorer"], ["scanner", "Scanner"],
     ["import", "Import"],
-    ["audit", "Audit-Log"], ["help", "Anleitung"]];
+    ["audit", "Audit-Log"], ["settings", "Einstellungen"], ["help", "Anleitung"]];
   const status = MB.h("div", { class: "status", id: "bridge-status" });
   const logout = MB.h("button", { id: "logout", hidden: true, onclick: async () => {
     await MB.api("api/logout", { body: {} });
@@ -213,7 +213,8 @@ MB.renderBridge = function (st) {
   const pills = [
     MB.pill(st.mqtt_connected ? "MQTT verbunden" : "MQTT getrennt", st.mqtt_connected ? "ok" : "bad"),
     MB.pill(st.dry_run ? "Dry-Run" : "Schreiben aktiv", st.dry_run ? "warn" : "ok"),
-    MB.pill(st.write_lock ? "Schreibschutz AN" : "Schreibschutz aus", st.write_lock ? "bad" : "muted"),
+    MB.h("a", { href: "settings#schreibschutz", class: "pill-link", title: "Schreibschutz umschalten: zu den Einstellungen" },
+      MB.pill(st.write_lock ? "Schreibschutz AN" : "Schreibschutz aus", st.write_lock ? "bad" : "muted")),
   ];
   if (st.pending) pills.push(MB.pill(MB.T`${st.pending} Freigabe(n) offen`, "warn"));
   box.replaceChildren(...pills);  // replaceChildren(null) would show the text "null"

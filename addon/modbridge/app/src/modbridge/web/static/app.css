@@ -298,3 +298,9 @@ main.setup th.now, main.setup td.now { background: var(--accent-soft); font-weig
 main.setup .setup-nav button { padding: .5rem 1.3rem; }
 main.setup label { color: var(--text); font-weight: 600; }
 main.setup .scroll { overflow-x: auto; }
+
+/* fold-away blocks on the overview */
+details.fold { margin-top: .6rem; }
+details.fold > summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: .2rem 0; }
+details.fold[open] > summary { margin-bottom: .6rem; }
+a.pill-link { text-decoration: none; }

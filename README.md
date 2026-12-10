@@ -126,7 +126,7 @@ Der Knopf trägt das Repository mit einem Klick ein. Von Hand geht es so:
    - in der Übersicht am Gerät **Schreiben freigeben …** und die Warnung bestätigen,
    - in der App unter **Konfiguration** den **Dry-Run** ausschalten.
 
-   Der **Schreibschutz** (Übersicht oder Schalter in Home Assistant) stoppt jederzeit
+   Der **Schreibschutz** (Einstellungen oder Schalter in Home Assistant) stoppt jederzeit
    alles Schreiben.
 
 Neue Geräte sind immer nur lesend, und solange der Dry-Run an ist, wird nichts geschrieben.
@@ -179,8 +179,9 @@ ein eigenes Profil erzeugen. Geprüfte Profile sind als Beitrag willkommen.
 
 Läuft mit dem Gateway auf `http://127.0.0.1:8080/` (Port: `WEB_PORT`).
 
-- **Übersicht:** Geräte, Status, Fehler, wartende Freigaben, Schreibschutz; Geräte
+- **Übersicht:** Geräte, Status, Fehler, wartende Freigaben; Geräte hinzufügen,
   bearbeiten und löschen (wirkt sofort)
+- **Einstellungen:** Sicherung, Diagnose-Download, Schreibschutz
 - **Gerät:** Live-Werte, Eingabefelder für schreibbare Punkte; Register (Punkte) bearbeiten
 - **Register-Explorer:** beliebige Register lesen (nur lesend), alle Decodierungen
   nebeneinander, per Klick einen Profil-Punkt als YAML erzeugen
