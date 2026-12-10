@@ -12,6 +12,8 @@
   auf der Geräteseite einzeln mit „Punkt hinzufügen“ eingeben. Die Geräteseite weist
   darauf hin, solange noch kein Register eingetragen ist, und der Dialog nennt die
   Zählung der Adressen des Profils.
+- Behoben: Nach einem Neubau mit gleicher Versionsnummer (lokale Testkopie) zeigte der
+  Browser weiter die alten Skripte. Die Verweise tragen jetzt zusätzlich eine Prüfsumme.
 
 ## 0.16.1
 

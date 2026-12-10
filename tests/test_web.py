@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import re
 
 import httpx
 import pytest
@@ -536,8 +537,10 @@ async def test_pages_link_assets_with_the_version(web):
     _, _, make = web
     _, http = await make()
     r = await http.get("/")
-    assert f'href="static/app.css?v={__version__}"' in r.text
-    assert f'src="static/overview.js?v={__version__}"' in r.text
+    # version plus a digest of the assets: a rebuild with the same version gets new links
+    stamp = re.search(r'href="static/app\.css\?v=([^"]+)"', r.text).group(1)
+    assert re.fullmatch(re.escape(__version__) + r"-[0-9a-f]{8}", stamp)
+    assert f'src="static/overview.js?v={stamp}"' in r.text
     assert r.headers["cache-control"] == "no-store"
     assert (await http.get(f"/static/app.css?v={__version__}")).status_code == 200
 

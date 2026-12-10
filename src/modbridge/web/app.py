@@ -289,14 +289,20 @@ def create_app(state: WebState) -> FastAPI:
     source = state.source_of
 
     # --- pages ---
+    # version and content of the assets in their links: after an update - or a rebuild
+    # with the same version number - the browser must not keep using its cached copies
+    digest = hashlib.sha256()
+    for asset in sorted(STATIC_DIR.glob("*")):
+        if asset.suffix in (".js", ".css"):
+            digest.update(asset.read_bytes())
+    stamp = f"{__version__}-{digest.hexdigest()[:8]}"
+
     for route, filename in PAGES.items():
 
         def page(filename: str = filename) -> Response:
-            # version in the asset links: after an update the browser must not keep
-            # using the cached stylesheet and scripts of the previous version
             html = (STATIC_DIR / filename).read_text(encoding="utf-8")
-            html = html.replace('.css"', f'.css?v={__version__}"')
-            html = html.replace('.js"', f'.js?v={__version__}"')
+            html = html.replace('.css"', f'.css?v={stamp}"')
+            html = html.replace('.js"', f'.js?v={stamp}"')
             return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
 
         app.add_api_route(f"/{route}", page, methods=["GET"], include_in_schema=False)
