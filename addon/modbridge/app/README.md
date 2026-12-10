@@ -53,6 +53,9 @@ gefährden oder – je nach Anlage – Sach- und Personenschäden verursachen.
 - Geräteprofile in YAML, SunSpec-Erkennung, Import von Registerlisten (Excel/CSV)
 - Weboberfläche: Übersicht, Live-Werte, Register-Explorer, Netzwerk-Scanner, Import,
   Audit-Log – Geräte und Register lassen sich dort anlegen und bearbeiten
+- Für Einsteiger: Einrichtungsassistent (Schritt für Schritt, mit Verbindungstest und
+  Probelesen der Register – zeigt die Verschiebung um eine Adresse) und eine Anleitung
+  zu IP-Adresse, Unit-ID und Registeradressen direkt in der Oberfläche
 - Sicherung und Wiederherstellung von Geräteliste und Profilen
 - Diagnose-Download für Fehlermeldungen, Adressen, Namen und Passwörter geschwärzt
 - Entitätsnamen deutsch oder englisch

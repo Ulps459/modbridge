@@ -10,9 +10,10 @@ publishes the values via MQTT – in Home Assistant they show up automatically a
 entities – and writes commands back to the devices behind several safety checks. One place
 in the network speaks Modbus; Home Assistant, Node-RED, n8n and others only use MQTT.
 
-> **Language:** the web interface, log messages and the in-app documentation are currently
-> German only. Entity names in Home Assistant can be switched to English with the app option
-> `language: en`. This page is a translation of the main README.
+> **Language:** the web interface (including the setup assistant and the guide) is available
+> in English and follows your Home Assistant language. Log messages and the in-app
+> documentation are currently German only. Entity names in Home Assistant can be switched to
+> English with the app option `language: en`. This page is a translation of the main README.
 
 ![Overview with a device card](docs/uebersicht.jpg)
 
@@ -53,6 +54,9 @@ plant – cause damage to property or injury.
 - Device profiles in YAML, SunSpec detection, import of register lists (Excel/CSV)
 - Web interface: overview, live values, register explorer, network scanner, import,
   audit log – devices and registers can be created and edited there
+- For beginners: a setup assistant (step by step, with connection test and a trial read
+  of the registers – shows a shift by one address) and a guide to IP address, unit ID and
+  register addresses right in the web interface
 - Backup and restore of the device list and profiles
 - Diagnostics download for bug reports with addresses, names and passwords redacted
 - Entity names in German or English

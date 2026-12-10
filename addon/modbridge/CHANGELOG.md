@@ -1,6 +1,6 @@
 # Änderungen
 
-## Nächste Version
+## 0.17.0
 
 - Neue Seite „Anleitung“ in der Oberfläche, deutsch und englisch: Schritt für Schritt
   vom Gerät im Netzwerk bis zum Messwert – wo man IP-Adresse, Port und Unit-ID findet
