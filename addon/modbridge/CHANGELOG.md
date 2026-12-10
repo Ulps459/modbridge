@@ -1,5 +1,13 @@
 # Änderungen
 
+## Nächste Version
+
+- Neue Seite „Anleitung“ in der Oberfläche, deutsch und englisch: Schritt für Schritt
+  vom Gerät im Netzwerk bis zum Messwert – wo man IP-Adresse, Port und Unit-ID findet
+  und einträgt, wie Registeradressen einzutragen sind (Zählung ab 0 oder 1,
+  4xxxx-Schreibweise, Registertyp), Datentyp/Faktor/Reihenfolge und häufige Fehler.
+  Verweise darauf stehen bei „Gerät hinzufügen“, im Import und im Register-Explorer.
+
 ## 0.16.1
 
 - Neue Profile nach dem „Sigenergy Modbus Protocol“ V2.10 (nicht am Gerät geprüft,

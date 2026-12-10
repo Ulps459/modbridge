@@ -59,7 +59,7 @@ MB.translatePage = function () {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeType === Node.TEXT_NODE) {
       const tag = node.parentElement && node.parentElement.tagName;
-      if (tag !== "SCRIPT" && tag !== "STYLE" && tag !== "PRE") node.nodeValue = MB.t(node.nodeValue);
+      if (tag !== "SCRIPT" && tag !== "STYLE" && tag !== "PRE" && !node.parentElement.closest("article[data-lang]")) node.nodeValue = MB.t(node.nodeValue);
     } else {
       for (const attr of MB.TEXT_ATTRS) if (node.hasAttribute(attr)) node.setAttribute(attr, MB.t(node.getAttribute(attr)));
     }
@@ -188,7 +188,7 @@ MB.header = function (active) {
   // relative links: the UI also runs behind the HA ingress path
   const links = [["./", "Übersicht"], ["explorer", "Register-Explorer"], ["scanner", "Scanner"],
     ["import", "Import"],
-    ["audit", "Audit-Log"]];
+    ["audit", "Audit-Log"], ["help", "Anleitung"]];
   const status = MB.h("div", { class: "status", id: "bridge-status" });
   const logout = MB.h("button", { id: "logout", hidden: true, onclick: async () => {
     await MB.api("api/logout", { body: {} });
@@ -315,5 +315,7 @@ MB.addDeviceForm = function (container, preset = {}) {
       MB.toast(e.message, "bad");
     }
   });
-  container.replaceChildren(form, msg);
+  const guide = h("p", { class: "muted" }, "Wo finde ich IP-Adresse, Port und Unit-ID? ",
+    h("a", { href: "help#verbindung" }, "Zur Anleitung"));
+  container.replaceChildren(form, msg, guide);
 };

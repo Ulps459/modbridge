@@ -156,7 +156,7 @@ async def test_form_posts_rejected(web):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/device", "/explorer", "/scanner", "/import", "/audit", "/login"]
+    "path", ["/", "/device", "/explorer", "/scanner", "/import", "/audit", "/login", "/help"]
 )
 async def test_pages(web, path):
     _, _, make = web
@@ -177,6 +177,7 @@ async def test_static_assets(web):
         "explorer.js",
         "audit.js",
         "login.js",
+        "help.js",
     ):
         assert (await http.get(f"/static/{f}")).status_code == 200, f
 

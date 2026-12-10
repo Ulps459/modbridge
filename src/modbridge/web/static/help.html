@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Anleitung</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main class="help">
+    <!-- Both languages are written out here; help.js shows the one of the user.
+         The sections and their ids must stay the same in both (tests/test_web_help.py). -->
+    <article data-lang="de">
+      <h1>Anleitung: ein Modbus-Gerät einbinden</h1>
+      <div class="banner info">
+        Diese Seite führt Schritt für Schritt vom Gerät im Netzwerk bis zum Messwert in Home Assistant.
+        modbridge liest zunächst nur – am Gerät wird nichts verändert, solange du das Schreiben nicht
+        ausdrücklich freigibst.
+      </div>
+      <nav class="toc" aria-label="Inhalt">
+        <a href="#grundlagen">1. Modbus in fünf Sätzen</a>
+        <a href="#verbindung">2. IP-Adresse, Port und Unit-ID finden</a>
+        <a href="#geraet">3. Gerät eintragen</a>
+        <a href="#profil">4. Kein fertiges Profil? Registerliste einlesen</a>
+        <a href="#adressen">5. Registeradressen richtig eintragen</a>
+        <a href="#werte">6. Datentyp, Faktor und Reihenfolge</a>
+        <a href="#pruefen">7. Mit dem Register-Explorer prüfen</a>
+        <a href="#fehler">8. Häufige Fehler</a>
+        <a href="#schreiben">9. Werte schreiben</a>
+      </nav>
+
+      <section id="grundlagen">
+        <h2>1. Modbus in fünf Sätzen</h2>
+        <ol>
+          <li>Das Gerät (Wechselrichter, Wärmepumpe, Zähler …) hält seine Werte in nummerierten Speicherplätzen bereit, den <b>Registern</b>.</li>
+          <li>modbridge fragt diese Register regelmäßig über das Netzwerk ab – das Gerät sendet nie von selbst.</li>
+          <li>Um das Gerät zu erreichen, braucht es drei Angaben: <b>IP-Adresse</b>, <b>Port</b> und <b>Unit-ID</b>.</li>
+          <li>Welcher Wert in welchem Register steht, sagt die <b>Registerliste</b> des Herstellers. In modbridge heißt diese Liste <b>Profil</b>.</li>
+          <li>Ein Register ist eine Zahl von 0 bis 65535. Erst Datentyp, Faktor und Einheit aus der Liste machen daraus zum Beispiel „21,5 °C“.</li>
+        </ol>
+      </section>
+
+      <section id="verbindung">
+        <h2>2. IP-Adresse, Port und Unit-ID finden</h2>
+        <table>
+          <thead><tr><th>Angabe</th><th>Was ist das?</th><th>Wo finde ich es?</th></tr></thead>
+          <tbody>
+            <tr><td><b>IP-Adresse</b></td><td>Die Adresse des Geräts in deinem Netzwerk, zum Beispiel <span class="mono">192.168.1.50</span>.</td>
+              <td>Im Menü oder Display des Geräts unter „Netzwerk“ / „LAN“, in der App des Herstellers oder im Router in der Liste der verbundenen Geräte.</td></tr>
+            <tr><td><b>Port</b></td><td>Der „Eingang“ am Gerät, an dem Modbus antwortet.</td>
+              <td>Fast immer <span class="mono">502</span>. Ausnahmen stehen in der Anleitung des Geräts (manche Wechselrichter nutzen 1502). Wählst du ein Profil, trägt modbridge den üblichen Port ein.</td></tr>
+            <tr><td><b>Unit-ID</b></td><td>Die Nummer des Geräts am Modbus (0–255). Sie unterscheidet mehrere Geräte hinter derselben IP-Adresse.</td>
+              <td>In der Anleitung oder in den Modbus-Einstellungen des Geräts. Andere Namen dafür: Slave-ID, Slave-Adresse, Geräteadresse, Modbus-Adresse, Device ID. Oft <span class="mono">1</span>; das Profil schlägt den üblichen Wert vor.</td></tr>
+          </tbody>
+        </table>
+        <h3>Vorher am Gerät erledigen</h3>
+        <ul>
+          <li><b>Modbus TCP einschalten.</b> Bei vielen Geräten ist es ab Werk aus. Die Einstellung heißt „Modbus TCP“, „Modbus-Server“ oder „Modbus Slave“.</li>
+          <li><b>Feste IP-Adresse vergeben.</b> Im Router die Adresse für das Gerät reservieren („immer die gleiche IP-Adresse zuweisen“). Sonst kann sie sich ändern, und modbridge findet das Gerät nicht mehr.</li>
+          <li><b>Nur ein Abfrager?</b> Manche Geräte erlauben nur eine Modbus-Verbindung gleichzeitig. Fragt schon ein anderes System ab (Wallbox, Energiemanager), bekommt modbridge keine Antwort.</li>
+        </ul>
+        <p>IP-Adresse nicht bekannt? Der <a href="scanner">Scanner</a> durchsucht dein Netz nach Modbus-Geräten und zeigt IP-Adresse, Port und antwortende Unit-IDs. Er liest nur.</p>
+      </section>
+
+      <section id="geraet">
+        <h2>3. Gerät eintragen</h2>
+        <p>In der <a href="./">Übersicht</a> unter „Gerät hinzufügen“:</p>
+        <table>
+          <thead><tr><th>Feld</th><th>Was eintragen?</th></tr></thead>
+          <tbody>
+            <tr><td><b>Profil</b></td><td>Den Gerätetyp aus der Liste wählen. Port und Unit-ID werden danach vorgeschlagen. Kein passendes Profil dabei? Weiter bei <a href="#profil">Schritt 4</a>.</td></tr>
+            <tr><td><b>Name</b></td><td>Frei wählbar, so heißt das Gerät in Home Assistant, zum Beispiel „Wärmepumpe Keller“.</td></tr>
+            <tr><td><b>ID</b></td><td>Wird aus dem Namen gebildet (nur Kleinbuchstaben, Ziffern, Unterstrich). Sie steht später in den MQTT-Themen – nachträglich besser nicht mehr ändern.</td></tr>
+            <tr><td><b>IP-Adresse</b></td><td>Nur die Adresse, zum Beispiel <span class="mono">192.168.1.50</span> – ohne <span class="mono">http://</span> und ohne Port.</td></tr>
+            <tr><td><b>Port</b></td><td>Meist <span class="mono">502</span>.</td></tr>
+            <tr><td><b>Unit-ID</b></td><td>Die Nummer aus Schritt 2, oft <span class="mono">1</span>.</td></tr>
+            <tr><td><b>Übertragung</b></td><td>„Modbus TCP“ ist der Normalfall. „RTU über TCP (Wandler)“ nur, wenn ein RS485-Gerät über einen einfachen Netzwerk-Wandler angeschlossen ist, der die seriellen Telegramme unverändert durchreicht.</td></tr>
+          </tbody>
+        </table>
+        <p>Dann <b>„Verbindung testen“</b> drücken. Kommt „Gerät antwortet …“, stimmen IP-Adresse, Port und Unit-ID. Mit <b>„Gerät eintragen“</b> wird das Gerät gespeichert und sofort abgefragt. Wenige Sekunden später erscheint es in der Übersicht und in Home Assistant (über MQTT, ohne weitere Einrichtung).</p>
+      </section>
+
+      <section id="profil">
+        <h2>4. Kein fertiges Profil? Registerliste einlesen</h2>
+        <p>Die Registerliste bekommst du vom Hersteller: als Excel-, CSV- oder PDF-Datei. Suchbegriffe: „Modbus Registerliste“, „Modbus Register Map“, „Modbus Protokoll“ zusammen mit dem Gerätenamen. Ein PDF musst du vorher in eine Tabelle (Excel oder CSV) übertragen.</p>
+        <ol>
+          <li>Unter <a href="import">Import</a> die Datei hochladen.</li>
+          <li>Den Spalten der Datei sagen, was sie enthalten: Bezeichnung, Adresse, Datentyp, Faktor, Einheit …</li>
+          <li>Die Einstellungen zum Gerät ausfüllen – vor allem, wie die Adressen gezählt werden (<a href="#adressen">Schritt 5</a>).</li>
+          <li>Die Vorschau prüfen und das Profil speichern.</li>
+          <li>Das Gerät mit seiner IP-Adresse eintragen (wie in Schritt 3).</li>
+        </ol>
+        <p>Einzelne Register kannst du später auf der Geräteseite mit „Punkt hinzufügen“ ergänzen oder mit „Bearbeiten“ korrigieren. Ist eine Adresse noch unbekannt, dort <span class="mono">TODO</span> eintragen – der Punkt wird dann nicht abgefragt. Adressen nie raten.</p>
+      </section>
+
+      <section id="adressen">
+        <h2>5. Registeradressen richtig eintragen</h2>
+        <p>Das ist die häufigste Stolperstelle, denn Hersteller schreiben Adressen auf drei verschiedene Arten. Zu jeder Adresse gehören zwei Angaben: der <b>Registertyp</b> und die <b>Nummer</b>.</p>
+        <h3>Registertyp</h3>
+        <table>
+          <thead><tr><th>Typ in modbridge</th><th>Funktion</th><th>Inhalt</th><th>Andere Namen in Unterlagen</th></tr></thead>
+          <tbody>
+            <tr><td><b>Holding</b></td><td class="mono">FC03</td><td>Zahlen, lesbar und oft schreibbar (Einstellungen, viele Messwerte)</td><td>Holding Register, 4x, 4xxxx</td></tr>
+            <tr><td><b>Input</b></td><td class="mono">FC04</td><td>Zahlen, nur lesbar (Messwerte)</td><td>Input Register, 3x, 3xxxx</td></tr>
+            <tr><td><b>Coil</b></td><td class="mono">FC01</td><td>Ein/Aus, schreibbar (Schaltausgänge)</td><td>Coil, 0x, 0xxxx</td></tr>
+            <tr><td><b>Discrete Input</b></td><td class="mono">FC02</td><td>Ein/Aus, nur lesbar (Eingänge, Meldungen)</td><td>Discrete Input, 1x, 1xxxx</td></tr>
+          </tbody>
+        </table>
+        <p>Steht in der Liste nur „Funktion 3“ oder „FC 03“, ist Holding gemeint; „Funktion 4“ bedeutet Input.</p>
+        <h3>Nummer: drei Schreibweisen</h3>
+        <table>
+          <thead><tr><th>So steht es in der Unterlage</th><th>Bedeutung</th><th>Einstellung beim Import</th></tr></thead>
+          <tbody>
+            <tr><td>Adressen beginnen bei <b>0</b>, oder es steht „Adresse“, „Offset“, „Protokolladresse“ dabei</td><td>Die Nummer wird unverändert gesendet.</td><td>„Adressen zählen ab“: <b>0 (Protokolladresse)</b></td></tr>
+            <tr><td>Adressen beginnen bei <b>1</b>, oder es steht „Registernummer“ dabei</td><td>Gesendet wird die Nummer minus 1.</td><td>„Adressen zählen ab“: <b>1 (Doku-Zählung)</b></td></tr>
+            <tr><td>Fünf- oder sechsstellig mit führender 4 oder 3, z. B. <span class="mono">40001</span>, <span class="mono">30011</span>, <span class="mono">400001</span></td><td>Die erste Ziffer nennt nur den Registertyp (4 = Holding, 3 = Input). 40001 ist das erste Holding-Register.</td><td>„4xxxx/3xxxx-Schreibweise“: <b>ja</b>, dazu „Adressen zählen ab“: <b>1</b></td></tr>
+          </tbody>
+        </table>
+        <h3>Beispiel</h3>
+        <p>Dasselbe Register in drei Unterlagen – gesendet wird immer Holding, Adresse 100:</p>
+        <table>
+          <thead><tr><th>Unterlage</th><th>Schreibweise</th><th>Registertyp</th><th>Adressen zählen ab</th></tr></thead>
+          <tbody>
+            <tr><td>„Adresse 100“ (ab 0 gezählt)</td><td>Protokolladresse</td><td>Holding</td><td>0</td></tr>
+            <tr><td>„Register 101“ (ab 1 gezählt)</td><td>Doku-Zählung</td><td>Holding</td><td>1</td></tr>
+            <tr><td>„40101“</td><td>4xxxx-Schreibweise</td><td>ergibt sich aus der 4</td><td>1</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><b>Achtung, nicht jede große Zahl ist eine 4xxxx-Schreibweise.</b> Manche Geräte haben wirklich Register mit Adressen wie 40000 oder 30005 (zum Beispiel SunSpec-Wechselrichter). Steht in der Unterlage „Adresse“ und es gibt keine kleineren Nummern, die Zahl unverändert eintragen.</li>
+          <li><b>Hexadezimale Adressen</b> (mit <span class="mono">0x</span> oder einem <span class="mono">h</span> am Ende, z. B. <span class="mono">0x0064</span>) versteht der Import von selbst. Auf der Geräteseite und im Explorer als Dezimalzahl eintragen: 0x0064 = 100.</li>
+          <li>Auf der Geräteseite („Punkt hinzufügen“) gilt die Zählung, die im Profil eingestellt ist. Im <a href="explorer">Register-Explorer</a> gilt immer die Protokolladresse (ab 0).</li>
+          <li><b>Im Zweifel ausprobieren:</b> Im Explorer ein Register lesen, dessen Wert du am Gerät ablesen kannst. Passt der Wert erst bei der Adresse davor oder danach, ist die Zählung um 1 versetzt.</li>
+        </ul>
+      </section>
+
+      <section id="werte">
+        <h2>6. Datentyp, Faktor und Reihenfolge</h2>
+        <table>
+          <thead><tr><th>Angabe</th><th>Bedeutung</th><th>In Unterlagen</th></tr></thead>
+          <tbody>
+            <tr><td><b>Datentyp</b></td><td><span class="mono">uint16</span> / <span class="mono">int16</span>: ein Register, ohne bzw. mit Vorzeichen. <span class="mono">uint32</span> / <span class="mono">int32</span> / <span class="mono">float32</span>: zwei Register. <span class="mono">uint64</span> / <span class="mono">int64</span>: vier Register. <span class="mono">string</span>: Text, zwei Zeichen pro Register.</td><td>U16, S16, INT, WORD, U32, S32, DINT, FLOAT, REAL, „Anzahl Register: 2“</td></tr>
+            <tr><td><b>Faktor (scale)</b></td><td>Angezeigter Wert = Rohwert × Faktor. Steht im Register 215 und gemeint sind 21,5 °C, ist der Faktor <span class="mono">0.1</span>.</td><td>„Faktor 0,1“, „Skalierung“, „Auflösung 0,1“, „Gain 10“ (dann ist der Faktor 1 ÷ 10 = 0.1), „/10“</td></tr>
+            <tr><td><b>Byte-Order</b></td><td>Reihenfolge der zwei Bytes in einem Register. Fast immer <span class="mono">big</span>.</td><td>„Big Endian“, „MSB first“</td></tr>
+            <tr><td><b>Word-Order</b></td><td>Reihenfolge der Register bei 32- und 64-Bit-Werten. <span class="mono">big</span>: das höherwertige Register zuerst. <span class="mono">little</span>: das niederwertige zuerst.</td><td>„High word first“ = big, „Low word first“ / „word swap“ = little</td></tr>
+          </tbody>
+        </table>
+        <p>Die Word-Order steht oft nicht in der Unterlage. Dann hilft der Register-Explorer: Er zeigt einen 32-Bit-Wert in allen Reihenfolgen nebeneinander – die richtige ist die, bei der ein plausibler Wert steht.</p>
+      </section>
+
+      <section id="pruefen">
+        <h2>7. Mit dem Register-Explorer prüfen</h2>
+        <ol>
+          <li>Im <a href="explorer">Register-Explorer</a> das Gerät wählen oder IP-Adresse, Port und Unit-ID eintragen.</li>
+          <li>Registertyp wählen, bei „Startadresse“ die Protokolladresse (ab 0) eintragen und „Lesen“ drücken.</li>
+          <li>Den gelesenen Wert mit der Anzeige am Gerät oder in der Hersteller-App vergleichen.</li>
+        </ol>
+        <p>Der Explorer liest nur. Er ist der schnellste Weg, um Adresse, Datentyp und Reihenfolge zu klären, bevor du ein Profil änderst.</p>
+      </section>
+
+      <section id="fehler">
+        <h2>8. Häufige Fehler</h2>
+        <table>
+          <thead><tr><th>Was du siehst</th><th>Wahrscheinliche Ursache</th><th>Was tun?</th></tr></thead>
+          <tbody>
+            <tr><td>„Keine Antwort“ beim Testen, Gerät bleibt „offline“</td><td>IP-Adresse oder Port falsch, Modbus TCP am Gerät aus, Gerät in einem anderen Netz, oder ein anderes System belegt die einzige Verbindung.</td><td>Schritt 2 durchgehen. Mit dem Scanner prüfen, ob das Gerät gefunden wird.</td></tr>
+            <tr><td>Verbindung klappt, aber keine Antwort auf Abfragen</td><td>Unit-ID falsch.</td><td>Der Scanner zeigt, welche Unit-IDs antworten.</td></tr>
+            <tr><td>„Modbus-Exception 2“ (Illegal Data Address)</td><td>Dieses Register gibt es am Gerät nicht: Zählung um 1 versetzt, falscher Registertyp (Holding statt Input) oder eine 4xxxx-Nummer unverändert eingetragen.</td><td>Schritt 5. Im Explorer die Adresse davor und danach sowie den anderen Registertyp probieren.</td></tr>
+            <tr><td>„Modbus-Exception 1“ (Illegal Function)</td><td>Das Gerät kennt diesen Registertyp nicht.</td><td>Holding und Input tauschen.</td></tr>
+            <tr><td>Wert ist riesig oder springt wild</td><td>Word-Order falsch, oder 16 statt 32 Bit gewählt.</td><td>Schritt 6. Im Explorer die 32-Bit-Reihenfolgen vergleichen.</td></tr>
+            <tr><td>Wert ist um den Faktor 10, 100 oder 1000 falsch</td><td>Faktor fehlt oder ist falsch.</td><td>Auf der Geräteseite beim Punkt „Faktor (scale)“ anpassen.</td></tr>
+            <tr><td>Negative Werte erscheinen als 65535, 65534 …</td><td>Datentyp ohne Vorzeichen gewählt.</td><td><span class="mono">int16</span> statt <span class="mono">uint16</span> (bzw. <span class="mono">int32</span> statt <span class="mono">uint32</span>).</td></tr>
+            <tr><td>Alle Werte passen zum Nachbar-Register</td><td>Zählung um 1 versetzt.</td><td>„Adressen zählen ab“ im Profil umstellen (0 oder 1).</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="schreiben">
+        <h2>9. Werte schreiben</h2>
+        <p>Jedes neue Gerät ist zunächst nur lesbar. Schreiben geht erst, wenn drei Dinge zusammenkommen:</p>
+        <ol>
+          <li>Der Punkt ist im Profil schreibbar (Zugriff „rw“) und hat bei Zahlen ein erlaubtes Minimum und Maximum.</li>
+          <li>Für das Gerät ist in der Übersicht das Schreiben freigegeben („Schreiben freigeben …“).</li>
+          <li>Der allgemeine Schreibschutz in der Übersicht ist aus.</li>
+        </ol>
+        <p>Jeder Schreibvorgang wird geprüft, nach dem Schreiben zurückgelesen und im <a href="audit">Audit-Log</a> festgehalten. Erst lesend testen, bis alle Werte stimmen – dann das Schreiben freigeben.</p>
+      </section>
+    </article>
+
+    <article data-lang="en" lang="en" hidden>
+      <h1>Guide: adding a Modbus device</h1>
+      <div class="banner info">
+        This page takes you step by step from the device on your network to the reading in Home Assistant.
+        modbridge only reads at first – nothing is changed on the device unless you explicitly allow writing.
+      </div>
+      <nav class="toc" aria-label="Contents">
+        <a href="#grundlagen">1. Modbus in five sentences</a>
+        <a href="#verbindung">2. Finding IP address, port and unit ID</a>
+        <a href="#geraet">3. Adding the device</a>
+        <a href="#profil">4. No ready-made profile? Import a register list</a>
+        <a href="#adressen">5. Entering register addresses correctly</a>
+        <a href="#werte">6. Data type, factor and order</a>
+        <a href="#pruefen">7. Checking with the register explorer</a>
+        <a href="#fehler">8. Common problems</a>
+        <a href="#schreiben">9. Writing values</a>
+      </nav>
+
+      <section id="grundlagen">
+        <h2>1. Modbus in five sentences</h2>
+        <ol>
+          <li>The device (inverter, heat pump, meter …) keeps its values in numbered storage places, the <b>registers</b>.</li>
+          <li>modbridge asks for these registers over the network at regular intervals – the device never sends on its own.</li>
+          <li>To reach the device you need three things: <b>IP address</b>, <b>port</b> and <b>unit ID</b>.</li>
+          <li>Which value is in which register is listed in the manufacturer's <b>register list</b>. In modbridge this list is called a <b>profile</b>.</li>
+          <li>A register is a number from 0 to 65535. Only the data type, factor and unit from the list turn it into, for example, “21.5 °C”.</li>
+        </ol>
+      </section>
+
+      <section id="verbindung">
+        <h2>2. Finding IP address, port and unit ID</h2>
+        <table>
+          <thead><tr><th>Setting</th><th>What is it?</th><th>Where do I find it?</th></tr></thead>
+          <tbody>
+            <tr><td><b>IP address</b></td><td>The address of the device on your network, for example <span class="mono">192.168.1.50</span>.</td>
+              <td>In the menu or on the display of the device under “Network” / “LAN”, in the manufacturer's app, or in your router's list of connected devices.</td></tr>
+            <tr><td><b>Port</b></td><td>The “entrance” of the device where Modbus answers.</td>
+              <td>Almost always <span class="mono">502</span>. Exceptions are in the device manual (some inverters use 1502). When you choose a profile, modbridge fills in the usual port.</td></tr>
+            <tr><td><b>Unit ID</b></td><td>The number of the device on Modbus (0–255). It tells apart several devices behind the same IP address.</td>
+              <td>In the manual or in the Modbus settings of the device. Other names: slave ID, slave address, device address, Modbus address, device ID. Often <span class="mono">1</span>; the profile suggests the usual value.</td></tr>
+          </tbody>
+        </table>
+        <h3>Do this on the device first</h3>
+        <ul>
+          <li><b>Switch on Modbus TCP.</b> On many devices it is off by default. The setting is called “Modbus TCP”, “Modbus server” or “Modbus slave”.</li>
+          <li><b>Give the device a fixed IP address.</b> Reserve the address for the device in your router (“always assign the same IP address”). Otherwise it can change, and modbridge no longer finds the device.</li>
+          <li><b>Only one client?</b> Some devices allow only one Modbus connection at a time. If another system is already polling (wallbox, energy manager), modbridge gets no answer.</li>
+        </ul>
+        <p>Don't know the IP address? The <a href="scanner">scanner</a> searches your network for Modbus devices and shows IP address, port and the unit IDs that answer. It only reads.</p>
+      </section>
+
+      <section id="geraet">
+        <h2>3. Adding the device</h2>
+        <p>On the <a href="./">overview</a> under “Add a device”:</p>
+        <table>
+          <thead><tr><th>Field</th><th>What to enter</th></tr></thead>
+          <tbody>
+            <tr><td><b>Profile</b></td><td>Choose the device type from the list. Port and unit ID are then suggested. No matching profile? Continue with <a href="#profil">step 4</a>.</td></tr>
+            <tr><td><b>Name</b></td><td>Your choice; this is the name of the device in Home Assistant, for example “Heat pump basement”.</td></tr>
+            <tr><td><b>ID</b></td><td>Built from the name (lower-case letters, digits, underscore only). It later appears in the MQTT topics – better not to change it afterwards.</td></tr>
+            <tr><td><b>IP address</b></td><td>The address only, for example <span class="mono">192.168.1.50</span> – without <span class="mono">http://</span> and without the port.</td></tr>
+            <tr><td><b>Port</b></td><td>Usually <span class="mono">502</span>.</td></tr>
+            <tr><td><b>Unit ID</b></td><td>The number from step 2, often <span class="mono">1</span>.</td></tr>
+            <tr><td><b>Transport</b></td><td>“Modbus TCP” is the normal case. “RTU over TCP (converter)” only if an RS485 device is connected through a simple network converter that passes the serial frames on unchanged.</td></tr>
+          </tbody>
+        </table>
+        <p>Then press <b>“Test connection”</b>. If you get “The device answers …”, IP address, port and unit ID are right. <b>“Add device”</b> saves the device and starts polling at once. A few seconds later it shows up on the overview and in Home Assistant (through MQTT, with no further setup).</p>
+      </section>
+
+      <section id="profil">
+        <h2>4. No ready-made profile? Import a register list</h2>
+        <p>You get the register list from the manufacturer: as an Excel, CSV or PDF file. Search terms: “Modbus register list”, “Modbus register map”, “Modbus protocol” together with the device name. A PDF has to be copied into a table (Excel or CSV) first.</p>
+        <ol>
+          <li>Upload the file under <a href="import">Import</a>.</li>
+          <li>Tell modbridge what the columns of the file contain: name, address, data type, factor, unit …</li>
+          <li>Fill in the device settings – above all how the addresses are counted (<a href="#adressen">step 5</a>).</li>
+          <li>Check the preview and save the profile.</li>
+          <li>Add the device with its IP address (as in step 3).</li>
+        </ol>
+        <p>You can add single registers later on the device page with “Add point”, or correct them with “Edit”. If an address is still unknown, enter <span class="mono">TODO</span> there – the point is then not polled. Never guess addresses.</p>
+      </section>
+
+      <section id="adressen">
+        <h2>5. Entering register addresses correctly</h2>
+        <p>This is where most people stumble, because manufacturers write addresses in three different ways. Every address has two parts: the <b>register type</b> and the <b>number</b>.</p>
+        <h3>Register type</h3>
+        <table>
+          <thead><tr><th>Type in modbridge</th><th>Function</th><th>Content</th><th>Other names in documents</th></tr></thead>
+          <tbody>
+            <tr><td><b>Holding</b></td><td class="mono">FC03</td><td>Numbers, readable and often writable (settings, many readings)</td><td>Holding register, 4x, 4xxxx</td></tr>
+            <tr><td><b>Input</b></td><td class="mono">FC04</td><td>Numbers, read-only (readings)</td><td>Input register, 3x, 3xxxx</td></tr>
+            <tr><td><b>Coil</b></td><td class="mono">FC01</td><td>On/off, writable (switching outputs)</td><td>Coil, 0x, 0xxxx</td></tr>
+            <tr><td><b>Discrete Input</b></td><td class="mono">FC02</td><td>On/off, read-only (inputs, messages)</td><td>Discrete input, 1x, 1xxxx</td></tr>
+          </tbody>
+        </table>
+        <p>If the list only says “function 3” or “FC 03”, it means Holding; “function 4” means Input.</p>
+        <h3>Number: three notations</h3>
+        <table>
+          <thead><tr><th>What the document says</th><th>Meaning</th><th>Setting in the import</th></tr></thead>
+          <tbody>
+            <tr><td>Addresses start at <b>0</b>, or it says “address”, “offset”, “protocol address”</td><td>The number is sent unchanged.</td><td>“Addresses count from”: <b>0 (protocol address)</b></td></tr>
+            <tr><td>Addresses start at <b>1</b>, or it says “register number”</td><td>The number minus 1 is sent.</td><td>“Addresses count from”: <b>1 (as in the documentation)</b></td></tr>
+            <tr><td>Five or six digits with a leading 4 or 3, e.g. <span class="mono">40001</span>, <span class="mono">30011</span>, <span class="mono">400001</span></td><td>The first digit only names the register type (4 = Holding, 3 = Input). 40001 is the first holding register.</td><td>“4xxxx/3xxxx notation”: <b>yes</b>, together with “Addresses count from”: <b>1</b></td></tr>
+          </tbody>
+        </table>
+        <h3>Example</h3>
+        <p>The same register in three documents – what is sent is always Holding, address 100:</p>
+        <table>
+          <thead><tr><th>Document</th><th>Notation</th><th>Register type</th><th>Addresses count from</th></tr></thead>
+          <tbody>
+            <tr><td>“Address 100” (counted from 0)</td><td>Protocol address</td><td>Holding</td><td>0</td></tr>
+            <tr><td>“Register 101” (counted from 1)</td><td>Counted as in the documentation</td><td>Holding</td><td>1</td></tr>
+            <tr><td>“40101”</td><td>4xxxx notation</td><td>follows from the 4</td><td>1</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><b>Careful: not every large number is a 4xxxx notation.</b> Some devices really have registers at addresses like 40000 or 30005 (SunSpec inverters, for example). If the document says “address” and there are no smaller numbers, enter the number unchanged.</li>
+          <li><b>Hexadecimal addresses</b> (with <span class="mono">0x</span> or a trailing <span class="mono">h</span>, e.g. <span class="mono">0x0064</span>) are understood by the import. On the device page and in the explorer enter them as decimal numbers: 0x0064 = 100.</li>
+          <li>On the device page (“Add point”) the counting set in the profile applies. The <a href="explorer">register explorer</a> always uses the protocol address (from 0).</li>
+          <li><b>When in doubt, try it:</b> read a register in the explorer whose value you can see on the device. If the value only fits at the address before or after, the counting is off by 1.</li>
+        </ul>
+      </section>
+
+      <section id="werte">
+        <h2>6. Data type, factor and order</h2>
+        <table>
+          <thead><tr><th>Setting</th><th>Meaning</th><th>In documents</th></tr></thead>
+          <tbody>
+            <tr><td><b>Data type</b></td><td><span class="mono">uint16</span> / <span class="mono">int16</span>: one register, without or with sign. <span class="mono">uint32</span> / <span class="mono">int32</span> / <span class="mono">float32</span>: two registers. <span class="mono">uint64</span> / <span class="mono">int64</span>: four registers. <span class="mono">string</span>: text, two characters per register.</td><td>U16, S16, INT, WORD, U32, S32, DINT, FLOAT, REAL, “number of registers: 2”</td></tr>
+            <tr><td><b>Factor (scale)</b></td><td>Shown value = raw value × factor. If the register holds 215 and 21.5 °C is meant, the factor is <span class="mono">0.1</span>.</td><td>“Factor 0.1”, “scaling”, “resolution 0.1”, “gain 10” (then the factor is 1 ÷ 10 = 0.1), “/10”</td></tr>
+            <tr><td><b>Byte order</b></td><td>Order of the two bytes in a register. Almost always <span class="mono">big</span>.</td><td>“Big endian”, “MSB first”</td></tr>
+            <tr><td><b>Word order</b></td><td>Order of the registers of 32 and 64 bit values. <span class="mono">big</span>: the high register first. <span class="mono">little</span>: the low register first.</td><td>“High word first” = big, “low word first” / “word swap” = little</td></tr>
+          </tbody>
+        </table>
+        <p>The word order is often missing in the document. The register explorer helps here: it shows a 32 bit value in all orders side by side – the right one is where a plausible value appears.</p>
+      </section>
+
+      <section id="pruefen">
+        <h2>7. Checking with the register explorer</h2>
+        <ol>
+          <li>In the <a href="explorer">register explorer</a> choose the device, or enter IP address, port and unit ID.</li>
+          <li>Choose the register type, enter the protocol address (from 0) as “Start address” and press “Read”.</li>
+          <li>Compare the value with the display of the device or the manufacturer's app.</li>
+        </ol>
+        <p>The explorer only reads. It is the quickest way to settle address, data type and order before you change a profile.</p>
+      </section>
+
+      <section id="fehler">
+        <h2>8. Common problems</h2>
+        <table>
+          <thead><tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr></thead>
+          <tbody>
+            <tr><td>“No answer” when testing, device stays “offline”</td><td>Wrong IP address or port, Modbus TCP switched off on the device, device in another network, or another system is using the only connection.</td><td>Go through step 2. Use the scanner to see whether the device is found.</td></tr>
+            <tr><td>Connection works, but no answer to requests</td><td>Wrong unit ID.</td><td>The scanner shows which unit IDs answer.</td></tr>
+            <tr><td>“Modbus exception 2” (illegal data address)</td><td>The device has no such register: counting off by 1, wrong register type (Holding instead of Input), or a 4xxxx number entered unchanged.</td><td>Step 5. In the explorer try the address before and after, and the other register type.</td></tr>
+            <tr><td>“Modbus exception 1” (illegal function)</td><td>The device does not know this register type.</td><td>Swap Holding and Input.</td></tr>
+            <tr><td>Value is huge or jumps wildly</td><td>Wrong word order, or 16 instead of 32 bit chosen.</td><td>Step 6. Compare the 32 bit orders in the explorer.</td></tr>
+            <tr><td>Value is wrong by a factor of 10, 100 or 1000</td><td>Factor missing or wrong.</td><td>On the device page adjust “Factor (scale)” of the point.</td></tr>
+            <tr><td>Negative values show up as 65535, 65534 …</td><td>Unsigned data type chosen.</td><td><span class="mono">int16</span> instead of <span class="mono">uint16</span> (or <span class="mono">int32</span> instead of <span class="mono">uint32</span>).</td></tr>
+            <tr><td>Every value fits the neighbouring register</td><td>Counting off by 1.</td><td>Change “Addresses count from” in the profile (0 or 1).</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="schreiben">
+        <h2>9. Writing values</h2>
+        <p>Every new device is read-only at first. Writing only works when three things come together:</p>
+        <ol>
+          <li>The point is writable in the profile (access “rw”) and, for numbers, has an allowed minimum and maximum.</li>
+          <li>Writing is allowed for the device on the overview (“Allow writing …”).</li>
+          <li>The general write lock on the overview is off.</li>
+        </ol>
+        <p>Every write is checked, read back afterwards and recorded in the <a href="audit">audit log</a>. Test read-only first until all values are right – then allow writing.</p>
+      </section>
+    </article>
+  </main>
+  <script src="static/lang-en.js"></script>
+  <script src="static/app.js"></script>
+  <script src="static/help.js"></script>
+</body>
+</html>

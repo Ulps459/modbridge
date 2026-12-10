@@ -63,6 +63,7 @@ PAGES = {
     "device": "device.html",
     "explorer": "explorer.html",
     "audit": "audit.html",
+    "help": "help.html",
     "login": "login.html",
 }
 

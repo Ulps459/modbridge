@@ -3,6 +3,10 @@
 // the braces (tests/test_web_language.py reads it).
 window.MB_EN = {
   "Übersicht": "Overview",
+  "Anleitung": "Guide",
+  "Wo finde ich IP-Adresse, Port und Unit-ID?": "Where do I find the IP address, port and unit ID?",
+  "Zur Anleitung": "Open the guide",
+  "Anleitung: Registeradressen richtig eintragen": "Guide: entering register addresses correctly",
   "← Übersicht": "← Overview",
   "Abmelden": "Log out",
   "Sprache": "Language",

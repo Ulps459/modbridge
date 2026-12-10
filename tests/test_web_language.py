@@ -11,6 +11,8 @@ from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "modbridge" / "web" / "static"
 TEXT_ATTRS = ("title", "placeholder", "aria-label")
+# <article data-lang="…">: the guide (help.html) is written out in both languages
+SKIPPED_TAGS = ("script", "style", "pre", "article")
 
 # texts that are the same in both languages (names, units, technical terms)
 NEUTRAL = {
@@ -108,13 +110,14 @@ class _Texts(HTMLParser):
         self._title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in ("script", "style", "pre"):
+        if tag in SKIPPED_TAGS:
             self._skip += 1
         self._title = tag == "title"
-        self.texts += [v for k, v in attrs if k in TEXT_ATTRS and v]
+        if not self._skip:
+            self.texts += [v for k, v in attrs if k in TEXT_ATTRS and v]
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in ("script", "style", "pre"):
+        if tag in SKIPPED_TAGS:
             self._skip -= 1
         self._title = False
 

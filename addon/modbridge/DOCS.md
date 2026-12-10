@@ -50,6 +50,9 @@ Update: Schritte 1 und 3 wiederholen, dann in der App **Neu erstellen** (Rebuild
 
 ## Geräte einrichten
 
+Neu bei Modbus? In der Oberfläche führt der Menüpunkt **Anleitung** (englisch: *Guide*)
+Schritt für Schritt durch IP-Adresse, Port, Unit-ID und Registeradressen.
+
 **Mit Registerliste des Herstellers** (Seite **Import**):
 
 1. Excel- (.xlsx) oder CSV-Datei hochladen.

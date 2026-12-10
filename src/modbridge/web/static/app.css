@@ -74,6 +74,19 @@ header nav a.active { font-weight: 600; text-decoration: underline; }
 header .status { margin-left: auto; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
 header select.lang { padding: .2rem .3rem; font-size: .85rem; }
 
+/* guide (help.html): running text, so a narrower column and more line height */
+main.help { max-width: 980px; line-height: 1.55; }
+main.help section { scroll-margin-top: 1rem; }
+main.help h2 { font-size: 1.15rem; margin-top: 2.2rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+main.help h3 { font-size: 1rem; margin: 1.2rem 0 .4rem; }
+main.help table { background: var(--panel); border: 1px solid var(--border); margin: .6rem 0 1rem; }
+main.help th { position: static; white-space: normal; }
+main.help td { vertical-align: top; }
+main.help li { margin-bottom: .35rem; }
+main.help a { text-decoration: underline; }
+.toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: .3rem 1.5rem; margin: 1rem 0; }
+
+
 main { max-width: 1200px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
 
 .pill {
