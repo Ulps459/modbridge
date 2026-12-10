@@ -30,6 +30,11 @@ MB.header("");
     $("nav").hidden = n === LAST;
     $("back").hidden = n === 1;
     $("next").hidden = n >= LAST - 1;  // the last input step has its own button
+    if (n === 4) {
+      $("target").replaceChildren(MB.t("IP-Adresse aus Schritt 3:"), " ", h("b", { class: "mono" }, MB.data($("host").value.trim())),
+        " – ", MB.t("ändern mit „Zurück“."));
+      $("test-result").replaceChildren();
+    }
     if (n === NAME_STEP) summary();
     if (n !== 5) $("probe-result").replaceChildren();
     window.scrollTo(0, 0);
@@ -81,14 +86,32 @@ MB.header("");
     const problem = check(3) || check(4);
     if (problem) { box.replaceChildren(h("div", { class: "banner warn" }, problem)); return; }
     box.replaceChildren(h("div", { class: "muted" }, "Teste Verbindung …"));
-    const [ok, text] = await MB.testConnection($("host").value.trim(), +$("port").value, +$("unit").value, framer.value);
-    box.replaceChildren(h("div", { class: "banner " + (ok ? "ok" : "bad") }, MB.data(text)));
-    if (!ok) {
-      box.append(h("ul", {},
-        h("li", {}, "Ist Modbus TCP am Gerät eingeschaltet (Schritt 1)?"),
-        h("li", {}, "Stimmt die IP-Adresse? Zurück zu Schritt 3 – oder den Scanner suchen lassen."),
-        h("li", {}, "Stimmen Port und Unit-ID mit der Anzeige am Gerät überein?"),
-        h("li", {}, "Manche Geräte erlauben nur eine Modbus-Verbindung gleichzeitig. Greift schon ein anderes Programm zu?")));
+    const host = $("host").value.trim(), port = $("port").value, unit = $("unit").value;
+    const [ok, text] = await MB.testConnection(host, +port, +unit, framer.value);
+    if (ok) { box.replaceChildren(h("div", { class: "banner ok" }, MB.data(text))); return; }
+    const detail = h("p", { class: "muted" }, "Meldung: ", MB.data(text));
+    if (/fehlgeschlagen/.test(text)) {
+      // no TCP connection at all: nothing listens at this address and port
+      box.replaceChildren(
+        h("div", { class: "banner bad" }, T`Unter ${host}, Port ${port} ist kein Gerät erreichbar.`),
+        h("p", {}, h("b", {}, "Das liegt an IP-Adresse oder Port – die Unit-ID spielt hier noch keine Rolle:")),
+        h("ul", {},
+          h("li", {}, T`Stimmt die IP-Adresse ${host}? Zurück zu Schritt 3 – oder den Scanner suchen lassen.`),
+          h("li", {}, "Ist Modbus TCP am Gerät eingeschaltet (Schritt 1)?"),
+          h("li", {}, T`Stimmt der Port ${port}? Fast immer 502, manche Wechselrichter nutzen 1502.`),
+          h("li", {}, "Manche Geräte erlauben nur eine Modbus-Verbindung gleichzeitig. Greift schon ein anderes Programm zu?")),
+        detail);
+    } else {
+      // connected, but no Modbus answer: most devices stay silent for a unit ID that is not theirs
+      box.replaceChildren(
+        h("div", { class: "banner warn" }, T`Das Gerät unter ${host}, Port ${port} ist erreichbar, antwortet aber nicht auf Unit-ID ${unit}.`),
+        h("p", {}, h("b", {}, "IP-Adresse und Port stimmen also – sehr wahrscheinlich ist die Unit-ID falsch:")),
+        h("ul", {},
+          h("li", {}, "Die Unit-ID am Gerät oder in der App des Herstellers nachsehen (auch „Slave-ID“, „Geräteadresse“ oder „Modbus-Adresse“)."),
+          h("li", {}, T`Das gewählte Profil schlägt ${chosen.unit_id} vor. Häufige Werte sind sonst 1, 0 und 255.`),
+          h("li", {}, "Ist das Gerät über einen RS485-Netzwerk-Umsetzer angeschlossen? Dann unter „Erweitert: Übertragung“ auch „RTU über TCP“ versuchen."),
+          h("li", {}, "Der Scanner von modbridge findet zu einer IP-Adresse auch die Unit-IDs, die antworten.")),
+        detail);
     }
   });
 

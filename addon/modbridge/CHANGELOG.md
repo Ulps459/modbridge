@@ -19,6 +19,9 @@
   vom Gerät (nur lesend), jeweils an der Adresse des Profils, eine tiefer und eine höher.
   So fällt die Verschiebung um eine Adresse (Zählung ab 0 oder 1) sofort auf; die Zählung
   des Profils lässt sich dort mit einem Klick umstellen.
+- Der Verbindungstest im Assistenten unterscheidet: „kein Gerät erreichbar“ (IP-Adresse
+  oder Port prüfen) und „erreichbar, aber keine Antwort auf diese Unit-ID“ (Unit-ID
+  prüfen). Die eingegebene IP-Adresse steht im Schritt dabei.
 - Oberfläche farbiger: kräftigere Akzentfarbe, deutlichere Links, Schaltflächen, Rahmen
   und Hinweiskästen; im Assistenten sind erledigte Schritte grün markiert.
 - Behoben: Nach einem Neubau mit gleicher Versionsnummer (lokale Testkopie) zeigte der
