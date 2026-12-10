@@ -187,6 +187,33 @@ $("save").addEventListener("click", async () => {
   } catch (e) { MB.toast(e.message, "bad"); }
 });
 
+// --- empty profile (no register list) ---------------------------------------------------
+{
+  let idTouched = false;
+  const makeId = () => { if (!idTouched) $("empty-id").value = MB.slug(`${$("empty-manufacturer").value} ${$("empty-model").value}`); };
+  $("empty-id").addEventListener("input", () => { idTouched = true; });
+  $("empty-manufacturer").addEventListener("input", makeId);
+  $("empty-model").addEventListener("input", makeId);
+  $("empty-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      const r = await MB.api("api/profiles/create", { body: {
+        id: $("empty-id").value.trim(), manufacturer: $("empty-manufacturer").value.trim(),
+        model: $("empty-model").value.trim(), port: +$("empty-port").value, unit_id: +$("empty-unit").value,
+        address_base: +$("empty-address-base").value, word_order: $("empty-word-order").value,
+      } });
+      MB.toast(T`Leeres Profil ${r.profile} angelegt – jetzt das Gerät eintragen`, "ok");
+      $("empty-device").hidden = false;
+      MB.addDeviceForm($("empty-device-form"), {
+        profile: r.profile, port: +$("empty-port").value, unit_id: +$("empty-unit").value,
+        name: `${$("empty-manufacturer").value} ${$("empty-model").value}`.trim(),
+      });
+      $("empty-device").scrollIntoView({ behavior: "smooth" });
+      await loadProfileList();
+    } catch (e) { MB.toast(e.message, "bad"); }
+  });
+}
+
 // --- sharing profiles -----------------------------------------------------------------
 async function loadProfileList() {
   const list = await MB.api("api/profiles");

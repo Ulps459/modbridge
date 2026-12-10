@@ -90,6 +90,31 @@
       <div class="card" id="device-form"></div>
     </section>
 
+    <h2>Ohne Registerliste: leeres Profil anlegen</h2>
+    <div class="card">
+      <p class="muted" style="margin-top:0">Keine Datei vom Hersteller, nur ein paar Register aus einer Anleitung?
+        Hier ein leeres Profil anlegen, das Gerät eintragen und die Register danach auf der Geräteseite
+        einzeln mit „Punkt hinzufügen“ eingeben.</p>
+      <form class="grid" id="empty-form">
+        <label>Hersteller <input id="empty-manufacturer" required size="16"></label>
+        <label>Modell <input id="empty-model" required size="16"></label>
+        <label>Profil-ID <input id="empty-id" required pattern="[a-z0-9_]+" size="18"></label>
+        <label>Port <input id="empty-port" type="number" value="502" min="1" max="65535"></label>
+        <label>Unit-ID <input id="empty-unit" type="number" value="1" min="0" max="255"></label>
+        <label title="0: die Unterlage nennt Protokolladressen (ab 0). 1: die Unterlage zählt die Register ab 1 – modbridge zieht dann 1 ab.">Adressen zählen ab
+          <select id="empty-address-base"><option value="0">0 (Protokolladresse)</option><option value="1">1 (Doku-Zählung)</option></select>
+        </label>
+        <label>Word-Order (32/64 Bit) <select id="empty-word-order"><option value="big">big (ABCD)</option><option value="little">little (CDAB)</option></select></label>
+        <button class="primary" type="submit">Leeres Profil anlegen</button>
+      </form>
+      <p class="muted">Welche Zählung gilt, steht in der <a href="help#adressen">Anleitung</a>.
+        Sie lässt sich später nur in der Profildatei ändern.</p>
+      <div id="empty-device" hidden>
+        <h3>Gerät</h3>
+        <div id="empty-device-form"></div>
+      </div>
+    </div>
+
     <h2>Profile teilen</h2>
     <div class="card">
       <p class="muted">Ein Profil beschreibt die Register eines Gerätetyps – ohne IP-Adressen oder

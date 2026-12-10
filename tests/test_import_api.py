@@ -590,3 +590,56 @@ async def test_edit_option_texts_and_bits(tmp_path, monkeypatch):
             url, json={"point_id": "meldungen", "point": {"bits": {"16": {"id": "x", "name": "X"}}}}
         )
         assert r.status_code == 422 and "außerhalb" in r.json()["detail"]
+
+
+async def test_create_empty_profile_and_add_a_point(api):
+    make, cfg = api
+    locked = await make(password="geheim")
+    assert (await locked.post("/api/profiles/create", json={})).status_code == 401
+
+    c = await make()
+    body = {"id": "mein_zaehler", "manufacturer": "Acme", "model": "Z1", "unit_id": 5}
+    r = await c.post("/api/profiles/create", json={**body, "address_base": 1})
+    assert r.status_code == 200, r.text
+    data = yaml.safe_load((cfg / "profiles" / "mein_zaehler.yaml").read_text(encoding="utf-8"))
+    assert data["profile"]["points"] == []
+    assert data["profile"]["defaults"] == {
+        "port": 502,
+        "unit_id": 5,
+        "address_base": 1,
+        "byte_order": "big",
+        "word_order": "big",
+    }
+    listed = {p["id"]: p for p in (await c.get("/api/profiles")).json()}
+    assert listed["mein_zaehler"]["own"] and listed["mein_zaehler"]["points"] == 0
+
+    # neither an own nor a bundled profile is replaced
+    assert (await c.post("/api/profiles/create", json=body)).status_code == 409
+    r = await c.post("/api/profiles/create", json={**body, "id": "kostal_ksem"})
+    assert r.status_code == 409 and "mitgeliefert" in r.json()["detail"]
+    assert (
+        await c.post("/api/profiles/create", json={**body, "id": "Mit Leerzeichen"})
+    ).status_code == 422
+    assert (
+        await c.post("/api/profiles/create", json={**body, "id": "x", "address_base": 2})
+    ).status_code == 422
+
+    # the points are added afterwards, one by one
+    point = {
+        "id": "leistung",
+        "name": "Leistung",
+        "register": "holding",
+        "address": 101,
+        "type": "int16",
+    }
+    r = await c.post("/api/profiles/mein_zaehler/points", json={"point": point})
+    assert r.status_code == 200, r.text
+    lib = load_profiles([BUNDLED_PROFILE_DIR, cfg / "profiles"])
+    assert [p.id for p in lib.profiles["mein_zaehler"].points] == ["leistung"]
+
+
+async def test_create_empty_profile_needs_a_config_dir(api):
+    make, _ = api
+    c = await make(config_dir=None)
+    body = {"id": "ohne_ordner", "manufacturer": "Acme", "model": "Z1"}
+    assert (await c.post("/api/profiles/create", json=body)).status_code == 409

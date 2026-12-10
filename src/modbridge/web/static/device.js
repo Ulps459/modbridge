@@ -167,7 +167,11 @@ async function editPoint(pointId) {
         data.own ? "" : MB.t("Es ist ein mitgeliefertes Profil – beim Speichern entsteht eine eigene Kopie im Konfigurationsordner (profiles/)."),
         MB.t("Adressen und Datentypen aus der Herstellerdoku übernehmen; unbekannte Adresse: TODO. Schreibbare Zahlenwerte brauchen Min und Max."),
         sunspec ? MB.t("SunSpec-Angaben bleiben unverändert (nur in der Profildatei änderbar).") : "",
-      ].filter(Boolean).join(" ")));
+        sunspec ? "" : ((data.profile.defaults || {}).address_base === 1
+          ? MB.t("Adressen in diesem Profil zählen ab 1, wie in der Unterlage: modbridge zieht beim Abfragen 1 ab.")
+          : MB.t("Adressen in diesem Profil sind Protokolladressen (ab 0).")),
+      ].filter(Boolean).join(" "), " ",
+      h("a", { href: "help#adressen" }, "Anleitung: Registeradressen richtig eintragen")));
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -354,6 +358,11 @@ async function refresh() {
   } else if (!writeEnabled) banners.push(h("div", { class: "banner info" }, "Schreiben ist für dieses Gerät nicht freigegeben. Eingaben werden abgelehnt. Freigeben: in der Übersicht am Gerät „Schreiben freigeben“."));
   if (st.write_lock) banners.push(h("div", { class: "banner bad" }, "Schreibschutz aktiv."));
   if (st.dry_run) banners.push(h("div", { class: "banner warn" }, "Dry-Run: es wird nichts geschrieben."));
+  if (!dev.points.length) {
+    banners.push(h("div", { class: "banner info" },
+      "Dieses Gerät hat noch keine Register. Mit „Punkt hinzufügen“ das erste eintragen – Registertyp, Adresse, Datentyp und Faktor stehen in der Unterlage des Herstellers. ",
+      h("a", { href: "help#adressen" }, "Anleitung: Registeradressen richtig eintragen")));
+  }
   document.getElementById("banners").replaceChildren(...banners);
 
   if (!built) build(dev.points);

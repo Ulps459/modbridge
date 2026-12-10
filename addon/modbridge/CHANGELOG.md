@@ -7,6 +7,11 @@
   und einträgt, wie Registeradressen einzutragen sind (Zählung ab 0 oder 1,
   4xxxx-Schreibweise, Registertyp), Datentyp/Faktor/Reihenfolge und häufige Fehler.
   Verweise darauf stehen bei „Gerät hinzufügen“, im Import und im Register-Explorer.
+- Ohne Registerliste starten: Auf der Seite „Import“ lässt sich ein leeres Profil anlegen
+  (Hersteller, Modell, Zählung der Adressen). Danach das Gerät eintragen und die Register
+  auf der Geräteseite einzeln mit „Punkt hinzufügen“ eingeben. Die Geräteseite weist
+  darauf hin, solange noch kein Register eingetragen ist, und der Dialog nennt die
+  Zählung der Adressen des Profils.
 
 ## 0.16.1
 

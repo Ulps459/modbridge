@@ -147,6 +147,19 @@ class ProfileUploadBody(BaseModel):
     overwrite: bool = False
 
 
+class CreateProfileBody(BaseModel):
+    """A profile without points - the points are added on the device page."""
+
+    id: str = Field(pattern=SLUG_PATTERN, min_length=1, max_length=60)
+    manufacturer: str = Field(min_length=1, max_length=80)
+    model: str = Field(min_length=1, max_length=80)
+    port: int = Field(default=502, ge=1, le=65535)
+    unit_id: int = Field(default=1, ge=0, le=255)
+    address_base: Literal[0, 1] = 0
+    byte_order: Literal["big", "little"] = "big"
+    word_order: Literal["big", "little"] = "big"
+
+
 class RestoreBody(BaseModel):
     """`confirm` false: only check the backup and say what it contains."""
 
@@ -535,6 +548,42 @@ def create_router(state: WebState) -> APIRouter:
             "devices": users_of(profile.id),
             "problems": problems,
         }
+
+    @router.post("/api/profiles/create")
+    def create_profile(body: CreateProfileBody) -> dict[str, Any]:
+        """Start an own profile without a register list."""
+        cdir = need_config_dir()
+        target = cdir / "profiles" / f"{body.id}.yaml"  # id is a validated slug
+        if target.exists():
+            raise HTTPException(409, f"Profil {body.id!r} existiert bereits")
+        if body.id in library().profiles:
+            raise HTTPException(409, f"Profil {body.id!r} wird mitgeliefert")
+        profile = {
+            "id": body.id,
+            "manufacturer": body.manufacturer.strip(),
+            "model": body.model.strip(),
+            "version": 1,
+            "defaults": {
+                "port": body.port,
+                "unit_id": body.unit_id,
+                "address_base": body.address_base,
+                "byte_order": body.byte_order,
+                "word_order": body.word_order,
+            },
+            "points": [],
+        }
+        try:
+            ProfileFile.model_validate({"profile": profile})
+        except ValidationError as err:
+            raise HTTPException(422, "Ungültig:\n" + format_validation_error(err)) from err
+        target.parent.mkdir(parents=True, exist_ok=True)
+        text = "# Im modbridge-Web-UI angelegt. Punkte: Geräteseite → „Punkt hinzufügen“.\n"
+        text += yaml.safe_dump({"profile": profile}, allow_unicode=True, sort_keys=False, width=100)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp, target)
+        log.info("Profil %r ohne Punkte angelegt (%s)", body.id, target.name)
+        return {"ok": True, "profile": body.id, "file": target.name}
 
     @router.post("/api/profiles/{profile_id}/points")
     async def edit_point(profile_id: str, body: PointBody) -> dict[str, Any]:

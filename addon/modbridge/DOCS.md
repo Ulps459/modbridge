@@ -53,6 +53,10 @@ Update: Schritte 1 und 3 wiederholen, dann in der App **Neu erstellen** (Rebuild
 Neu bei Modbus? In der Oberfläche führt der Menüpunkt **Anleitung** (englisch: *Guide*)
 Schritt für Schritt durch IP-Adresse, Port, Unit-ID und Registeradressen.
 
+**Ohne Registerliste:** auf der Seite **Import** unter „Ohne Registerliste: leeres Profil
+anlegen“ ein Profil anlegen, das Gerät eintragen und die Register auf der Geräteseite
+einzeln mit „Punkt hinzufügen“ eingeben.
+
 **Mit Registerliste des Herstellers** (Seite **Import**):
 
 1. Excel- (.xlsx) oder CSV-Datei hochladen.
