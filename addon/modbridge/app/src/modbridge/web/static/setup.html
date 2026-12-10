@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>modbridge – Einrichtungsassistent</title>
+  <link rel="stylesheet" href="static/app.css">
+</head>
+<body>
+  <main class="setup">
+    <h1>Einrichtungsassistent</h1>
+    <div class="steps" id="steps" aria-hidden="true"></div>
+    <p class="muted" id="progress"></p>
+
+    <section class="card step" data-step="1">
+      <h2>Am Gerät vorbereiten</h2>
+      <p>Bevor modbridge ein Gerät lesen kann, müssen zwei Dinge stimmen:</p>
+      <ol>
+        <li><b>Das Gerät hängt im selben Netzwerk</b> wie Home Assistant – per Netzwerkkabel oder WLAN.</li>
+        <li><b>Modbus TCP ist am Gerät eingeschaltet.</b> Bei vielen Geräten ist es ab Werk aus. Die Einstellung
+          steht meist im Menü des Geräts, in der App des Herstellers oder in seiner Weboberfläche unter
+          „Netzwerk“, „Kommunikation“ oder „Schnittstellen“ und heißt „Modbus TCP“, „Modbus“ oder „SunSpec“.</li>
+      </ol>
+      <p>Wenn du dort schon bist: Notiere dir gleich die <b>IP-Adresse</b> des Geräts und – falls angezeigt –
+        <b>Port</b> und <b>Unit-ID</b> (auch „Slave-ID“ oder „Geräteadresse“). Die brauchst du in den nächsten Schritten.</p>
+      <div class="banner info">modbridge liest zunächst nur. Am Gerät wird nichts verändert, solange du das Schreiben nicht
+        ausdrücklich freigibst.</div>
+    </section>
+
+    <section class="card step" data-step="2" hidden>
+      <h2>Gerät auswählen</h2>
+      <p>Für jedes Gerät braucht modbridge ein <b>Profil</b>: die Liste, welcher Wert in welchem Register steht.
+        Für die Geräte unten ist sie schon dabei. Wähle dein Gerät aus.</p>
+      <label class="wide">Suchen <input id="search" type="search" placeholder="Hersteller oder Modell" autocomplete="off"></label>
+      <div class="choices" id="profiles"><div class="empty">Lade …</div></div>
+      <details id="missing">
+        <summary>Mein Gerät ist nicht dabei</summary>
+        <p>Dann legst du zuerst selbst ein Profil an – auf der Seite Import gibt es zwei Wege:</p>
+        <ul>
+          <li><b>Registerliste des Herstellers einlesen</b> (Excel-, CSV- oder PDF-Datei): <a href="import">Zum Import</a></li>
+          <li><b>Nur ein paar Register aus einer Anleitung?</b> <a href="import">Leeres Profil anlegen</a> und die Register einzeln eintragen.</li>
+        </ul>
+        <p>Wie Registeradressen richtig eingetragen werden, steht in der <a href="help#adressen">Anleitung</a>.
+          Danach geht es dort direkt mit dem Eintragen des Geräts weiter.</p>
+      </details>
+    </section>
+
+    <section class="card step" data-step="3" hidden>
+      <h2>IP-Adresse des Geräts</h2>
+      <p>Die IP-Adresse ist die „Hausnummer“ des Geräts in deinem Netzwerk, zum Beispiel <code>192.168.1.50</code>.
+        Über sie erreicht modbridge das Gerät.</p>
+      <p><b>Wo finde ich sie?</b></p>
+      <ul>
+        <li>Am Gerät selbst: im Menü oder Display unter „Netzwerk“ oder „LAN“.</li>
+        <li>In der App oder Weboberfläche des Herstellers.</li>
+        <li>Im Router in der Liste der verbundenen Geräte (bei der Fritzbox: Heimnetz → Netzwerk).</li>
+        <li>Mit dem <a href="scanner" target="_blank" rel="noopener">Scanner</a> von modbridge: Er durchsucht dein Netz nach Geräten, die auf Modbus antworten (öffnet in neuem Fenster).</li>
+      </ul>
+      <label class="wide">IP-Adresse <input id="host" placeholder="192.168.x.x" autocomplete="off" inputmode="decimal"></label>
+      <p class="muted">Tipp: Gib dem Gerät im Router eine feste IP-Adresse („immer dieselbe Adresse zuweisen“).
+        Sonst kann sie sich nach einem Neustart ändern, und modbridge findet das Gerät nicht mehr.</p>
+    </section>
+
+    <section class="card step" data-step="4" hidden>
+      <h2>Port und Unit-ID</h2>
+      <p>Beide Werte sind aus dem gewählten Profil vorbelegt und stimmen in den meisten Fällen.
+        Ändere sie nur, wenn dein Gerät etwas anderes anzeigt.</p>
+      <div class="pair">
+        <label>Port <input id="port" type="number" min="1" max="65535"></label>
+        <p>Der Port ist der „Eingang“ am Gerät, an dem Modbus antwortet. Fast immer <b>502</b>;
+          manche Wechselrichter nutzen 1502.</p>
+      </div>
+      <div class="pair">
+        <label>Unit-ID <input id="unit" type="number" min="0" max="255"></label>
+        <p>Die Unit-ID sagt, welches Gerät hinter der IP-Adresse gemeint ist. Meist <b>1</b>. Sie heißt in
+          Unterlagen auch „Slave-ID“, „Geräteadresse“ oder „Modbus-Adresse“. Wichtig wird sie, wenn mehrere
+          Geräte über eine IP-Adresse erreichbar sind (z. B. Wechselrichter und Zähler).</p>
+      </div>
+      <details>
+        <summary>Erweitert: Übertragung</summary>
+        <div class="pair">
+          <label>Übertragung <span id="framer-slot"></span></label>
+          <p>Normal ist „Modbus TCP“. Nur wenn das Gerät über einen einfachen RS485-Netzwerk-Umsetzer
+            angeschlossen ist, der die Daten unverändert durchreicht, braucht es „RTU über TCP“.</p>
+        </div>
+      </details>
+      <h3>Verbindung testen</h3>
+      <p>Der Test fragt das Gerät einmal ab – nur lesend. So siehst du sofort, ob IP-Adresse, Port und Unit-ID passen.</p>
+      <button id="test" type="button">Verbindung testen</button>
+      <div id="test-result" role="status"></div>
+    </section>
+
+    <section class="card step" data-step="5" hidden>
+      <h2>Werte prüfen</h2>
+      <p>Jetzt liest modbridge ein paar Werte des Profils direkt vom Gerät – nur lesend. So siehst du, ob die
+        Registeradressen passen, bevor das Gerät eingetragen wird.</p>
+      <p>Der häufigste Fehler bei Modbus ist die <b>Verschiebung um eine Adresse</b>: Manche Hersteller zählen
+        ihre Register ab 0, andere ab 1. Deshalb liest modbridge jeden Wert dreimal – an der Adresse aus dem
+        Profil, eine Adresse tiefer und eine höher. Vergleiche mit der Anzeige am Gerät oder in der App des Herstellers.</p>
+      <button id="probe" type="button" class="primary">Werte jetzt lesen</button>
+      <div id="probe-result" role="status"></div>
+      <p class="muted">Diesen Schritt kannst du mit „Weiter“ auch überspringen.</p>
+    </section>
+
+    <section class="card step" data-step="6" hidden>
+      <h2>Name vergeben</h2>
+      <p>Unter diesem Namen erscheint das Gerät in modbridge und in Home Assistant.</p>
+      <div class="pair">
+        <label>Name <input id="name" size="26"></label>
+        <p>Frei wählbar, zum Beispiel „Wärmepumpe Keller“.</p>
+      </div>
+      <div class="pair">
+        <label>ID <input id="id" size="20" pattern="[a-z0-9_]+"></label>
+        <p>Kurze technische Kennung, wird aus dem Namen gebildet: nur Kleinbuchstaben, Ziffern und „_“.
+          Sie steckt in den MQTT-Themen und lässt sich später nicht mehr ändern.</p>
+      </div>
+      <h3>Zusammenfassung</h3>
+      <dl class="kv" id="summary"></dl>
+      <button class="primary" id="add" type="button">Gerät eintragen</button>
+      <div id="add-result" role="status"></div>
+    </section>
+
+    <section class="card step" data-step="7" hidden>
+      <h2>Fertig</h2>
+      <div id="done-result"></div>
+      <p><b>Was jetzt passiert:</b></p>
+      <ul>
+        <li>modbridge fragt das Gerät ab sofort regelmäßig ab.</li>
+        <li>In Home Assistant erscheint es von selbst unter Einstellungen → Geräte &amp; Dienste → MQTT,
+          mit allen Messwerten als Entitäten. Das kann eine Minute dauern.</li>
+        <li>Schreiben ist ausgeschaltet. Freigeben kannst du es später in der Übersicht am Gerät.</li>
+      </ul>
+      <div class="write">
+        <a class="btn" id="to-device" href="./">Werte ansehen</a>
+        <a class="btn" href="setup">Weiteres Gerät einrichten</a>
+        <a class="btn" href="./">Zur Übersicht</a>
+      </div>
+      <p class="muted">Stehen keine Werte da oder wirken sie falsch? In der <a href="help#fehler">Anleitung</a>
+        stehen die häufigsten Ursachen.</p>
+    </section>
+
+    <div class="setup-nav" id="nav">
+      <button id="back" type="button">Zurück</button>
+      <button class="primary" id="next" type="button">Weiter</button>
+      <span class="bad" id="hint" role="alert"></span>
+    </div>
+  </main>
+  <script src="static/lang-en.js"></script>
+  <script src="static/app.js"></script>
+  <script src="static/setup.js"></script>
+</body>
+</html>

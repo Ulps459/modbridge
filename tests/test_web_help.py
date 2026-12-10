@@ -4,7 +4,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "modbridge" / "web" / "static"
-PAGES = {"./", "scanner", "import", "explorer", "audit"}
+PAGES = {"./", "scanner", "import", "explorer", "audit", "setup"}
 
 
 class _Outline(HTMLParser):

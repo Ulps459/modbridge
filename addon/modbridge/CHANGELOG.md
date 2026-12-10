@@ -12,6 +12,13 @@
   auf der Geräteseite einzeln mit „Punkt hinzufügen“ eingeben. Die Geräteseite weist
   darauf hin, solange noch kein Register eingetragen ist, und der Dialog nennt die
   Zählung der Adressen des Profils.
+- Einrichtungsassistent (Übersicht → „Einrichtungsassistent starten“): führt in sieben
+  Schritten durch Vorbereitung am Gerät, Auswahl des Profils, IP-Adresse, Port und
+  Unit-ID, Verbindungstest, Name – mit Erklärung zu jedem Feld.
+- Werte prüfen im Assistenten: liest vor dem Eintragen einige Register des Profils live
+  vom Gerät (nur lesend), jeweils an der Adresse des Profils, eine tiefer und eine höher.
+  So fällt die Verschiebung um eine Adresse (Zählung ab 0 oder 1) sofort auf; die Zählung
+  des Profils lässt sich dort mit einem Klick umstellen.
 - Behoben: Nach einem Neubau mit gleicher Versionsnummer (lokale Testkopie) zeigte der
   Browser weiter die alten Skripte. Die Verweise tragen jetzt zusätzlich eine Prüfsumme.
 

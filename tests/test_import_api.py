@@ -643,3 +643,36 @@ async def test_create_empty_profile_needs_a_config_dir(api):
     c = await make(config_dir=None)
     body = {"id": "ohne_ordner", "manufacturer": "Acme", "model": "Z1"}
     assert (await c.post("/api/profiles/create", json=body)).status_code == 409
+
+
+async def test_address_base_of_a_profile_can_be_changed(api):
+    make, cfg = api
+    c = await make()
+    body = {"id": "zaehlung", "manufacturer": "Acme", "model": "Z1"}
+    assert (await c.post("/api/profiles/create", json=body)).status_code == 200
+    point = {"id": "p", "name": "P", "register": "holding", "address": 0, "type": "uint16"}
+    assert (await c.post("/api/profiles/zaehlung/points", json={"point": point})).status_code == 200
+
+    # address 0 cannot be a register counted from 1
+    r = await c.post("/api/profiles/zaehlung/address_base", json={"address_base": 1})
+    assert r.status_code == 422
+    assert (
+        await c.post("/api/profiles/zaehlung/address_base", json={"address_base": 2})
+    ).status_code == 422
+
+    point["address"] = 101
+    await c.post("/api/profiles/zaehlung/points", json={"point_id": "p", "point": point})
+    r = await c.post("/api/profiles/zaehlung/address_base", json={"address_base": 1})
+    assert r.status_code == 200 and r.json()["copied_from_bundled"] is False
+    lib = load_profiles([BUNDLED_PROFILE_DIR, cfg / "profiles"])
+    assert lib.profiles["zaehlung"].defaults.address_base == 1
+    assert lib.profiles["zaehlung"].points[0].protocol_address(1) == 100
+    assert (cfg / "profiles" / "zaehlung.yaml.bak").exists()
+
+    # a bundled profile is copied, never changed in place
+    r = await c.post("/api/profiles/demo_heatpump/address_base", json={"address_base": 0})
+    assert r.status_code == 200 and r.json()["copied_from_bundled"] is True
+    assert (cfg / "profiles" / "demo_heatpump.yaml").exists()
+    assert (
+        await c.post("/api/profiles/gibt_es_nicht/address_base", json={"address_base": 0})
+    ).status_code == 404

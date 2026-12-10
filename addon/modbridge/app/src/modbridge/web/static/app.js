@@ -245,6 +245,19 @@ MB.slug = function (text) {
  * "Gerät hinzufügen" form. Writes the device to devices.yaml (write_enabled: false);
  * it is polled right away. preset: {profile, host, port, unit_id, name}.
  */
+/** Read-only check: any Modbus answer (also an exception) means "it is there". -> [ok, text] */
+MB.testConnection = async function (host, port, unit, framer) {
+  try {
+    await MB.api("api/explorer/read", { body: {
+      host, port, unit_id: unit, framer, register: "holding", start: 0, count: 1 } });
+    return [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit}.`];
+  } catch (e) {
+    return /Modbus-Exception/.test(e.message)
+      ? [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit} (Register 0 gibt es dort nicht – das ist in Ordnung).`]
+      : [false, MB.T`Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`];
+  }
+};
+
 MB.addDeviceForm = function (container, preset = {}) {
   const { h } = MB;
   const field = (label, input) => h("label", {}, label, input);
@@ -284,15 +297,7 @@ MB.addDeviceForm = function (container, preset = {}) {
       return;
     }
     msg.textContent = MB.t("Teste Verbindung …");
-    try {
-      await MB.api("api/explorer/read", { body: {
-        host: host.value.trim(), port: +port.value, unit_id: +unit.value, framer: framer.value, register: "holding", start: 0, count: 1 } });
-      msg.textContent = MB.T`Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value}.`;
-    } catch (e) {
-      msg.textContent = /Modbus-Exception/.test(e.message)
-        ? MB.T`Gerät antwortet unter ${host.value.trim()}:${port.value}, Unit ${unit.value} (Register 0 gibt es dort nicht – das ist in Ordnung).`
-        : MB.T`Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`;
-    }
+    msg.textContent = (await MB.testConnection(host.value.trim(), +port.value, +unit.value, framer.value))[1];
   } }, "Verbindung testen");
   const form = h("form", { class: "grid" },
     field("Profil", profile), field("Name", name), field("ID", id), field("IP-Adresse", host),

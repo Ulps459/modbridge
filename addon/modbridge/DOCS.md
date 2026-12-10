@@ -51,7 +51,10 @@ Update: Schritte 1 und 3 wiederholen, dann in der App **Neu erstellen** (Rebuild
 ## Geräte einrichten
 
 Neu bei Modbus? In der Oberfläche führt der Menüpunkt **Anleitung** (englisch: *Guide*)
-Schritt für Schritt durch IP-Adresse, Port, Unit-ID und Registeradressen.
+Schritt für Schritt durch IP-Adresse, Port, Unit-ID und Registeradressen. Der
+**Einrichtungsassistent** (Übersicht → „Einrichtungsassistent starten“) fragt alles der Reihe
+nach ab, testet die Verbindung und liest einige Werte zur Probe – auch eine Adresse tiefer
+und höher, damit eine Verschiebung um eins sofort auffällt.
 
 **Ohne Registerliste:** auf der Seite **Import** unter „Ohne Registerliste: leeres Profil
 anlegen“ ein Profil anlegen, das Gerät eintragen und die Register auf der Geräteseite

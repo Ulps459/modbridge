@@ -57,9 +57,13 @@ from modbridge.config import (
     set_write_enabled,
     update_device,
 )
+from modbridge.modbus.client import DeviceClient, ModbusConnectionError, ModbusReadError
+from modbridge.modbus.codec import CodecError, decode_point
+from modbridge.modbus.planner import ReadBlock
 from modbridge.mqtt.discovery import device_class_problem
+from modbridge.mqtt.publisher import format_value
 from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, ProfileLibrary, load_profiles
-from modbridge.profiles.model import ProfileFile
+from modbridge.profiles.model import DataType, Point, ProfileDefaults, ProfileFile
 
 if TYPE_CHECKING:
     from modbridge.web.app import WebState
@@ -71,6 +75,8 @@ UPLOAD_TTL = 3600.0
 PREVIEW_ROWS = 40
 MAX_B64 = importer.MAX_FILE_BYTES * 4 // 3 + 16
 MAX_PROFILE_BYTES = 1_000_000
+PROBE_POINTS = 8  # points read by the live check of the setup assistant
+PROBE_SHIFTS = (-1, 0, 1)
 
 
 @dataclass
@@ -160,6 +166,20 @@ class CreateProfileBody(BaseModel):
     word_order: Literal["big", "little"] = "big"
 
 
+class ProbeBody(BaseModel):
+    """Live check: read some points of a profile from a device that is not configured yet."""
+
+    profile: str = Field(pattern=SLUG_PATTERN, min_length=1, max_length=60)
+    host: str = Field(min_length=1, max_length=253)
+    port: int = Field(ge=1, le=65535)
+    unit_id: int = Field(ge=0, le=255)
+    framer: Literal["tcp", "rtu"] = "tcp"
+
+
+class AddressBaseBody(BaseModel):
+    address_base: Literal[0, 1]
+
+
 class RestoreBody(BaseModel):
     """`confirm` false: only check the backup and say what it contains."""
 
@@ -181,6 +201,15 @@ def _sheet_info(rows: list[list[str]]) -> dict[str, Any]:
         "total_rows": len(rows),
         "width": width,
     }
+
+
+def _probe_text(point: Point, defaults: ProfileDefaults, data: list[Any]) -> str:
+    """Value of a point as shown in the live check."""
+    value = decode_point(point, defaults, data)
+    if isinstance(value, dict):  # bitfield: the bits that are set
+        return ", ".join(bit for bit, on in value.items() if on) or "–"
+    text = format_value(point, value)
+    return f"{text} {point.unit}" if point.unit and not isinstance(value, (bool, str)) else text
 
 
 def create_router(state: WebState) -> APIRouter:
@@ -584,6 +613,131 @@ def create_router(state: WebState) -> APIRouter:
         os.replace(tmp, target)
         log.info("Profil %r ohne Punkte angelegt (%s)", body.id, target.name)
         return {"ok": True, "profile": body.id, "file": target.name}
+
+    @router.post("/api/setup/probe")
+    async def probe(body: ProbeBody) -> dict[str, Any]:
+        """Read the first points of a profile - at their address and one below and above.
+
+        Read only. Shows at once whether a document counts its registers from 0 or from 1.
+        """
+        profile = library().profiles.get(body.profile)
+        if profile is None:
+            raise HTTPException(404, f"Profil {body.profile!r} nicht gefunden")
+        defaults = profile.defaults
+        result: dict[str, Any] = {
+            "profile": profile.id,
+            "address_base": defaults.address_base,
+            "sunspec": any(p.is_sunspec for p in profile.points),
+            "rows": [],
+        }
+        if result["sunspec"]:  # addresses come from the device itself
+            return result
+        usable = [p for p in profile.points if not p.is_todo and p.type is not None]
+        # numbers on registers show a shift best
+        usable.sort(
+            key=lambda p: p.register_type.is_bit or p.type in (DataType.BOOL, DataType.STRING)
+        )
+        points = usable[:PROBE_POINTS]
+
+        # reuse the connection of a configured device -> no parallel requests to it
+        client = next(
+            (
+                ctx.client
+                for ctx in state.devices.values()
+                if (ctx.client.host, ctx.client.port, ctx.client.unit_id)
+                == (body.host, body.port, body.unit_id)
+                and ctx.client.connected
+            ),
+            None,
+        )
+        temp = None
+        if client is None:
+            client = temp = DeviceClient(
+                body.host, body.port, body.unit_id, timeout=3.0, request_gap=0.1, framer=body.framer
+            )
+        try:
+            if temp is not None:
+                await temp.connect()
+            for p in points:
+                size = 1 if p.register_type.is_bit else p.register_count
+                cells = []
+                for shift in PROBE_SHIFTS:
+                    start = p.protocol_address(defaults.address_base) + shift
+                    cell: dict[str, Any] = {"shift": shift, "address": start}
+                    if start < 0 or start + size > 65536:
+                        cell["error"] = "–"
+                    else:
+                        try:
+                            data = await client.read(
+                                ReadBlock(p.register_type, start, size, "probe", (p,))
+                            )
+                            cell["text"] = _probe_text(p, defaults, data)
+                        except ModbusReadError as err:
+                            cell["error"] = f"Modbus-Exception {err.exception_code}"
+                        except CodecError as err:
+                            cell["error"] = str(err)
+                    cells.append(cell)
+                result["rows"].append(
+                    {
+                        "id": p.id,
+                        "name": p.name,
+                        "register": p.register_type.value,
+                        "address": p.address,
+                        "cells": cells,
+                    }
+                )
+        except ModbusConnectionError as err:
+            raise HTTPException(502, f"Keine Verbindung: {err}") from err
+        finally:
+            if temp is not None:
+                await temp.close()
+        log.info(
+            "Einrichtung: %d Punkt(e) von Profil %r an %s:%d Unit %d probegelesen",
+            len(points),
+            profile.id,
+            body.host,
+            body.port,
+            body.unit_id,
+        )
+        return result
+
+    @router.post("/api/profiles/{profile_id}/address_base")
+    async def set_address_base(profile_id: str, body: AddressBaseBody) -> dict[str, Any]:
+        """Change how the addresses of a profile count (0: protocol address, 1: from 1)."""
+        cdir = need_config_dir()
+        profile, own = raw_profile(profile_id)
+        profile = {
+            **profile,
+            "defaults": {**(profile.get("defaults") or {}), "address_base": body.address_base},
+        }
+        try:
+            ProfileFile.model_validate({"profile": profile})
+        except ValidationError as err:
+            raise HTTPException(422, "Ungültig:\n" + format_validation_error(err)) from err
+        target = cdir / "profiles" / f"{profile_id}.yaml"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            backup = target.with_name(target.name + ".bak")
+            backup.write_text(target.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+        text = "# Im modbridge-Web-UI bearbeitet. Vorige Fassung: gleiche Datei mit .bak\n"
+        text += yaml.safe_dump({"profile": profile}, allow_unicode=True, sort_keys=False, width=100)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(tmp, target)
+        log.info("Profil %r: Adressen zählen jetzt ab %d", profile_id, body.address_base)
+
+        problems = {}
+        if state.sync_device is not None:
+            for device_id in users_of(profile_id):
+                if problem := await state.sync_device(device_id):
+                    problems[device_id] = problem
+        return {
+            "ok": True,
+            "address_base": body.address_base,
+            "copied_from_bundled": not own,
+            "devices": users_of(profile_id),
+            "problems": problems,
+        }
 
     @router.post("/api/profiles/{profile_id}/points")
     async def edit_point(profile_id: str, body: PointBody) -> dict[str, Any]:

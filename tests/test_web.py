@@ -157,7 +157,8 @@ async def test_form_posts_rejected(web):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/device", "/explorer", "/scanner", "/import", "/audit", "/login", "/help"]
+    "path",
+    ["/", "/device", "/explorer", "/scanner", "/import", "/audit", "/login", "/help", "/setup"],
 )
 async def test_pages(web, path):
     _, _, make = web
@@ -179,6 +180,7 @@ async def test_static_assets(web):
         "audit.js",
         "login.js",
         "help.js",
+        "setup.js",
     ):
         assert (await http.get(f"/static/{f}")).status_code == 200, f
 
@@ -595,3 +597,44 @@ async def test_inactive_device_without_config_dir(web):
     _, _, make = web
     _, http = await make()
     assert (await http.get("/api/devices/aus")).status_code == 404
+
+
+async def test_setup_probe_reads_points_at_three_addresses(web):
+    """Live check of the setup assistant: read only, shows a shift by one address."""
+    _, _, make = web
+    state, http = await make()
+    port = state.devices["wp"].client.port
+    body = {"profile": "demo_heatpump", "host": "127.0.0.1", "port": port, "unit_id": 1}
+    r = await http.post("/api/setup/probe", json=body)
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["address_base"] == 0 and res["sunspec"] is False
+    assert 1 <= len(res["rows"]) <= 8
+    first = res["rows"][0]
+    assert [c["shift"] for c in first["cells"]] == [-1, 0, 1]
+    middle = first["cells"][1]
+    assert middle["address"] == first["address"] and middle["text"]
+    # every point has a value at its own address; below address 0 there is nothing to read
+    assert all(row["cells"][1].get("text") is not None for row in res["rows"])
+    zero = next(row for row in res["rows"] if row["address"] == 0)
+    assert zero["cells"][0] == {"shift": -1, "address": -1, "error": "–"}
+
+    assert (
+        await http.post("/api/setup/probe", json={**body, "profile": "gibt_es_nicht"})
+    ).status_code == 404
+    # nothing listens there: a clear answer instead of a server error
+    r = await http.post("/api/setup/probe", json={**body, "unit_id": 1, "port": 1})
+    assert r.status_code == 502 and "Keine Verbindung" in r.json()["detail"]
+
+
+async def test_setup_probe_skips_sunspec_profiles(web):
+    _, _, make = web
+    _, http = await make()
+    body = {"profile": "fronius_gen24", "host": "127.0.0.1", "port": 1, "unit_id": 1}
+    r = await http.post("/api/setup/probe", json=body)
+    assert r.status_code == 200 and r.json() == {
+        "profile": "fronius_gen24",
+        "address_base": r.json()["address_base"],
+        "sunspec": True,
+        "rows": [],
+    }

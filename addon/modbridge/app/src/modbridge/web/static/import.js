@@ -182,6 +182,9 @@ $("save").addEventListener("click", async () => {
         profile: r.profile, port: +$("port").value, unit_id: +$("unit").value,
         name: `${$("manufacturer").value} ${$("model").value}`.trim(),
       });
+      form.append(MB.h("p", {}, "Adressen erst am Gerät prüfen? ",
+        MB.h("a", { href: `setup?profile=${encodeURIComponent(r.profile)}` }, "Mit dem Einrichtungsassistenten eintragen"),
+        " – er liest ein paar Werte zur Probe und zeigt, ob die Adressen um eins verschoben sind."));
     }
     $("step-device").scrollIntoView({ behavior: "smooth" });
   } catch (e) { MB.toast(e.message, "bad"); }
