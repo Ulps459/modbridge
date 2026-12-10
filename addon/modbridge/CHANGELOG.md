@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.18.0
+
+- Neue Seite „Einstellungen“ (eigener Reiter): Sicherung, Diagnose und Schreibschutz
+  stehen jetzt dort statt in der Übersicht. Die Anzeige „Schreibschutz aus/AN“ in der
+  Kopfzeile führt von jeder Seite direkt zum Schalter.
+- Übersicht aufgeräumt: „Wartende Freigaben“ erscheint nur noch, wenn es welche gibt;
+  das Formular „alles auf einmal eintragen“ unter „Gerät hinzufügen“ ist eingeklappt.
+- Gerätekarten sind einklappbar (Pfeil vor dem Namen). Eingeklappt stehen nur Name,
+  Zustand und Latenz da; Warnungen und der Hinweis „Schreiben erlaubt“ bleiben sichtbar.
+  Die Karten sind anfangs eingeklappt; welche offen sind, merkt sich der Browser.
+
 ## 0.17.0
 
 - Neue Seite „Anleitung“ in der Oberfläche, deutsch und englisch: Schritt für Schritt
