@@ -19,6 +19,8 @@
   vom Gerät (nur lesend), jeweils an der Adresse des Profils, eine tiefer und eine höher.
   So fällt die Verschiebung um eine Adresse (Zählung ab 0 oder 1) sofort auf; die Zählung
   des Profils lässt sich dort mit einem Klick umstellen.
+- Oberfläche farbiger: kräftigere Akzentfarbe, deutlichere Links, Schaltflächen, Rahmen
+  und Hinweiskästen; im Assistenten sind erledigte Schritte grün markiert.
 - Behoben: Nach einem Neubau mit gleicher Versionsnummer (lokale Testkopie) zeigte der
   Browser weiter die alten Skripte. Die Verweise tragen jetzt zusätzlich eine Prüfsumme.
 
