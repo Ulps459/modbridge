@@ -4,6 +4,9 @@
 window.MB_EN = {
   "Übersicht": "Overview",
   "Anleitung": "Guide",
+  "Einzelheiten anzeigen": "Show details",
+  "Einzelheiten ausblenden": "Hide details",
+  "Schreiben erlaubt": "Writing allowed",
   "Einstellungen": "Settings",
   "Oder alles auf einmal eintragen": "Or enter everything at once",
   "Sicherung, Diagnose und Schreibschutz stehen unter": "Backup, diagnostics and the write lock are under",

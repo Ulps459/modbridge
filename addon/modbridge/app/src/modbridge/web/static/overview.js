@@ -88,6 +88,22 @@ async function editDevice(d) {
   dlg.showModal();
 }
 
+// Device cards are folded by default; which ones are open is remembered in the browser.
+const OPEN_KEY = "modbridge-open-cards";
+let openCards = new Set();
+try { openCards = new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]")); } catch (e) { /* storage blocked */ }
+
+function foldButton(d) {
+  const open = openCards.has(d.id);
+  return h("button", { class: "fold-btn", "aria-expanded": String(open),
+    title: open ? "Einzelheiten ausblenden" : "Einzelheiten anzeigen",
+    onclick: () => {
+      if (open) openCards.delete(d.id); else openCards.add(d.id);
+      try { localStorage.setItem(OPEN_KEY, JSON.stringify([...openCards])); } catch (e) { /* storage blocked */ }
+      refresh();
+    } }, open ? "▾" : "▸");
+}
+
 const removeButton = (d) => h("p", { class: "card-actions" },
   h("button", { onclick: () => editDevice(d) }, "Bearbeiten"),
   d.write_enabled
@@ -97,9 +113,11 @@ const removeButton = (d) => h("p", { class: "card-actions" },
 
 /** Device from devices.yaml that is not running (new since start, switched off, broken). */
 function inactiveCard(d) {
+  const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ",
+    MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted"));
+  if (!openCards.has(d.id)) return h("div", { class: "card folded" }, head);
   return h("div", { class: "card" },
-    h("h3", {}, h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ",
-      MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted")),
+    head,
     h("div", { class: "sub" }, `${d.profile} · ${d.host}`),
     h("p", { class: "muted" }, d.enabled
       ? "Läuft nicht – der Grund steht im Protokoll (z. B. Profil fehlt oder fehlerhaft)."
@@ -122,13 +140,21 @@ function deviceCard(d) {
     : d.online
       ? MB.pill("online", "ok")
       : MB.pill(diag.polls ? "offline" : "verbindet …", diag.polls ? "bad" : "muted");
+  const open = openCards.has(d.id);
+  const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ", state,
+    !open && diag.latency_ms != null ? h("span", { class: "muted latency" }, `${diag.latency_ms} ms`) : null,
+    !open && d.write_enabled ? MB.pill("Schreiben erlaubt", "warn") : null);
+  const emptyNote = empty ? h("div", { class: "banner warn" },
+    T`Das Profil „${d.profile}“ enthält noch keine Register mit Adresse – deshalb wird das Gerät nicht abgefragt. `,
+    "Registerliste unter ", h("a", { href: "import" }, "Import"), " einlesen oder auf der ",
+    h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, "Geräteseite"), " Punkte hinzufügen.") : null;
+  const hint = diag.hint ? h("div", { class: "banner warn", style: "margin:.6rem 0 0" }, diag.hint) : null;
+  // folded: name, state and latency only - warnings stay visible
+  if (!open) return h("div", { class: "card folded" }, head, emptyNote, hint);
   return h("div", { class: "card" },
-    h("h3", {}, h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ", state),
+    head,
     h("div", { class: "sub" }, `${d.manufacturer} · ${d.model}`),
-    empty ? h("div", { class: "banner warn" },
-      T`Das Profil „${d.profile}“ enthält noch keine Register mit Adresse – deshalb wird das Gerät nicht abgefragt. `,
-      "Registerliste unter ", h("a", { href: "import" }, "Import"), " einlesen oder auf der ",
-      h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, "Geräteseite"), " Punkte hinzufügen.") : null,
+    emptyNote,
     h("dl", { class: "kv" },
       h("dt", {}, "Adresse"), h("dd", { class: "mono" }, `${d.host}:${d.port} · Unit ${d.unit_id}${d.framer === "rtu" ? MB.t(" · RTU über TCP") : ""}`),
       h("dt", {}, "Profil"), h("dd", {}, d.profile),
@@ -143,7 +169,7 @@ function deviceCard(d) {
       (diag.skipped || []).length ? h("dt", {}, "Übersprungen") : null,
       (diag.skipped || []).length ? h("dd", { class: "muted", title: "Das Gerät antwortet auf diese Punkte nicht; bis zum Neustart nicht mehr abgefragt" }, diag.skipped.join(", ")) : null,
     ),
-    diag.hint ? h("div", { class: "banner warn", style: "margin:.6rem 0 0" }, diag.hint) : null,
+    hint,
     removeButton(d));
 }
 
