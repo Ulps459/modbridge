@@ -59,6 +59,23 @@ async def test_poll_once_reads_all_points(simulator, demo_profile):
     assert sink.availability == [True]
 
 
+async def test_online_only_after_every_poll_class_was_read(simulator, demo_profile):
+    """Points of a class not read yet still have the values of the previous run on the
+    broker: the device must not look available before."""
+    _, port = simulator
+    sink = FakeSink()
+    poller = make_poller(demo_profile, port, sink)
+    assert len(poller.plan) > 1
+    await poller.client.connect()
+    classes = list(poller.plan)
+    for poll_class in classes[:-1]:
+        await poller.poll(poll_class)
+    assert sink.availability == []
+    await poller.poll(classes[-1])
+    await poller.client.close()
+    assert sink.availability == [True]
+
+
 async def test_run_loop_polls_repeatedly(simulator, demo_profile):
     _, port = simulator
     sink = FakeSink()

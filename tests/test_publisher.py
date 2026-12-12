@@ -297,3 +297,31 @@ def test_serial_number_from_the_device_reaches_the_device_info(demo_profile):
     assert queued and all(p["device"]["serial_number"] == "WP-4711" for p in queued)
     pub.remove_device("wp")
     assert "wp" not in pub._device_info
+
+
+async def test_stale_online_of_the_previous_run_is_replaced(mqtt_broker, demo_profile):
+    """After a restart the broker still holds "online" of the last run: the device must
+    be offline before the bridge reports online, until its poller has read it."""
+    async with aiomqtt.Client("127.0.0.1", mqtt_broker, identifier="old-run") as old:
+        await old.publish("modbridge/wp/availability", "online", qos=1, retain=True)
+    async with Collector(mqtt_broker) as col:
+        await col.wait_for("modbridge/wp/availability", "online")
+        pub = MqttPublisher(
+            MqttConfig(host="127.0.0.1", port=mqtt_broker), [(DEVICE, demo_profile)]
+        )
+        stop, task = await start(pub)
+        await col.wait_for("modbridge/bridge/status", "online")
+        assert col.last["modbridge/wp/availability"] == "offline"
+        pub.publish_availability("wp", True)
+        await col.wait_for("modbridge/wp/availability", "online")
+        stop.set()
+        await asyncio.wait_for(task, 5)
+
+
+def test_new_device_starts_offline_and_a_changed_one_keeps_its_state(demo_profile):
+    pub = MqttPublisher(MqttConfig(host="127.0.0.1"), [])
+    pub.set_device(DEVICE, demo_profile)
+    assert pub._retained["modbridge/wp/availability"] == "offline"
+    pub.publish_availability("wp", True)
+    pub.set_device(DEVICE, demo_profile)
+    assert pub._retained["modbridge/wp/availability"] == "online"

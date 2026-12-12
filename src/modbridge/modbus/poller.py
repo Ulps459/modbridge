@@ -133,6 +133,7 @@ class DevicePoller:
         self.skipped_points = self.diag.skipped  # points that are not polled any more
         self._clean_polls = 0  # polls without any error in a row
         self._polls_since_connect = 0
+        self._polled: set[str] = set()  # poll classes read at least once
         self._drops: list[float] = []  # times a working connection was cut
 
     # --- main loop ------------------------------------------------------------
@@ -261,7 +262,11 @@ class DevicePoller:
                 self.diag.hint = None
         self.backoff.reset()
         self._calculate()
-        self._set_connected(True)
+        # online only when every poll class was read once: until then the broker still
+        # holds values of the previous run for the points not read yet
+        self._polled.add(poll_class)
+        if self._polled.issuperset(self.plan):
+            self._set_connected(True)
         self._publish_diag()
 
     # --- helpers --------------------------------------------------------------

@@ -91,6 +91,8 @@ class MqttPublisher:
         self._handler_tasks: set[asyncio.Task[None]] = set()
         self.publish_write_lock(write_lock)
         self._set_retained(self.topics.dry_run, ON if dry_run else OFF, qos=1)
+        for device, _ in devices:
+            self._default_offline(device.id)
 
     # --- StateSink (called by pollers) ----------------------------------------
 
@@ -112,6 +114,13 @@ class MqttPublisher:
     def publish_availability(self, device_id: str, online: bool) -> None:
         payload = "online" if online else "offline"
         self._set_retained(self.topics.availability(device_id), payload, qos=1)
+
+    def _default_offline(self, device_id: str) -> None:
+        """A device counts as offline until its poller has read it. This replaces the
+        "online" the broker still keeps from the previous run, so Home Assistant does
+        not show values from before the restart as current."""
+        if self.topics.availability(device_id) not in self._retained:
+            self.publish_availability(device_id, False)
 
     def publish_diag(self, device_id: str, diag: dict[str, Any]) -> None:
         self._queue(self.topics.diag(device_id), _Message(json.dumps(diag), retain=False))
@@ -169,6 +178,7 @@ class MqttPublisher:
                 self._retained.pop(topic, None)
                 self.clear_retained(topic)
         self.devices.append((device, profile))
+        self._default_offline(device.id)
         kinds = {p.device_info for p in profile.points}
         known = self._device_info.get(device.id, {})
         self._device_info[device.id] = {k: v for k, v in known.items() if k in kinds}
@@ -263,6 +273,11 @@ class MqttPublisher:
                 self.connected = False
 
     async def _session(self, client: aiomqtt.Client, stop: asyncio.Event) -> None:
+        # device availability first: with the bridge "online" a stale retained "online"
+        # of a device would make its old values look current
+        for device, _ in self.devices:
+            topic = self.topics.availability(device.id)
+            await client.publish(topic, self._retained.get(topic, "offline"), qos=1, retain=True)
         await client.publish(self.topics.bridge_status, "online", qos=1, retain=True)
         await client.subscribe(f"{self.cfg.discovery_prefix}/status")
         for topic_filter, _ in self._handlers:
