@@ -599,3 +599,24 @@ def test_sigenergy_profiles_are_read_only_input_registers_from_the_document():
         for blocks in plan_reads(p).values():
             for block in blocks:
                 assert not reserved & set(range(block.start, block.start + block.count))
+
+
+def test_chint_ddsu666_is_read_only_with_the_submitted_addresses():
+    # submitted by a user (CHINT document, checked against the display of the meter)
+    p = _load("chint_ddsu666")
+    assert all(pt.access == "r" and pt.register_type.value == "holding" for pt in p.points)
+    assert all(pt.name_en for pt in p.points)
+    assert (_addr(p, "spannung"), _addr(p, "strom"), _addr(p, "wirkleistung")) == (
+        8192,
+        8194,
+        8196,
+    )
+    assert (_addr(p, "leistungsfaktor"), _addr(p, "frequenz")) == (8202, 8206)
+    assert [_addr(p, f"energie_{n}") for n in ("gesamt", "bezug", "einspeisung")] == [
+        16384,
+        16394,
+        16396,
+    ]
+    # the meter reports kW / kvar / kVA
+    for pid in ("wirkleistung", "blindleistung", "scheinleistung"):
+        assert next(pt for pt in p.points if pt.id == pid).scale == 1000

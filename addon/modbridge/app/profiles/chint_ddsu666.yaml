@@ -1,0 +1,62 @@
+# ============================================================================
+#  CHINT DDSU666 – einphasiger Hutschienen-Stromzähler (Original CHINT)
+#
+#  Quelle: von einem Nutzer eingereicht, nach der Hersteller-Unterlage von
+#          CHINT. Vom Einsender AM GERÄT GEPRÜFT: gelesene Werte mit der
+#          Anzeige am Zähler verglichen.
+#
+#    - Gilt für den Original-Zähler von CHINT. Die Ausführungen für
+#      Wechselrichter (z. B. DDSU666-H für Huawei, Zähler mit Sungrow-
+#      Firmware) haben andere Register und passen NICHT zu diesem Profil.
+#    - Der Zähler spricht Modbus RTU über RS485. Für modbridge braucht es
+#      einen Umsetzer RS485 → Modbus TCP; dessen IP-Adresse und Port hier
+#      eintragen.
+#    - Unit-ID = Modbus-Adresse des Zählers (am Zähler einstellbar, lesbar im
+#      Punkt „Modbus-Adresse“). 1 ist eingetragen – am Gerät in modbridge auf
+#      die eigene Adresse stellen (beim Einsender war es 15).
+#    - Am Zähler muss das Protokoll Modbus eingestellt sein.
+#    - Alle Punkte sind Holding-Register (Funktion 0x03), Messwerte als
+#      32-Bit-Gleitkommazahl.
+#    - Leistungen liefert der Zähler in kW / kvar / kVA; hier mit `scale: 1000`
+#      auf W / var / VA umgerechnet.
+#    - NUR LESEND.
+# ============================================================================
+profile:
+  id: chint_ddsu666
+  manufacturer: CHINT
+  model: DDSU666
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+
+  points:
+    # --- Messwerte (2000H …) -----------------------------------------------
+    - {id: spannung, name: Spannung, name_en: Voltage, register: holding, address: 8192, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom, name: Strom, name_en: Current, register: holding, address: 8194, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: wirkleistung, name: Wirkleistung, name_en: Active power, register: holding, address: 8196, type: float32, scale: 1000, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: blindleistung, name: Blindleistung, name_en: Reactive power, register: holding, address: 8198, type: float32, scale: 1000, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: scheinleistung, name: Scheinleistung, name_en: Apparent power, register: holding, address: 8200, type: float32, scale: 1000, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: holding, address: 8202, type: float32, state_class: measurement, precision: 2}
+    - {id: frequenz, name: Frequenz, name_en: Frequency, register: holding, address: 8206, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+
+    # --- Energiezähler (4000H …) -----------------------------------------
+    - {id: energie_gesamt, name: Energie gesamt, name_en: Total energy, register: holding, address: 16384, type: float32, unit: kWh, device_class: energy, state_class: total, poll: slow, precision: 2}
+    - {id: energie_bezug, name: Energie Bezug, name_en: Energy import, register: holding, address: 16394, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: energie_einspeisung, name: Energie Einspeisung, name_en: Energy feed-in, register: holding, address: 16396, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+
+    # --- Geräteeinstellungen -------------------------------------------------
+    - {id: firmware_version, name: Firmware-Version (REV), name_en: Firmware version (REV), register: holding, address: 1, type: int16, poll: slow, entity_category: diagnostic}
+    - {id: modbus_adresse, name: Modbus-Adresse, name_en: Modbus address, register: holding, address: 6, type: int16, poll: slow, entity_category: diagnostic}
+    - id: baudrate
+      name: Baudrate
+      name_en: Baud rate
+      register: holding
+      address: 12
+      type: int16
+      poll: slow
+      entity_category: diagnostic
+      options: {0: "1200", 1: "2400", 2: "4800", 3: "9600"}
