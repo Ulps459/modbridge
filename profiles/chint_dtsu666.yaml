@@ -1,0 +1,84 @@
+# ============================================================================
+#  CHINT DTSU666 – dreiphasiger Hutschienen-Stromzähler (Original CHINT)
+#
+#  Quelle: von einem Nutzer eingereicht, nach der Hersteller-Unterlage von
+#          CHINT. Vom Einsender AM GERÄT GEPRÜFT: gelesene Werte mit der
+#          Anzeige am Zähler verglichen.
+#
+#    - Gilt für den Original-Zähler von CHINT. Die Ausführungen für
+#      Wechselrichter (z. B. DTSU666-H für Huawei, Zähler mit Sungrow-
+#      Firmware) haben andere Register und passen NICHT zu diesem Profil.
+#    - Der Zähler spricht Modbus RTU über RS485. Für modbridge braucht es
+#      einen Umsetzer RS485 → Modbus TCP; dessen IP-Adresse und Port am Gerät
+#      in modbridge eintragen (beim Einsender Port 503).
+#    - Unit-ID = Modbus-Adresse des Zählers (am Zähler einstellbar). 1 ist
+#      eingetragen – auf die eigene Adresse stellen (beim Einsender 18).
+#    - Am Zähler muss das Protokoll Modbus eingestellt sein (Punkt „Protokoll“).
+#    - Alle Punkte sind Holding-Register (Funktion 0x03), Messwerte als
+#      32-Bit-Gleitkommazahl. Der Zähler liefert Spannung in 0,1 V, Strom in
+#      0,001 A, Leistung in 0,1 W, Leistungsfaktor in 0,001, Frequenz in
+#      0,01 Hz – hier mit `scale` umgerechnet.
+#    - Energiezähler ab 101EH (4126), in kWh.
+#    - Nicht enthalten: Baudrate und Modbus-Adresse (002DH/002EH). Die
+#      Einreichung und eine andere Registerliste widersprechen sich, welches
+#      der beiden Register was ist – erst klären, dann ergänzen.
+#    - NUR LESEND.
+# ============================================================================
+profile:
+  id: chint_dtsu666
+  manufacturer: CHINT
+  model: DTSU666
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+
+  points:
+    # --- Spannungen (2000H …) --------------------------------------------
+    - {id: spannung_l1_l2, name: Spannung L1-L2, name_en: Voltage L1-L2, register: holding, address: 8192, type: float32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2_l3, name: Spannung L2-L3, name_en: Voltage L2-L3, register: holding, address: 8194, type: float32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3_l1, name: Spannung L3-L1, name_en: Voltage L3-L1, register: holding, address: 8196, type: float32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, address: 8198, type: float32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, address: 8200, type: float32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, address: 8202, type: float32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+
+    # --- Ströme ------------------------------------------------------------
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, address: 8204, type: float32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, address: 8206, type: float32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, address: 8208, type: float32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+
+    # --- Leistungen --------------------------------------------------------
+    - {id: wirkleistung, name: Wirkleistung gesamt, name_en: Total active power, register: holding, address: 8210, type: float32, scale: 0.1, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: wirkleistung_l1, name: Wirkleistung L1, name_en: Active power L1, register: holding, address: 8212, type: float32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: wirkleistung_l2, name: Wirkleistung L2, name_en: Active power L2, register: holding, address: 8214, type: float32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: wirkleistung_l3, name: Wirkleistung L3, name_en: Active power L3, register: holding, address: 8216, type: float32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: blindleistung, name: Blindleistung gesamt, name_en: Total reactive power, register: holding, address: 8218, type: float32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: blindleistung_l1, name: Blindleistung L1, name_en: Reactive power L1, register: holding, address: 8220, type: float32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: blindleistung_l2, name: Blindleistung L2, name_en: Reactive power L2, register: holding, address: 8222, type: float32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: blindleistung_l3, name: Blindleistung L3, name_en: Reactive power L3, register: holding, address: 8224, type: float32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+
+    # --- Leistungsfaktor und Frequenz --------------------------------------
+    - {id: leistungsfaktor, name: Leistungsfaktor gesamt, name_en: Total power factor, register: holding, address: 8234, type: float32, scale: 0.001, state_class: measurement, precision: 2}
+    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, name_en: Power factor L1, register: holding, address: 8236, type: float32, scale: 0.001, state_class: measurement, precision: 2}
+    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, name_en: Power factor L2, register: holding, address: 8238, type: float32, scale: 0.001, state_class: measurement, precision: 2}
+    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, name_en: Power factor L3, register: holding, address: 8240, type: float32, scale: 0.001, state_class: measurement, precision: 2}
+    - {id: frequenz, name: Frequenz, name_en: Frequency, register: holding, address: 8260, type: float32, scale: 0.01, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+
+    # --- Energiezähler (101EH …) -------------------------------------------
+    - {id: energie_bezug, name: Energie Bezug, name_en: Energy import, register: holding, address: 4126, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: energie_einspeisung, name: Energie Einspeisung, name_en: Energy feed-in, register: holding, address: 4136, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: blindenergie_q1, name: Blindenergie Quadrant 1, name_en: Reactive energy quadrant 1, register: holding, address: 4146, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: blindenergie_q2, name: Blindenergie Quadrant 2, name_en: Reactive energy quadrant 2, register: holding, address: 4156, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: blindenergie_q3, name: Blindenergie Quadrant 3, name_en: Reactive energy quadrant 3, register: holding, address: 4166, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: blindenergie_q4, name: Blindenergie Quadrant 4, name_en: Reactive energy quadrant 4, register: holding, address: 4176, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}
+
+    # --- Geräteeinstellungen -----------------------------------------------
+    - {id: firmware_version, name: Firmware-Version (REV), name_en: Firmware version (REV), register: holding, address: 0, type: int16, poll: slow, entity_category: diagnostic}
+    - {id: anschlussart, name: Anschlussart (net), name_en: Wiring configuration (net), register: holding, address: 3, type: int16, poll: slow, entity_category: diagnostic, options: {0: 3P4W, 1: 3P3W}}
+    - {id: stromwandler, name: Stromwandler-Verhältnis (IrAt), name_en: CT ratio (IrAt), register: holding, address: 6, type: int16, poll: slow, entity_category: diagnostic}
+    - {id: spannungswandler, name: Spannungswandler-Verhältnis (UrAt), name_en: VT ratio (UrAt), register: holding, address: 7, scale: 0.1, type: int16, poll: slow, entity_category: diagnostic}
+    - {id: float_reihenfolge, name: Byte-Reihenfolge Gleitkomma, name_en: Float byte order, register: holding, address: 12, type: int16, poll: slow, entity_category: diagnostic, options: {0: Big Endian, 1: Little Endian}}
+    - {id: protokoll, name: Protokoll, name_en: Protocol, register: holding, address: 44, type: int16, poll: slow, entity_category: diagnostic, options: {1: "DL/T 645-2007 (E.1)", 2: "Modbus-RTU (n.2)", 3: "Modbus-RTU (n.1)", 4: "Modbus-RTU (E.1)", 5: "Modbus-RTU (o.1)"}}

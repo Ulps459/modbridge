@@ -620,3 +620,19 @@ def test_chint_ddsu666_is_read_only_with_the_submitted_addresses():
     # the meter reports kW / kvar / kVA
     for pid in ("wirkleistung", "blindleistung", "scheinleistung"):
         assert next(pt for pt in p.points if pt.id == pid).scale == 1000
+
+
+def test_chint_dtsu666_is_read_only_with_the_submitted_addresses():
+    # submitted by a user (CHINT document, checked against the display of the meter)
+    p = _load("chint_dtsu666")
+    assert all(pt.access == "r" and pt.register_type.value == "holding" for pt in p.points)
+    assert all(pt.name_en for pt in p.points)
+    assert [_addr(p, f"spannung_l{n}") for n in (1, 2, 3)] == [8198, 8200, 8202]
+    assert [_addr(p, f"strom_l{n}") for n in (1, 2, 3)] == [8204, 8206, 8208]
+    assert (_addr(p, "wirkleistung"), _addr(p, "blindleistung")) == (8210, 8218)
+    assert (_addr(p, "leistungsfaktor"), _addr(p, "frequenz")) == (8234, 8260)
+    assert (_addr(p, "energie_bezug"), _addr(p, "energie_einspeisung")) == (4126, 4136)
+    scales = {pt.id: pt.scale for pt in p.points}
+    assert (scales["spannung_l1"], scales["strom_l1"], scales["wirkleistung"]) == (0.1, 0.001, 0.1)
+    # baud rate and Modbus address are left out until their registers are confirmed
+    assert not {45, 46} & {pt.address for pt in p.points}
