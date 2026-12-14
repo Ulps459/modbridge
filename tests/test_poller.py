@@ -27,6 +27,9 @@ class FakeSink:
     def publish_diag(self, device_id, diag):
         self.diags.append(diag)
 
+    def publish_sunspec(self, *a):
+        pass
+
 
 def make_poller(profile, port, sink, **kw):
     client = DeviceClient("127.0.0.1", port, profile.defaults.unit_id, timeout=0.5, request_gap=0)

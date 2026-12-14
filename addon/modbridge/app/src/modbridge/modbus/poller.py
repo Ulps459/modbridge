@@ -17,6 +17,7 @@ import asyncio
 import contextlib
 import logging
 import time
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -62,6 +63,8 @@ class StateSink(Protocol):
     def publish_availability(self, device_id: str, online: bool) -> None: ...
 
     def publish_diag(self, device_id: str, diag: dict[str, Any]) -> None: ...
+
+    def publish_sunspec(self, device_id: str, absent: Collection[str]) -> None: ...
 
 
 @dataclass
@@ -208,6 +211,11 @@ class DevicePoller:
             blocks.sort(key=lambda b: not any(resolution.is_hidden(pt.id) for pt in b.points))
         self.sunspec = resolution
         self.sunspec_map = smap
+        found = {p.id for p in resolved.points}
+        self.sink.publish_sunspec(
+            self.device_id,
+            [p.id for p in self.base_profile.points if p.is_sunspec and p.id not in found],
+        )
         self.diag.sunspec = smap.summary()
         log.info(
             "%s: SunSpec-Modelle %s, %d Punkt(e) aufgelöst",

@@ -31,6 +31,9 @@ class Sink:
     def publish_diag(self, device_id, diag):
         pass
 
+    def publish_sunspec(self, *a):
+        pass
+
 
 class Clock:
     def __init__(self):

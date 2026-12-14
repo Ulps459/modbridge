@@ -19,7 +19,7 @@ import json
 import logging
 import socket
 import ssl
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -51,7 +51,8 @@ def format_value(point: Point, value: DecodedValue) -> str:
         raise TypeError("bitfields are expanded per bit")
     if point.options:
         label = option_label(point, value)
-        return label if label is not None else str(value)
+        # a value without label is unknown: Home Assistant rejects states outside the options
+        return label if label is not None else NONE_PAYLOAD
     if isinstance(value, float):
         if point.precision is not None:
             return f"{value:.{point.precision}f}"
@@ -84,6 +85,9 @@ class MqttPublisher:
         self._retained: dict[str, str] = {}  # last value of every retained topic
         # device id -> firmware / serial number read from points with `device_info`
         self._device_info: dict[str, dict[str, str]] = {}
+        # device id -> points without discovery: SunSpec points, until the poller knows
+        # which of them the device has; afterwards only the ones it does not have
+        self._unannounced: dict[str, set[str]] = {}
         self._pending: dict[str, _Message] = {}
         self._wakeup = asyncio.Event()
         self.connected = False
@@ -91,8 +95,9 @@ class MqttPublisher:
         self._handler_tasks: set[asyncio.Task[None]] = set()
         self.publish_write_lock(write_lock)
         self._set_retained(self.topics.dry_run, ON if dry_run else OFF, qos=1)
-        for device, _ in devices:
+        for device, profile in devices:
             self._default_offline(device.id)
+            self._hold_sunspec(device.id, profile)
 
     # --- StateSink (called by pollers) ----------------------------------------
 
@@ -114,6 +119,26 @@ class MqttPublisher:
     def publish_availability(self, device_id: str, online: bool) -> None:
         payload = "online" if online else "offline"
         self._set_retained(self.topics.availability(device_id), payload, qos=1)
+
+    def publish_sunspec(self, device_id: str, absent: Collection[str]) -> None:
+        """The poller knows the SunSpec models of the device: announce its SunSpec points.
+
+        `absent`: points whose model or field the device does not have. They get no
+        entity; an entity an older version created for them is removed.
+        """
+        entry = next((e for e in self.devices if e[0].id == device_id), None)
+        if entry is None:
+            return
+        self._unannounced[device_id] = set(absent)
+        prefix = self.cfg.discovery_prefix
+        keep = {t for t, _ in device_discovery(self.topics, prefix, *entry, skip=absent)}
+        for topic, _ in device_discovery(self.topics, prefix, *entry):
+            if topic not in keep:
+                self.clear_retained(topic)
+        self._announce(device_id)
+
+    def _hold_sunspec(self, device_id: str, profile: Profile) -> None:
+        self._unannounced[device_id] = {p.id for p in profile.points if p.is_sunspec}
 
     def _default_offline(self, device_id: str) -> None:
         """A device counts as offline until its poller has read it. This replaces the
@@ -146,7 +171,12 @@ class MqttPublisher:
             return
         info = self._device_info.get(device_id)
         for topic, payload in device_discovery(
-            self.topics, self.cfg.discovery_prefix, *entry, info, self.cfg.language
+            self.topics,
+            self.cfg.discovery_prefix,
+            *entry,
+            info,
+            self.cfg.language,
+            self._unannounced.get(device_id, ()),
         ):
             message = _Message(json.dumps(payload, ensure_ascii=False), retain=True, qos=1)
             self._queue(topic, message)
@@ -179,6 +209,7 @@ class MqttPublisher:
                 self.clear_retained(topic)
         self.devices.append((device, profile))
         self._default_offline(device.id)
+        self._hold_sunspec(device.id, profile)
         kinds = {p.device_info for p in profile.points}
         known = self._device_info.get(device.id, {})
         self._device_info[device.id] = {k: v for k, v in known.items() if k in kinds}
@@ -196,6 +227,7 @@ class MqttPublisher:
             return
         self.devices.remove(entry)
         self._device_info.pop(device_id, None)
+        self._unannounced.pop(device_id, None)
         prefix = f"{self.cfg.base_topic}/{device_id}/"
         topics = [t for t, _ in device_discovery(self.topics, self.cfg.discovery_prefix, *entry)]
         topics += [t for t in self._retained if t.startswith(prefix)]
@@ -358,6 +390,7 @@ class MqttPublisher:
                 profile,
                 self._device_info.get(device.id),
                 self.cfg.language,
+                self._unannounced.get(device.id, ()),
             ):
                 await client.publish(
                     topic, json.dumps(payload, ensure_ascii=False), qos=1, retain=True

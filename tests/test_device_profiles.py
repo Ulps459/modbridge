@@ -383,6 +383,9 @@ async def test_fronius_profiles_read_a_simulated_float_device(pid, models, power
         def publish_diag(self, *a):
             pass
 
+        def publish_sunspec(self, *a):
+            pass
+
     sim_profile, fixed = sunspec_profile(models, manufacturer="Fronius", model_name="Sim", blocks=4)
     device = SimulatedDevice(sim_profile, seed=3, fixed=fixed)
     port = _free_port()

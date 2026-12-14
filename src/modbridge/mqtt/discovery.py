@@ -9,7 +9,7 @@ Writable points get a command_topic (writes are handled by the write guard).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from modbridge import __version__
@@ -335,15 +335,17 @@ def device_discovery(
     profile: Profile,
     info: DeviceInfo | None = None,
     language: str = "de",
+    skip: Collection[str] = (),
 ) -> list[tuple[str, dict[str, Any]]]:
     """All discovery messages (topic, payload) for one device.
 
     `info`: firmware / serial number read from the device (points with `device_info`).
     `language`: "de" or "en" for the entity names; ids and topics never depend on it.
+    `skip`: ids of points that are left out (SunSpec points the device does not have).
     """
     configs = []
     for point in profile.all_points:
-        if point.is_todo:
+        if point.is_todo or point.id in skip:
             continue
         configs.extend(point_configs(topics, device, profile, point, info, language))
     configs.extend(diagnostic_configs(topics, device, profile, info, language))

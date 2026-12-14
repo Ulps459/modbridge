@@ -30,6 +30,9 @@ class Sink:
     def publish_diag(self, *a):
         pass
 
+    def publish_sunspec(self, *a):
+        pass
+
 
 @pytest.fixture
 async def web(simulator, demo_profile, tmp_path):

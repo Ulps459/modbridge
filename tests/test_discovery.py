@@ -139,7 +139,7 @@ def p(**kw):
         (p(scale=0.1), 21.5, "21.5"),
         (p(type="float32", precision=2), 4.3184, "4.32"),
         (p(options={0: "Aus", 1: "An"}), 1, "An"),
-        (p(options={0: "Aus"}), 7, "7"),
+        (p(options={0: "Aus"}), 7, "None"),  # no label: unknown, HA rejects other states
         (p(type="string", length=2), "AB", "AB"),
         (p(type="float32"), None, "None"),
     ],

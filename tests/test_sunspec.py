@@ -2,11 +2,12 @@
 
 import asyncio
 import contextlib
+import json
 
 import pytest
 from pymodbus.server import ModbusTcpServer
 
-from modbridge.config import DeviceConfig
+from modbridge.config import DeviceConfig, MqttConfig
 from modbridge.modbus.client import DeviceClient
 from modbridge.modbus.poller import DevicePoller
 from modbridge.modbus.sunspec import (
@@ -22,6 +23,7 @@ from modbridge.modbus.sunspec import (
     resolve_profile,
 )
 from modbridge.mqtt.discovery import device_discovery
+from modbridge.mqtt.publisher import MqttPublisher, format_value
 from modbridge.mqtt.topics import Topics
 from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, load_profile_file
 from modbridge.profiles.model import Point, Profile
@@ -43,6 +45,9 @@ class Sink:
 
     def publish_diag(self, *a):
         pass
+
+    def publish_sunspec(self, device_id, absent):
+        self.absent = list(absent)
 
 
 @pytest.fixture
@@ -260,6 +265,52 @@ async def test_poller_reads_kostal_profile(kostal):
         assert poller.diag.sunspec == "1, 103, 203, 802"
         # values from not implemented registers become None, never garbage
         assert all(x is None or isinstance(x, int | float | str) for x in v.values())
+
+
+async def test_poller_reports_the_points_the_device_does_not_have(kostal):
+    """No meter model (203) on the device: its three points are reported as absent."""
+    async with sunspec_sim(models=(1, 103, 802)) as (_, client):
+        sink = Sink()
+        poller = DevicePoller("wr", kostal, client, INTERVALS, sink)
+        assert await poller.prepare_sunspec()
+        assert sink.absent == ["netz_leistung", "netz_bezug_gesamt", "netz_einspeisung_gesamt"]
+    async with sunspec_sim() as (_, client):
+        sink = Sink()
+        poller = DevicePoller("wr", kostal, client, INTERVALS, sink)
+        assert await poller.prepare_sunspec()
+        assert sink.absent == []
+
+
+def test_sunspec_points_get_their_entity_once_the_models_are_known(kostal):
+    """No entity for a point the device does not have - and none of an older version stays."""
+    dev = DeviceConfig(id="wr", name="Wechselrichter", profile="kostal_plenticore", host="x")
+    pub = MqttPublisher(MqttConfig(host="unused"), [(dev, kostal)])
+
+    def config_topics():
+        return {t for t in pub._pending if t.endswith("/config")}
+
+    pub._announce("wr")  # before the device was read: only the diagnostic entities
+    assert config_topics() and not any("/ac_leistung/" in t for t in config_topics())
+
+    pub._pending.clear()
+    pub.publish_sunspec("wr", ["netz_leistung", "netz_bezug_gesamt"])
+    sent = {t: m.payload for t, m in pub._pending.items() if t.endswith("/config")}
+    assert sent["homeassistant/sensor/modbridge_wr/netz_leistung/config"] == ""  # removed
+    assert sent["homeassistant/sensor/modbridge_wr/netz_bezug_gesamt/config"] == ""
+    assert json.loads(sent["homeassistant/sensor/modbridge_wr/ac_leistung/config"])
+    assert json.loads(sent["homeassistant/sensor/modbridge_wr/netz_einspeisung_gesamt/config"])
+
+    pub.set_device(dev, kostal)  # settings saved: wait for the device again, delete nothing
+    assert pub._unannounced["wr"] == {p.id for p in kostal.points}
+    pub.remove_device("wr")
+    assert "wr" not in pub._unannounced
+
+
+def test_value_outside_the_options_is_unknown(kostal):
+    """Battery status 0 is not in the SunSpec list: unknown instead of a rejected state."""
+    status = next(p for p in kostal.points if p.id == "batterie_status")
+    assert format_value(status, 4) == "Lädt"
+    assert format_value(status, 0) == "None"
 
 
 async def test_poller_run_loop_with_sunspec(kostal):
