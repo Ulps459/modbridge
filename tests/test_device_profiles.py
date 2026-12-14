@@ -637,8 +637,8 @@ def test_chint_dtsu666_is_read_only_with_the_submitted_addresses():
     assert (_addr(p, "energie_bezug"), _addr(p, "energie_einspeisung")) == (4126, 4136)
     scales = {pt.id: pt.scale for pt in p.points}
     assert (scales["spannung_l1"], scales["strom_l1"], scales["wirkleistung"]) == (0.1, 0.001, 0.1)
-    # baud rate and Modbus address are left out until their registers are confirmed
-    assert not {45, 46} & {pt.address for pt in p.points}
+    # confirmed by the submitter on the meter (9600 baud, address 18 = the unit id used)
+    assert (_addr(p, "baudrate"), _addr(p, "modbus_adresse")) == (45, 46)
 
 
 def test_huawei_sun2000_is_read_only_with_addresses_from_the_document():

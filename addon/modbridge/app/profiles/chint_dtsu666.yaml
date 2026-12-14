@@ -19,9 +19,12 @@
 #      0,001 A, Leistung in 0,1 W, Leistungsfaktor in 0,001, Frequenz in
 #      0,01 Hz – hier mit `scale` umgerechnet.
 #    - Energiezähler ab 101EH (4126), in kWh.
-#    - Nicht enthalten: Baudrate und Modbus-Adresse (002DH/002EH). Die
-#      Einreichung und eine andere Registerliste widersprechen sich, welches
-#      der beiden Register was ist – erst klären, dann ergänzen.
+#    - Vom DTSU666 gibt es mehrere Ausführungen und Firmware-Stände, die
+#      Register teils anders belegen. Geprüft ist dieses Profil an einem Zähler
+#      mit Firmware (REV) 112. Zeigt ein Punkt Unsinn, passt die Ausführung nicht.
+#    - Baudrate (002DH) und Modbus-Adresse (002EH): so vom Einsender am Gerät
+#      bestätigt (9600 Baud, Adresse 18 = seine Unit-ID). Eine andere
+#      Registerliste führt die beiden Register vertauscht.
 #    - NUR LESEND.
 # ============================================================================
 profile:
@@ -82,3 +85,5 @@ profile:
     - {id: spannungswandler, name: Spannungswandler-Verhältnis (UrAt), name_en: VT ratio (UrAt), register: holding, address: 7, scale: 0.1, type: int16, poll: slow, entity_category: diagnostic}
     - {id: float_reihenfolge, name: Byte-Reihenfolge Gleitkomma, name_en: Float byte order, register: holding, address: 12, type: int16, poll: slow, entity_category: diagnostic, options: {0: Big Endian, 1: Little Endian}}
     - {id: protokoll, name: Protokoll, name_en: Protocol, register: holding, address: 44, type: int16, poll: slow, entity_category: diagnostic, options: {1: "DL/T 645-2007 (E.1)", 2: "Modbus-RTU (n.2)", 3: "Modbus-RTU (n.1)", 4: "Modbus-RTU (E.1)", 5: "Modbus-RTU (o.1)"}}
+    - {id: baudrate, name: Baudrate, name_en: Baud rate, register: holding, address: 45, type: int16, poll: slow, entity_category: diagnostic, options: {0: "1200", 1: "2400", 2: "4800", 3: "9600"}}
+    - {id: modbus_adresse, name: Modbus-Adresse, name_en: Modbus address, register: holding, address: 46, type: int16, poll: slow, entity_category: diagnostic}
