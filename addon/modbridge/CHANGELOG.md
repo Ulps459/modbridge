@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.18.1
+
+- Nach einem Neustart gilt ein Gerät erst als verfügbar, wenn alle seine Werte einmal
+  frisch gelesen wurden. Vorher zeigte Home Assistant bis zur ersten Abfrage kurz die
+  gespeicherten Werte von vor dem Neustart als aktuell an. Die Entitäten sind dafür
+  nach einem Neustart wenige Sekunden „nicht verfügbar“.
+- Neue Profile, von einem Nutzer eingereicht und am Gerät geprüft: `chint_ddsu666`
+  (CHINT DDSU666, einphasiger Zähler) und `chint_dtsu666` (CHINT DTSU666, dreiphasiger
+  Zähler). Nur für die Originalzähler von CHINT, nicht für die Huawei- oder
+  Sungrow-Ausführungen. Beim DDSU666 ist die Zuordnung der Energiezähler noch offen
+  (siehe Profilkopf); beim DTSU666 fehlen Baudrate und Modbus-Adresse bis zur Klärung.
+- Neues Profil nach der Huawei-Unterlage (nicht am Gerät geprüft): `huawei_sun2000`
+  (Huawei SUN2000 mit Netzzähler und Speicher LUNA2000), nur lesbar.
+
 ## 0.18.0
 
 - Neue Seite „Einstellungen“ (eigener Reiter): Sicherung, Diagnose und Schreibschutz
