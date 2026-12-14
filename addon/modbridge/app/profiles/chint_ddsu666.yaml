@@ -19,6 +19,13 @@
 #      32-Bit-Gleitkommazahl.
 #    - Leistungen liefert der Zähler in kW / kvar / kVA; hier mit `scale: 1000`
 #      auf W / var / VA umgerechnet.
+#    - OFFEN, beim Einsender nachgefragt: Die CHINT-Anleitung ZTY0.464.922
+#      (März 2016) nennt 4000H (16384) als Bezug („Ep“) und 400AH (16394) als
+#      Einspeisung („-Ep“); 400CH (16396) und die Scheinleistung 2008H (8200)
+#      stehen dort nicht bzw. als „reserviert“. Die Einreichung ordnet die
+#      Energiezähler anders zu (16384 gesamt, 16394 Bezug, 16396 Einspeisung).
+#      Hier steht die Zuordnung des Einsenders – die Energiewerte vor der
+#      Nutzung mit der Anzeige am Zähler vergleichen.
 #    - NUR LESEND.
 # ============================================================================
 profile:
