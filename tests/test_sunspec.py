@@ -274,6 +274,9 @@ async def test_poller_reports_the_points_the_device_does_not_have(kostal):
         poller = DevicePoller("wr", kostal, client, INTERVALS, sink)
         assert await poller.prepare_sunspec()
         assert sink.absent == ["netz_leistung", "netz_bezug_gesamt", "netz_einspeisung_gesamt"]
+
+
+async def test_poller_reports_nothing_absent_when_the_device_has_all_models(kostal):
     async with sunspec_sim() as (_, client):
         sink = Sink()
         poller = DevicePoller("wr", kostal, client, INTERVALS, sink)
