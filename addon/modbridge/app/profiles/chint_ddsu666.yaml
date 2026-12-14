@@ -19,13 +19,16 @@
 #      32-Bit-Gleitkommazahl.
 #    - Leistungen liefert der Zähler in kW / kvar / kVA; hier mit `scale: 1000`
 #      auf W / var / VA umgerechnet.
-#    - OFFEN, beim Einsender nachgefragt: Die CHINT-Anleitung ZTY0.464.922
-#      (März 2016) nennt 4000H (16384) als Bezug („Ep“) und 400AH (16394) als
-#      Einspeisung („-Ep“); 400CH (16396) und die Scheinleistung 2008H (8200)
-#      stehen dort nicht bzw. als „reserviert“. Die Einreichung ordnet die
-#      Energiezähler anders zu (16384 gesamt, 16394 Bezug, 16396 Einspeisung).
-#      Hier steht die Zuordnung des Einsenders – die Energiewerte vor der
-#      Nutzung mit der Anzeige am Zähler vergleichen.
+#    - Vom DDSU666 gibt es mehrere Ausführungen und Firmware-Stände, die
+#      Register teils anders belegen. Geprüft ist dieses Profil an einem Zähler
+#      mit Firmware (REV) 302.
+#    - Energiezähler: An diesem Zähler (reiner Verbraucher) zeigten 4000H
+#      (16384, gesamt) und 400AH (16394, Bezug) denselben Wert wie die Anzeige,
+#      400CH (16396, Einspeisung) zeigte 0. Die Einspeisung ist damit nicht mit
+#      einem echten Wert geprüft. Die CHINT-Anleitung ZTY0.464.922 (März 2016)
+#      beschreibt eine andere Ausführung: dort ist 4000H Bezug und 400AH
+#      Einspeisung. Wer einspeist, vergleicht die Energiewerte vor der Nutzung
+#      mit der Anzeige am Zähler.
 #    - NUR LESEND.
 # ============================================================================
 profile:
