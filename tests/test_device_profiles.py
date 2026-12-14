@@ -636,3 +636,50 @@ def test_chint_dtsu666_is_read_only_with_the_submitted_addresses():
     assert (scales["spannung_l1"], scales["strom_l1"], scales["wirkleistung"]) == (0.1, 0.001, 0.1)
     # baud rate and Modbus address are left out until their registers are confirmed
     assert not {45, 46} & {pt.address for pt in p.points}
+
+
+def test_huawei_sun2000_is_read_only_with_addresses_from_the_document():
+    # Huawei "Solar Inverter Modbus Interface Definitions", issue 02 (2021-08-12)
+    p = _load("huawei_sun2000")
+    assert p.defaults.gap_tolerance == 0
+    assert all(pt.access == "r" and pt.register_type.value == "holding" for pt in p.points)
+    assert all(pt.name_en for pt in p.points)
+    assert (_addr(p, "modell"), _addr(p, "seriennummer"), _addr(p, "nennleistung")) == (
+        30000,
+        30015,
+        30073,
+    )
+    assert (_addr(p, "pv1_spannung"), _addr(p, "pv_leistung"), _addr(p, "wirkleistung")) == (
+        32016,
+        32064,
+        32080,
+    )
+    assert (_addr(p, "ertrag_gesamt"), _addr(p, "ertrag_heute")) == (32106, 32114)
+    # power meter: positive = feed-in, 37119 = energy fed to the grid, 37121 = from the grid
+    assert (_addr(p, "netz_leistung"), _addr(p, "netz_energie_einspeisung")) == (37113, 37119)
+    assert _addr(p, "netz_energie_bezug") == 37121
+    assert (_addr(p, "speicher_soc"), _addr(p, "speicher_leistung")) == (37760, 37765)
+    scales = {pt.id: pt.scale for pt in p.points}
+    assert (scales["wirkleistung"], scales["strom_l1"], scales["speicher_soc"]) == (
+        0.001,
+        0.001,
+        0.1,
+    )
+    # only documented registers are read
+    documented = (
+        set(range(30000, 30025))
+        | {30073, 30074}
+        | set(range(32016, 32020))
+        | {32064, 32065}
+        | set(range(32066, 32091))
+        | set(range(32106, 32108))
+        | {32114, 32115}
+        | set(range(37100, 37123))
+        | set(range(37132, 37138))
+        | {37758, 37759, 37760}
+        | set(range(37762, 37767))
+        | set(range(37780, 37788))
+    )
+    for blocks in plan_reads(p).values():
+        for block in blocks:
+            assert set(range(block.start, block.start + block.count)) <= documented

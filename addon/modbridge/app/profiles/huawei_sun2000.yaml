@@ -1,0 +1,112 @@
+# ============================================================================
+#  Huawei SUN2000 – Wechselrichter mit Netzzähler und Speicher (LUNA2000)
+#
+#  Quelle: Huawei „Solar Inverter Modbus Interface Definitions“,
+#          Issue 02 (2021-08-12): Wechselrichter, Zähler („Power meter“) und
+#          Speicher („Energy storage“). Die Wechselrichter-Register sind mit
+#          „Modbus Interface Definitions (V3.0)“, Issue 01 (2023-01-17)
+#          abgeglichen.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der FusionSolar-App
+#  vergleichen.
+#
+#    - Modbus TCP muss am Wechselrichter bzw. am SDongle eingeschaltet werden
+#      (FusionSolar-App, Installateur-Zugang). Port laut Unterlage: 502.
+#    - Unit-ID: Laut Unterlage erreicht 0 das direkt verbundene Gerät, andere
+#      Adressen die Geräte dahinter. Hier ist 1 eingetragen – antwortet das
+#      Gerät nicht, am Gerät in modbridge 0 versuchen (oder im Scanner
+#      nachsehen).
+#    - Zähler und Speicher haben keinen eigenen Modbus-Zugang: Ihre Werte
+#      stehen in den Registern des Wechselrichters (37100 … und 37758 …).
+#      Ohne Zähler oder Speicher bleiben diese Punkte leer oder werden von
+#      modbridge nach einigen Fehlversuchen übersprungen.
+#    - Die Speicher-Summenwerte (37758–37786) gelten laut Unterlage für
+#      LUNA2000, nicht für LG RESU.
+#    - Alle Punkte sind Holding-Register (Funktion 0x03), Adressen wie in der
+#      Unterlage.
+#    - Die Unterlage gibt einen „Gain“ an: Wert = Rohwert / Gain.
+#    - gap_tolerance 0: nicht dokumentierte Register werden nicht mitgelesen.
+#    - Vorzeichen laut Unterlage: Zähler-Wirkleistung > 0 = Einspeisung ins
+#      Netz, < 0 = Bezug. Speicherleistung > 0 = Laden, < 0 = Entladen.
+#    - Nicht enthalten: Gerätezustand (32089, lange Codeliste), Alarme,
+#      PV-Stränge 3 bis 24, Optimierer.
+#    - NUR LESEND. Steuerung (Leistungsvorgaben, Speicher-Betriebsart) ist
+#      bewusst nicht enthalten.
+# ============================================================================
+profile:
+  id: huawei_sun2000
+  manufacturer: Huawei
+  model: SUN2000 (mit Zähler und LUNA2000)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+
+    # --- Gerät -------------------------------------------------------------
+    - {id: modell, name: Modell, name_en: Model, register: holding, address: 30000, type: string, length: 15, poll: slow, entity_category: diagnostic}
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, address: 30015, type: string, length: 10, poll: slow, entity_category: diagnostic, device_info: serial_number}
+    - {id: nennleistung, name: Nennleistung, name_en: Rated power, register: holding, address: 30073, type: uint32, scale: 0.001, unit: kW, device_class: power, precision: 2, poll: slow, entity_category: diagnostic}
+    - {id: innentemperatur, name: Innentemperatur, name_en: Internal temperature, register: holding, address: 32087, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, entity_category: diagnostic}
+    - {id: isolationswiderstand, name: Isolationswiderstand, name_en: Insulation resistance, register: holding, address: 32088, type: uint16, scale: 0.001, unit: "MΩ", state_class: measurement, precision: 3, poll: slow, entity_category: diagnostic}
+    - {id: fehlercode, name: Fehlercode, name_en: Fault code, register: holding, address: 32090, type: uint16, entity_category: diagnostic}
+
+    # --- PV-Seite ----------------------------------------------------------
+    - {id: pv1_spannung, name: PV1 Spannung, name_en: PV1 voltage, register: holding, address: 32016, type: int16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: pv1_strom, name: PV1 Strom, name_en: PV1 current, register: holding, address: 32017, type: int16, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: pv2_spannung, name: PV2 Spannung, name_en: PV2 voltage, register: holding, address: 32018, type: int16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: pv2_strom, name: PV2 Strom, name_en: PV2 current, register: holding, address: 32019, type: int16, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: pv_leistung, name: PV-Leistung (DC), name_en: PV power (DC), register: holding, address: 32064, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, poll: fast, precision: 3}
+
+    # --- AC-Seite ----------------------------------------------------------
+    - {id: spannung_l1_l2, name: Spannung L1-L2 (Netzspannung), name_en: Voltage L1-L2 (grid voltage), register: holding, address: 32066, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2_l3, name: Spannung L2-L3, name_en: Voltage L2-L3, register: holding, address: 32067, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3_l1, name: Spannung L3-L1, name_en: Voltage L3-L1, register: holding, address: 32068, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, address: 32069, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, address: 32070, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, address: 32071, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: strom_l1, name: Strom L1 (Netzstrom), name_en: Current L1 (grid current), register: holding, address: 32072, type: int32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, address: 32074, type: int32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, address: 32076, type: int32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: wirkleistung, name: Wirkleistung, name_en: Active power, register: holding, address: 32080, type: int32, scale: 0.001, unit: kW, device_class: power, state_class: measurement, poll: fast, precision: 3}
+    - {id: blindleistung, name: Blindleistung, name_en: Reactive power, register: holding, address: 32082, type: int32, scale: 0.001, unit: kvar, device_class: reactive_power, state_class: measurement, precision: 3}
+    - {id: leistungsfaktor, name: Leistungsfaktor, name_en: Power factor, register: holding, address: 32084, type: int16, scale: 0.001, state_class: measurement, precision: 3}
+    - {id: frequenz, name: Netzfrequenz, name_en: Grid frequency, register: holding, address: 32085, type: uint16, scale: 0.01, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: wirkungsgrad, name: Wirkungsgrad, name_en: Efficiency, register: holding, address: 32086, type: uint16, scale: 0.01, unit: "%", state_class: measurement, precision: 2}
+    - {id: ertrag_gesamt, name: Ertrag gesamt, name_en: Total energy yield, register: holding, address: 32106, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: ertrag_heute, name: Ertrag heute, name_en: Daily energy yield, register: holding, address: 32114, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+
+    # --- Netzzähler (am Wechselrichter angeschlossen) -----------------------
+    - {id: zaehler_zustand, name: Zähler Zustand, name_en: Meter status, register: holding, address: 37100, type: uint16, options: {0: Offline, 1: Normal}, entity_category: diagnostic}
+    - {id: netz_spannung_l1, name: Netz Spannung L1, name_en: Grid voltage L1, register: holding, address: 37101, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: netz_spannung_l2, name: Netz Spannung L2, name_en: Grid voltage L2, register: holding, address: 37103, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: netz_spannung_l3, name: Netz Spannung L3, name_en: Grid voltage L3, register: holding, address: 37105, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: netz_strom_l1, name: Netz Strom L1, name_en: Grid current L1, register: holding, address: 37107, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: netz_strom_l2, name: Netz Strom L2, name_en: Grid current L2, register: holding, address: 37109, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: netz_strom_l3, name: Netz Strom L3, name_en: Grid current L3, register: holding, address: 37111, type: int32, scale: 0.01, unit: A, device_class: current, state_class: measurement, precision: 2}
+    - {id: netz_leistung, name: Netz Wirkleistung (+ Einspeisung / − Bezug), name_en: Grid active power (+ feed-in / − import), register: holding, address: 37113, type: int32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: netz_blindleistung, name: Netz Blindleistung, name_en: Grid reactive power, register: holding, address: 37115, type: int32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}
+    - {id: netz_leistungsfaktor, name: Netz Leistungsfaktor, name_en: Grid power factor, register: holding, address: 37117, type: int16, scale: 0.001, state_class: measurement, precision: 3}
+    - {id: netz_frequenz, name: Netz Frequenz, name_en: Grid frequency (meter), register: holding, address: 37118, type: int16, scale: 0.01, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}
+    - {id: netz_energie_einspeisung, name: Netz Energie Einspeisung, name_en: Grid energy feed-in, register: holding, address: 37119, type: int32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: netz_energie_bezug, name: Netz Energie Bezug, name_en: Grid energy import, register: holding, address: 37121, type: int32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: netz_leistung_l1, name: Netz Wirkleistung L1, name_en: Grid active power L1, register: holding, address: 37132, type: int32, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: netz_leistung_l2, name: Netz Wirkleistung L2, name_en: Grid active power L2, register: holding, address: 37134, type: int32, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: netz_leistung_l3, name: Netz Wirkleistung L3, name_en: Grid active power L3, register: holding, address: 37136, type: int32, unit: W, device_class: power, state_class: measurement, precision: 0}
+
+    # --- Speicher (Summe aller Speichereinheiten, LUNA2000) -----------------
+    - {id: speicher_kapazitaet, name: Speicher Nennkapazität, name_en: Storage rated capacity, register: holding, address: 37758, type: uint32, scale: 0.001, unit: kWh, precision: 1, poll: slow, entity_category: diagnostic}
+    - {id: speicher_soc, name: Speicher Ladezustand, name_en: Storage state of charge, register: holding, address: 37760, type: uint16, scale: 0.1, unit: "%", device_class: battery, state_class: measurement, precision: 1}
+    - {id: speicher_zustand, name: Speicher Zustand, name_en: Storage running status, register: holding, address: 37762, type: uint16, options: {0: Offline, 1: Bereitschaft, 2: In Betrieb, 3: Störung, 4: Ruhezustand}}
+    - {id: speicher_spannung, name: Speicher Spannung, name_en: Storage bus voltage, register: holding, address: 37763, type: uint16, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}
+    - {id: speicher_strom, name: Speicher Strom, name_en: Storage bus current, register: holding, address: 37764, type: int16, scale: 0.1, unit: A, device_class: current, state_class: measurement, precision: 1}
+    - {id: speicher_leistung, name: Speicher Leistung (+ Laden / − Entladen), name_en: Storage power (+ charging / − discharging), register: holding, address: 37765, type: int32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}
+    - {id: speicher_ladung_gesamt, name: Speicher Ladung gesamt, name_en: Storage total charge, register: holding, address: 37780, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: speicher_entladung_gesamt, name: Speicher Entladung gesamt, name_en: Storage total discharge, register: holding, address: 37782, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: speicher_ladung_heute, name: Speicher Ladung heute, name_en: Storage charge today, register: holding, address: 37784, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
+    - {id: speicher_entladung_heute, name: Speicher Entladung heute, name_en: Storage discharge today, register: holding, address: 37786, type: uint32, scale: 0.01, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}
