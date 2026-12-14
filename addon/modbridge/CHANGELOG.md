@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.18.2
+
+- SunSpec-Geräte: Eine Entität entsteht erst, wenn modbridge das Gerät gelesen hat und
+  es den Wert wirklich gibt. Bisher blieben Entitäten dauerhaft „unbekannt“, wenn dem
+  Gerät ein SunSpec-Modell fehlt (z. B. beim KOSTAL PLENTICORE ohne Zähler-Modell 203
+  die drei Netzwerte). Solche leeren Entitäten werden jetzt aus Home Assistant entfernt.
+- Liefert ein Gerät bei einem Punkt mit Auswahltexten einen Wert ohne Text, zeigt
+  Home Assistant „unbekannt“, statt die Zahl abzulehnen.
+- `chint_dtsu666`: Baudrate und Modbus-Adresse ergänzt, vom Einsender am Gerät bestätigt.
+- `chint_ddsu666`: Zuordnung der Energiezähler vom Einsender bestätigt (Gesamt und
+  Bezug; die Einspeisung stand bei ihm auf 0). Vom DDSU666 und DTSU666 gibt es mehrere
+  Ausführungen mit anderer Registerbelegung – siehe Profilkopf.
+
 ## 0.18.1
 
 - Nach einem Neustart gilt ein Gerät erst als verfügbar, wenn alle seine Werte einmal
