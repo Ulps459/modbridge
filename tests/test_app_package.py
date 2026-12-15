@@ -111,6 +111,21 @@ def test_docs_present():
     assert modbridge.__version__ in (APP / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
+def test_english_docs_follow_the_german_ones():
+    """Same sections and the same profiles, so that neither file is forgotten."""
+    import re
+
+    german = (APP / "DOCS.md").read_text(encoding="utf-8")
+    english = (APP / "DOCS.en.md").read_text(encoding="utf-8")
+    assert len(re.findall(r"^## ", german, re.M)) == len(re.findall(r"^## ", english, re.M))
+    profiles = re.compile(r"^\| `([a-z0-9_]+)` \| .* \| .* \|$", re.M)
+    ids = [p for p in profiles.findall(german) if p not in ("log_level", "dry_run", "language")]
+    assert len(ids) > 25 and ids == [
+        p for p in profiles.findall(english) if p not in ("log_level", "dry_run", "language")
+    ]
+    assert "DOCS.en.md" in german.splitlines()[2] and "DOCS.md" in english.splitlines()[2]
+
+
 def test_build_script(tmp_path, monkeypatch):
     import shutil
     import sys

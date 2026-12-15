@@ -17,7 +17,7 @@ configuration:
     description: Nur für den eigenen MQTT-Server, üblich ist 1883.
   language:
     name: Sprache der Entitäten
-    description: Sprache der Entitätsnamen in Home Assistant (de oder en). Englisch gilt für Punkte mit englischem Namen im Profil; die Oberfläche von modbridge bleibt deutsch. Kennungen der Entitäten ändern sich nicht.
+    description: Sprache der Entitätsnamen in Home Assistant (de oder en). Englisch gilt für Punkte mit englischem Namen im Profil. Kennungen der Entitäten ändern sich nicht. Die Oberfläche von modbridge richtet sich nach der Sprache des Benutzers in Home Assistant.
   mqtt_user:
     name: MQTT-Benutzer
     description: Nur für den eigenen MQTT-Server; leer, wenn der Broker keine Anmeldung verlangt.

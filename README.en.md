@@ -170,7 +170,7 @@ without GitHub, copy `dist/local/modbridge` to the `addons` share; the Superviso
 builds it from the Dockerfile.
 
 More detail (MQTT topics, write guard, proxy, Docker) is in the German [README](README.md)
-and in [addon/modbridge/DOCS.md](addon/modbridge/DOCS.md).
+and in [addon/modbridge/DOCS.en.md](addon/modbridge/DOCS.en.md) (German: [DOCS.md](addon/modbridge/DOCS.md)).
 
 ## License
 

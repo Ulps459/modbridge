@@ -1,5 +1,7 @@
 # modbridge
 
+*English version: [DOCS.en.md](https://github.com/Ulps459/modbridge/blob/main/addon/modbridge/DOCS.en.md)*
+
 modbridge liest Modbus-TCP-Geräte zyklisch aus, stellt die Werte per MQTT bereit
 (mit automatischer Erkennung in Home Assistant) und schreibt Befehle aus Home
 Assistant abgesichert auf die Geräte zurück.
@@ -72,12 +74,17 @@ einzeln mit „Punkt hinzufügen“ eingeben.
    „Wertebereich“ wie `0…1000`) oder die Bedeutung der Werte (`0=Aus, 1=Ein`). Bei Punkten
    mit Faktor einstellen, ob die Grenzen der Liste fertige Werte oder Rohwerte sind, und die
    Grenzen in der Vorschau prüfen.
+   Unter „Vor dem Speichern am Gerät prüfen“ liest modbridge auf Wunsch die ersten Werte
+   der Liste einmal vom Gerät (nur lesend) – so zeigt sich vor dem Speichern, ob Zählung,
+   Datentyp und Faktor passen.
 5. **Profil speichern**, dann **IP-Adresse eintragen** → **Gerät eintragen**.
    Das Gerät wird sofort abgefragt.
 
 **Mit vorhandenem Profil** (z. B. Kostal): in der **Übersicht** unter
 „Gerät hinzufügen“ Profil wählen, IP eintragen – oder im **Scanner** das Netz
-durchsuchen und beim gefundenen Gerät **Eintragen …** wählen.
+durchsuchen und beim gefundenen Gerät **Eintragen …** wählen. Der Scanner findet auch
+Geräte hinter einem RS485-Wandler, der die Telegramme nur durchreicht, wenn der Port des
+Wandlers bei „Ports“ und die Busadresse des Geräts bei „Unit-IDs“ steht.
 
 Vor dem Eintragen prüft **Verbindung testen**, ob unter IP-Adresse, Port und Unit-ID ein
 Gerät antwortet (nur lesend).
@@ -97,7 +104,10 @@ Geräte mit diesem Profil. Bei einem mitgelieferten Profil entsteht beim ersten 
 eine eigene Kopie im Unterordner `profiles/`; die vorige Fassung bleibt jeweils als
 `.bak` erhalten, Kommentare in der Profildatei gehen dabei verloren. Auswahltexte
 (je Zeile `0 = Aus`) und Bits (je Zeile `0 = Name ; Geräteklasse`) trägt man im selben Dialog ein;
-SunSpec-Angaben lassen sich nur in der Profildatei ändern.
+SunSpec-Angaben lassen sich nur in der Profildatei ändern. **Jetzt lesen** im Dialog liest
+das Register mit den gerade eingetragenen Angaben einmal vom Gerät, bevor gespeichert wird.
+Das Suchfeld über der Tabelle sucht in Name, ID, Adresse, Typ und Einheit; „nur Punkte mit
+Problem“ zeigt die Punkte, auf die das Gerät mit einem Fehler oder gar nicht antwortet.
 
 **Berechnete Punkte:** mit **Berechneten Punkt hinzufügen** entsteht ein Wert, der nach
 jeder Abfrage aus anderen Punkten desselben Geräts berechnet wird, zum Beispiel
@@ -339,15 +349,14 @@ wurde nicht von Home Assistant geprüft.
 
 ## Bekannte Einschränkungen
 
-- Nur **Modbus TCP**. Serielle Geräte (Modbus RTU) brauchen einen Umsetzer, der Modbus
-  TCP anbietet.
+- Nur **Modbus TCP**. Serielle Geräte (Modbus RTU) brauchen einen Umsetzer ins Netzwerk:
+  ein Modbus-Gateway oder einen durchreichenden Wandler mit der Übertragung „RTU über TCP“.
 - Modbus TCP ist unverschlüsselt und kennt keine Anmeldung – nur im eigenen Netz betreiben.
 - Viele Geräte erlauben nur **eine** Modbus-Verbindung. Andere Programme müssen dann über
   den Modbus-Proxy von modbridge lesen; der Proxy schreibt nicht.
 - Die Oberfläche gibt es **deutsch und englisch**. Sie richtet sich nach der Sprache des
   Benutzers in Home Assistant (außerhalb davon nach dem Browser); oben rechts lässt sie
-  sich umschalten. Fehlermeldungen vom Server, Protokoll und diese Dokumentation sind noch
-  deutsch. Entitätsnamen gibt es über die Option `language` auch englisch; Auswahltexte
+  sich umschalten. Protokoll und Audit-Log sind deutsch. Entitätsnamen gibt es über die Option `language` auch englisch; Auswahltexte
   (z. B. Betriebsarten) bleiben deutsch.
 - Unterstützt werden `amd64` und `aarch64` (z. B. Raspberry Pi 4/5 mit 64 Bit).
 - Geschrieben werden nur einzelne Punkte mit Grenzen oder erlaubten Werten; Bitfelder und
@@ -377,6 +386,7 @@ drin, weil eine Fehlermeldung sie braucht. Vor dem Weitergeben trotzdem kurz dur
 | Meldung im Protokoll | Ursache |
 |---|---|
 | Gerätekarte: „Die Verbindung wird immer wieder getrennt“ | Ein zweites Programm (z. B. Node-RED) nutzt dasselbe Gerät; viele Geräte erlauben nur eine Verbindung. Das andere Programm abschalten oder am Gerät eine weitere Verbindung einrichten |
+| Punkt zeigt „nicht lesbar“ | Das Gerät antwortet auf dieses Register mit einem Fehler (meist Modbus-Exception 2: Register gibt es nicht). Adresse, Registertyp und Datentyp prüfen („Bearbeiten“ → „Jetzt lesen“) oder den Punkt löschen |
 | Punkt zeigt „keine Antwort“ / „Übersprungen“ | Das Gerät beantwortet dieses Register nicht. Adresse prüfen oder den Punkt löschen; nach einem Neustart wird er erneut versucht |
 | „Supervisor liefert keinen MQTT-Dienst“ | Mosquitto broker fehlt oder ist gestoppt – oder unter **Konfiguration** einen eigenen MQTT-Server eintragen |
 | „Fehlende Umgebungsvariable(n): MQTT_HOST“ | Folge der vorigen Meldung |
