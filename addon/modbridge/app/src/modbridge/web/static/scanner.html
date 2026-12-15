@@ -12,11 +12,15 @@
     <div class="banner info">
       Sucht Modbus-TCP-Geräte (nur lesend): offene Ports, antwortende Unit-IDs, SunSpec.
       Nur private Netze, höchstens /24. Ein /24-Scan dauert etwa 10–30 Sekunden.
+      Geräte hinter einem RS485-Umsetzer („RTU über TCP“) werden gefunden, wenn der Port des
+      Umsetzers bei „Ports“ steht (er steht in den Einstellungen des Umsetzers, z. B. 8899
+      oder 4196) und die Modbus-Adresse des Geräts bei „Unit-IDs“.
     </div>
     <form class="grid" id="form">
       <label>Netz <input id="network" placeholder="192.168.1.0/24" required size="18"></label>
       <label>Ports <input id="ports" value="502, 1502" size="12"></label>
       <label>Unit-IDs <input id="units" value="1, 0, 3, 71, 126, 247" size="20"></label>
+      <label title="Antwortet an einem offenen Port niemand auf Modbus TCP, wird dort zusätzlich mit RTU-Telegrammen gefragt. Das dauert je Port einige Sekunden länger."><input type="checkbox" id="rtu" checked> auch RTU über TCP prüfen</label>
       <button class="primary" type="submit" id="go">Scannen</button>
     </form>
     <div class="panel" id="result"><div class="empty">Noch kein Scan.</div></div>

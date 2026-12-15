@@ -79,6 +79,16 @@
       <div id="preview-summary"></div>
       <div class="panel" id="preview"></div>
       <details style="margin-top:1rem"><summary>Profil als YAML</summary><pre class="snippet" id="yaml"></pre></details>
+      <details style="margin-top:1rem" id="probe-box">
+        <summary>Vor dem Speichern am Gerät prüfen (nur lesen)</summary>
+        <p>Liest die ersten Werte der Liste einmal vom Gerät – an der Adresse aus der Liste und je eine Adresse daneben. So zeigt sich vor dem Speichern, ob Zählung, Datentyp und Faktor passen. Es wird nichts geschrieben und nichts gespeichert. Port und Unit-ID kommen aus Schritt 2.</p>
+        <form class="grid" id="probe-form">
+          <label>IP-Adresse <input id="probe-host" required size="16" placeholder="192.168.x.x"></label>
+          <label>Übertragung <span id="probe-framer"></span></label>
+          <button type="submit" id="probe-go">Werte lesen</button>
+        </form>
+        <div id="probe-result"></div>
+      </details>
       <div class="write" style="margin-top:1rem">
         <label class="write" id="overwrite-wrap" hidden><input type="checkbox" id="overwrite"> vorhandenes Profil überschreiben</label>
         <button class="primary" id="save">Profil speichern</button>

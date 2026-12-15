@@ -1,0 +1,254 @@
+# ============================================================================
+#  ÖkoFEN Pelletkessel mit Regelung Pelletronic Touch – NUR LESEND
+#  Schnittstelle „Home Automation“ (ModBUS-Einstellung „Home Auto“)
+#
+#  Quellen (beide vom Hersteller):
+#    1. ÖkoFEN „HomeAutomation Interface V2.08“ (Registerliste, 8 Seiten,
+#       PDF vom 12.10.2016, englisch):
+#       https://www.oekofen.com/assets/austria/modbus_v208_home_automation.pdf
+#    2. ÖkoFEN „Betriebsanleitung für den Fachmann PELLETRONIC Touch
+#       FA_V4.00“, Artikelnummer E1650 DE_400 1.0, gültig ab 09/2020,
+#       Kapitel 6.25.12 „ModBUS“ (Seiten 114 bis 137), Tabelle „ModBUS
+#       Variablen Home Automation“ (Seiten 121 bis 129):
+#       https://download.oekofen.info/manuals/Energiemanagement/Fachmann/Deutsch/PL_BA_DE_Touch_Fachmann_V4_aktuell.pdf
+#    Die Registernummern beider Unterlagen stimmen überein. Einheit, Bereich
+#    und r/w stehen nur in der Liste V2.08.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Anzeige am
+#  Touch-Bedienteil vergleichen.
+#
+#    - WICHTIG: Die Regelung kennt vier verschiedene Registerbelegungen
+#      (Betriebsanleitung Seite 114: „Version 0“, „Kaskade“, „Home Auto“,
+#      „Home Simpl.“). Dieses Profil gilt NUR für „Home Auto“. Der Punkt
+#      „ModBUS-Schnittstellenversion“ (Register 1) muss 2 zeigen. Bei einem
+#      anderen Wert bedeuten alle Register etwas anderes.
+#    - Modbus TCP einschalten: am Touch-Bedienteil im Menü „Allgemeines“ →
+#      „ModBUS“ (Betriebsanleitung 6.25.12): „TCP Server“ („Verbindung mit dem
+#      Touch-Bedienteil kann hergestellt werden.“) und als Schnittstelle
+#      „Home Auto“ („Schnittstelle für Home Automation.“) wählen.
+#    - Port laut Betriebsanleitung: „Der Defaultport für ModBUS ist 502.“
+#    - Unit-ID: steht in KEINER der beiden Unterlagen. Eingetragen ist 1 –
+#      antwortet das Gerät nicht, im Scanner von modbridge nachsehen.
+#    - Registerart: Die Unterlagen nennen sie nicht, nur „r“ und „r/w“ in
+#      einer gemeinsamen Nummernfolge. Weil schreibbare 16-Bit-Register bei
+#      Modbus nur Holding-Register sein können, sind hier alle Punkte als
+#      Holding-Register eingetragen. Bleibt alles leer, im eigenen Profil
+#      `input` versuchen.
+#    - Adressen: Spalte „Reg“ bzw. „Register“ unverändert eingetragen
+#      (address_base 0). Die Liste beginnt bei 1; ob auf der Leitung ab 0
+#      oder ab 1 gezählt wird, sagen die Unterlagen nicht. Zeigt die
+#      „ModBUS-Schnittstellenversion“ eine Temperatur (oder die Außentemperatur
+#      einen Wert 0 bis 2), sind die Register um 1 verschoben: dann im eigenen
+#      Profil `address_base: 1` setzen.
+#    - Datentyp: Jeder Wert belegt ein Register. Die Liste V2.08 sagt nur:
+#      „To decode unsigned integer simply add 65536 to negative values.“
+#      Daraus: Temperaturen als int16 (mit Vorzeichen). Die Fehlerregister
+#      nennt die Betriebsanleitung „vorzeichenlose Zahl“ (Beispiel 50100) →
+#      uint16. Brennerlaufzeit und Brennerstarts sind hier ebenfalls uint16
+#      eingetragen (Zähler, können nicht negativ sein) – die Unterlagen sagen
+#      das für diese beiden Register nicht ausdrücklich. Mehr als 65535 lässt
+#      sich in einem Register nicht darstellen.
+#    - Skalierung: Spalte „Unit“ der Liste V2.08, „1/10°C“ → scale 0.1.
+#      Modulation „%“ und Laufzeit „h“ ohne Teiler.
+#    - Byte-Reihenfolge: nicht genannt; Modbus-Standard (big) eingetragen.
+#      Eine Wortreihenfolge spielt keine Rolle (nur 16-Bit-Werte).
+#    - Fehler 1 bis 5: fünfstellige Zahl. Ziffern 1 bis 4 = Fehlercode
+#      („siehe Übersicht der Störungsmeldungen“), Ziffer 5 = „Kesselindex /
+#      Pufferspeicher startet bei 0“. Beispiele der Liste: 20040 = 2004/0,
+#      50100 = 5010/0. Welcher Wert „kein Fehler“ bedeutet, steht nicht da.
+#    - Statusregister Heizkreis/Warmwasser/Puffer: Die Unterlagen führen für
+#      den Heizkreis die Bits 0 bis 24 und für Warmwasser 0 bis 20 auf, obwohl
+#      nur ein Register (16 Bit) angegeben ist. Wie die Bits ab 16 übertragen
+#      werden, steht nirgends. Enthalten sind deshalb nur die Bits 0 bis 15.
+#      Nicht enthalten – Heizkreis: 16 Außentemp über Heizgrenze absenken,
+#      17 Solares Heizen aktiv, 18 Schönwetterprognose Solltemp verringert,
+#      19 Schlechtwetterprog. Solares Heizen inaktiv, 20 Pumpennachlauf aktiv,
+#      21 Vorhaltezeit aktiv, 22 Solares Heizen deaktiviert/Raumtemp. erreicht,
+#      23 Quellentemperatur über Vorlauftemp Max, 24 Komforttemperatur aktiv.
+#      Warmwasser: 16 Warten auf externe Anforderung, 17 Solares Heizen aktiv,
+#      18 Schlechtwetterprog. Solares Heizen inaktiv, 19 Intelligente
+#      Warmwasseraufbereitung aktiv, 20 Schönwetterprognose Solltemp verringert.
+#    - Kesselstatus (Register 105): Werte 0 bis 12 laut Tabelle
+#      „*Boilerstate“ / „*Kesselstatus“; „13..99“ bedeutet laut Tabelle „Aus“
+#      (nicht als Auswahl eingetragen, erscheint als Zahl).
+#      Widerspruch: Eine zweite Tabelle „Value / Boiler“ der Liste V2.08 nennt
+#      teils andere Werte (5 Shutdown, 20 Input AK, 21 Input AK inverted,
+#      22 no Stirling release, 23 Power Vent error, 24 Outer temp over heating
+#      temp, 99 Off, 150 Boiler lock time active), die Betriebsanleitung
+#      nummeriert dieselbe Tabelle („Wert / Kessel“, Seite 130) fortlaufend
+#      0 bis 15. Wofür diese Tabelle gilt, steht nicht da – sie ist nicht
+#      verwendet.
+#    - gap_tolerance 0: es werden nur dokumentierte Register gelesen.
+#
+#  Weitere Heizkreise, Warmwasser, Puffer, Kessel:
+#    Diese Schnittstelle hat KEINE festen Adressen je Modul. Sie zeigt immer
+#    nur einen Ausschnitt; welcher das ist, wird durch SCHREIBEN gewählt:
+#    Register 4 „IO-BOX INDEX“ (r/w, 0..2, „Switch between the IO Boxes“) und
+#    Register 100 „FA Index“ (r/w, 1,2,3, „Index of FA (else 0)“). Das Profil
+#    schreibt nicht; es zeigt den Ausschnitt, der am Gerät gerade gewählt ist.
+#    Die Index-Punkte sagen, was gerade angezeigt wird: „Heating Circuit
+#    Index“ Register 10 kann 0,1,3,5 sein, „(0) not available, else index“.
+#    Die Punkte heißen hier „Heizkreis 1“, „Warmwasser 1“, „Puffer 1“,
+#    „Kessel 1“ – das stimmt nur, solange der jeweilige Index-Punkt 1 zeigt.
+#    Welcher IO-BOX INDEX zu welchem Heizkreis/Warmwasser/Puffer gehört und
+#    welcher Wert nach dem Einschalten gilt, sagen die Unterlagen nicht.
+#    Ein zweiter Heizkreis-Block (Index 0,2,4,6) liegt auf den Registern 30
+#    bis 45 mit demselben Aufbau wie 10 bis 25 (Adresse + 20); nicht enthalten.
+#    Feste Adressen für HK 1–6, WW 1–3, Puffer 1–3 und Kessel 1–4 hat nur die
+#    andere Schnittstelle „Home Simpl.“ (Betriebsanleitung Seiten 131 bis 137,
+#    andere Registerbelegung, weniger Werte).
+#
+#  Alle Punkte sind nur lesbar. Schreiben ist bewusst nicht enthalten; die
+#  Betriebsanleitung warnt: „Zyklische Schreibzugriffe über die ModBUS
+#  Schnittstelle wirken sich negativ auf die Lebensdauer des
+#  Touch-Bedienteiles aus.“
+#
+#  In dieser Schnittstelle NICHT vorhanden (deshalb nicht im Profil):
+#  Warmwasser-Isttemperatur als eigener Wert (es gibt nur „On Temperature“ /
+#  „Off Temperature“, ohne weitere Erklärung), Puffer unten, Pufferpumpe,
+#  Abgas- und Feuerraumtemperatur, Kesselleistung in kW, Pelletverbrauch,
+#  Lagerfüllstand, Sammelstörung (nur die fünf Fehlerregister).
+#  Vorhanden, aber nicht enthalten: zweiter Heizkreis-Block (30–45),
+#  HC Solar Heating Mode/Temp (24/25; bei 25 stehen „1/10°C“, Bereich „0..2“
+#  und „Flow / Room Temperature“ nebeneinander), DHW Force Once (52),
+#  DHW Priority Mode (53), DHW Time Program (56), DHW Legionella (57;
+#  „(0) Monday .. (7) Sunday, (8) Off“ – acht Werte für sieben Tage),
+#  DHW Solar Heating Mode (63), ACCU Min On/Off external/timeprg (69/70),
+#  Solar (75–88), SolarGain (90–97), FA Maintenance (108, Bedeutung der Werte
+#  unklar), ECO-Modus/Wetterprognose (110–119).
+# ============================================================================
+profile:
+  id: oekofen_pelletronic
+  manufacturer: ÖkoFEN
+  model: Pelletkessel mit Pelletronic Touch (Home Automation)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- Anlage (Liste V2.08 Seite 1, Betriebsanleitung Seite 121) -----------
+    - {id: modbus_version, name: ModBUS-Schnittstellenversion, name_en: ModBUS interface version, register: holding, address: 1, type: uint16, poll: slow, entity_category: diagnostic, options: {0: V2.03 kompatibel, 1: Kaskade, 2: Home Automation, 3: Home Simpl.}}
+    - {id: aussentemperatur, name: Außentemperatur (Ambient Temp), name_en: Ambient temperature, register: holding, address: 2, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: anlage_betriebsart, name: Anlage Betriebsart, name_en: Plant mode, register: holding, address: 3, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Auto, 2: Warmwasser}}
+    - {id: io_box_index, name: IO-Box-Index, name_en: IO box index, register: holding, address: 4, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: fehler_1, name: Fehler 1, name_en: Error 1, register: holding, address: 5, type: uint16, entity_category: diagnostic}
+    - {id: fehler_2, name: Fehler 2, name_en: Error 2, register: holding, address: 6, type: uint16, entity_category: diagnostic}
+    - {id: fehler_3, name: Fehler 3, name_en: Error 3, register: holding, address: 7, type: uint16, entity_category: diagnostic}
+    - {id: fehler_4, name: Fehler 4, name_en: Error 4, register: holding, address: 8, type: uint16, entity_category: diagnostic}
+    - {id: fehler_5, name: Fehler 5, name_en: Error 5, register: holding, address: 9, type: uint16, entity_category: diagnostic}
+
+    # --- Heizkreis, erster Block (Liste V2.08 Seite 1) -----------------------
+    - {id: hk1_index, name: Heizkreis 1 Index (angezeigter Heizkreis), name_en: Heating circuit 1 index (circuit shown), register: holding, address: 10, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: hk1_betriebsart, name: Heizkreis 1 Betriebsart, name_en: Heating circuit 1 mode, register: holding, address: 11, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Auto, 2: Heizen, 3: Absenken}}
+    - {id: hk1_heiztemperatur, name: Heizkreis 1 Heiztemperatur, name_en: Heating circuit 1 heating temperature, register: holding, address: 12, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: hk1_absenktemperatur, name: Heizkreis 1 Absenktemperatur, name_en: Heating circuit 1 setback temperature, register: holding, address: 13, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: hk1_fernbedienung_korrektur, name: Heizkreis 1 Korrektur Fernbedienung, name_en: Heating circuit 1 remote control override, register: holding, address: 14, type: int16, scale: 0.1, unit: "°C", precision: 1, entity_category: diagnostic}
+    - id: hk1_status
+      name: Heizkreis 1 Status
+      name_en: Heating circuit 1 state
+      register: holding
+      address: 15
+      type: bitfield
+      bits:
+        0: {id: hk1_fehlermeldungen_pruefen, name: Heizkreis 1 Fehlermeldungen prüfen, name_en: Heating circuit 1 check alarm text, device_class: problem}
+        1: {id: hk1_warmwasser_vorrang, name: Heizkreis 1 Warmwasser Vorrang aktiv, name_en: Heating circuit 1 DHW preference}
+        2: {id: hk1_quellenueberhitzung, name: Heizkreis 1 Quellenüberhitzung / Kollektorschutz aktiv, name_en: Heating circuit 1 source overheating / collector protection active}
+        3: {id: hk1_betriebsart_aus, name: Heizkreis 1 Betriebsart Aus, name_en: Heating circuit 1 operating mode off}
+        4: {id: hk1_absenkbetrieb, name: Heizkreis 1 Absenkbetrieb aktiv, name_en: Heating circuit 1 mode set back}
+        5: {id: hk1_heizbetrieb, name: Heizkreis 1 Heizbetrieb aktiv, name_en: Heating circuit 1 mode heating on}
+        6: {id: hk1_estrichprogramm, name: Heizkreis 1 Estrichprogramm aktiv, name_en: Heating circuit 1 screed program active}
+        7: {id: hk1_urlaubsprogramm, name: Heizkreis 1 Urlaubsprogramm aktiv, name_en: Heating circuit 1 vacation function active}
+        8: {id: hk1_partyprogramm, name: Heizkreis 1 Partyprogramm aktiv, name_en: Heating circuit 1 party function active}
+        9: {id: hk1_frostschutz, name: Heizkreis 1 Frostschutz aktiv, name_en: Heating circuit 1 frost protection active}
+        10: {id: hk1_aussentemp_ueber_heizgrenze, name: Heizkreis 1 Außentemp über Heizgrenze, name_en: Heating circuit 1 outside temp above heating limit}
+        11: {id: hk1_raumtemperatur_erreicht, name: Heizkreis 1 Raumtemperatur erreicht, name_en: Heating circuit 1 room temp reached}
+        12: {id: hk1_spuelung, name: Heizkreis 1 Freilauf-/Frost-Spülung aktiv, name_en: Heating circuit 1 free wheel / frost scavenging active}
+        13: {id: hk1_quelle_unter_pumpenfreigabe, name: Heizkreis 1 Quellentemp unterhalb Pumpenfreigabetemp, name_en: Heating circuit 1 source temp below pump release temp}
+        14: {id: hk1_externe_anforderung_aktiv, name: Heizkreis 1 Externe Anforderung aktiv, name_en: Heating circuit 1 external requirement active}
+        15: {id: hk1_warten_auf_externe_anforderung, name: Heizkreis 1 Warten auf externe Anforderung, name_en: Heating circuit 1 waiting for external requirement}
+    - {id: hk1_externe_anforderung, name: Heizkreis 1 Externe Anforderung, name_en: Heating circuit 1 external demand, register: holding, address: 16, type: uint16, poll: slow, entity_category: diagnostic, options: {0: Aus, 1: Extern Ein, 2: Extern invertiert (falls eingelernt)}}
+    - {id: hk1_oekomodus, name: Heizkreis 1 Ökomodus, name_en: Heating circuit 1 eco mode, register: holding, address: 17, type: uint16, poll: slow, entity_category: diagnostic, options: {0: Aus, 1: Komfort, 2: Minimum, 3: Eco}}
+    - {id: hk1_zeitprogramm, name: Heizkreis 1 Aktuelles Zeitprogramm, name_en: Heating circuit 1 current time program, register: holding, address: 18, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: hk1_raum_soll, name: Heizkreis 1 Raumsolltemperatur aktuell, name_en: Heating circuit 1 current room set temperature, register: holding, address: 19, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk1_raumtemperatur, name: Heizkreis 1 Raumtemperatur, name_en: Heating circuit 1 current room temperature, register: holding, address: 20, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk1_vorlauf_soll, name: Heizkreis 1 Vorlaufsolltemperatur, name_en: Heating circuit 1 current flow set temperature, register: holding, address: 21, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk1_vorlauf, name: Heizkreis 1 Vorlauftemperatur, name_en: Heating circuit 1 current flow temperature, register: holding, address: 22, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk1_pumpe, name: Heizkreis 1 Pumpe, name_en: Heating circuit 1 pump, register: holding, address: 23, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Ein}}
+
+    # --- Warmwasser (Liste V2.08 Seiten 2 und 3) -----------------------------
+    - {id: ww1_index, name: Warmwasser 1 Index (angezeigter Warmwasserkreis), name_en: Hot water 1 index (circuit shown), register: holding, address: 50, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: ww1_betriebsart, name: Warmwasser 1 Betriebsart, name_en: Hot water 1 mode, register: holding, address: 51, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Auto, 2: Ein}}
+    - {id: ww1_soll, name: Warmwasser 1 Solltemperatur, name_en: Hot water 1 set temperature, register: holding, address: 54, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: ww1_minimaltemperatur, name: Warmwasser 1 Minimaltemperatur, name_en: Hot water 1 minimum temperature, register: holding, address: 55, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - id: ww1_status
+      name: Warmwasser 1 Status
+      name_en: Hot water 1 state
+      register: holding
+      address: 58
+      type: bitfield
+      bits:
+        0: {id: ww1_fehlermeldungen_pruefen, name: Warmwasser 1 Fehlermeldungen prüfen, name_en: Hot water 1 check alarm text, device_class: problem}
+        1: {id: ww1_quellenueberhitzung, name: Warmwasser 1 Quellenüberhitzung / Kollektorschutz aktiv, name_en: Hot water 1 source overheating / collector protection active}
+        2: {id: ww1_betriebsart_aus, name: Warmwasser 1 Betriebsart Aus, name_en: Hot water 1 operating mode off}
+        3: {id: ww1_ausserhalb_zeitprogramm, name: Warmwasser 1 Zeit außerhalb Zeitprogramm, name_en: Hot water 1 time outside time program}
+        4: {id: ww1_innerhalb_zeitprogramm, name: Warmwasser 1 Zeit innerhalb Zeitprogramm, name_en: Hot water 1 time within time program}
+        5: {id: ww1_legionellenschutz, name: Warmwasser 1 Legionellenschutz aktiv, name_en: Hot water 1 legionella protection active}
+        6: {id: ww1_frostschutz, name: Warmwasser 1 Frostschutz aktiv, name_en: Hot water 1 frost protection active}
+        7: {id: ww1_nachlauf, name: Warmwasser 1 Nachlauf aktiv, name_en: Hot water 1 run down active}
+        8: {id: ww1_quelle_unter_pumpenfreigabe, name: Warmwasser 1 Quellentemp unterhalb Pumpenfreigabetemp, name_en: Hot water 1 source temp below pump release temp}
+        9: {id: ww1_quelle_unter_warmwasser, name: Warmwasser 1 Quellentemp unterhalb Warmwassertemp, name_en: Hot water 1 source temp below pump temp}
+        10: {id: ww1_einmal_aufbereiten, name: Warmwasser 1 Einmal Aufbereiten aktiv, name_en: Hot water 1 DHW boost active}
+        11: {id: ww1_spuelung, name: Warmwasser 1 Freilauf-/Frost-Spülung aktiv, name_en: Hot water 1 free wheel / frost scavenging active}
+        12: {id: ww1_prioritaetenschaltung, name: Warmwasser 1 Prioritätenschaltung aktiv, name_en: Hot water 1 priority function active}
+        13: {id: ww1_anforderung_aus, name: Warmwasser 1 Anforderung Aus, name_en: Hot water 1 requirement off}
+        14: {id: ww1_anforderung_ein, name: Warmwasser 1 Anforderung Ein, name_en: Hot water 1 requirement on}
+        15: {id: ww1_externe_anforderung_aktiv, name: Warmwasser 1 Externe Anforderung aktiv, name_en: Hot water 1 external requirement active}
+    - {id: ww1_extern, name: Warmwasser 1 Externe Anforderung, name_en: Hot water 1 external, register: holding, address: 59, type: uint16, poll: slow, entity_category: diagnostic, options: {0: Aus, 1: Extern Ein, 2: Extern invertiert (falls eingelernt)}}
+    - {id: ww1_einschalttemperatur, name: Warmwasser 1 Einschalttemperatur (On Temp), name_en: Hot water 1 on temperature, register: holding, address: 60, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: ww1_ausschalttemperatur, name: Warmwasser 1 Ausschalttemperatur (Off Temp), name_en: Hot water 1 off temperature, register: holding, address: 61, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: ww1_soll_aktuell, name: Warmwasser 1 Solltemperatur aktuell, name_en: Hot water 1 current set temperature, register: holding, address: 62, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+
+    # --- Pufferspeicher (Liste V2.08 Seite 3) --------------------------------
+    - {id: puffer1_index, name: Puffer 1 Index (angezeigter Puffer), name_en: Buffer 1 index (buffer shown), register: holding, address: 65, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: puffer1_zeitprogramm_nutzen, name: Puffer 1 Zeitprogramm nutzen, name_en: Buffer 1 use time program, register: holding, address: 66, type: uint16, poll: slow, entity_category: diagnostic, options: {0: Nur bei Anforderung, 1: Zeitprogramm}}
+    - {id: puffer1_min_ein, name: Puffer 1 Minimaltemperatur (Min On), name_en: Buffer 1 minimum temperature (min on), register: holding, address: 67, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: puffer1_min_aus, name: Puffer 1 Ausschalttemperatur (Min Off), name_en: Buffer 1 switch-off temperature (min off), register: holding, address: 68, type: int16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: puffer1_extern, name: Puffer 1 Externe Anforderung, name_en: Buffer 1 external, register: holding, address: 71, type: uint16, poll: slow, entity_category: diagnostic, options: {0: Aus, 1: Extern Ein, 2: Extern invertiert (falls eingelernt)}}
+    - {id: puffer1_oben, name: Puffer 1 Temperatur oben (TPO), name_en: Buffer 1 upper temperature (TPO), register: holding, address: 72, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: puffer1_mitte, name: Puffer 1 Temperatur Mitte (TPM), name_en: Buffer 1 middle temperature (TPM), register: holding, address: 73, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - id: puffer1_status
+      name: Puffer 1 Status
+      name_en: Buffer 1 state
+      register: holding
+      address: 74
+      type: bitfield
+      bits:
+        0: {id: puffer1_fehlermeldungen_pruefen, name: Puffer 1 Fehlermeldungen prüfen, name_en: Buffer 1 check alarm text, device_class: problem}
+        1: {id: puffer1_quellenueberhitzung, name: Puffer 1 Quellenüberhitzung / Kollektorschutz aktiv, name_en: Buffer 1 source overheating / collector protection active}
+        2: {id: puffer1_frostschutz, name: Puffer 1 Frostschutz aktiv, name_en: Buffer 1 frost protection active}
+        3: {id: puffer1_systemtemp_max, name: Puffer 1 Systemtemp Max erreicht, name_en: Buffer 1 system temp maximum reached}
+        4: {id: puffer1_nachlauf, name: Puffer 1 Nachlauf aktiv, name_en: Buffer 1 run down active}
+        5: {id: puffer1_spuelung, name: Puffer 1 Freilauf-/Frost-Spülung aktiv, name_en: Buffer 1 free wheel / frost scavenging active}
+        6: {id: puffer1_quelle_unter_pumpenfreigabe, name: Puffer 1 Quellentemp unterhalb Pumpenfreigabetemp, name_en: Buffer 1 source temp below pump release temp}
+        7: {id: puffer1_quelle_unter_puffer, name: Puffer 1 Quellentemp unterhalb Puffertemp, name_en: Buffer 1 source temp below release temp}
+        8: {id: puffer1_anforderung_ein, name: Puffer 1 Anforderung Ein, name_en: Buffer 1 requirement on}
+        9: {id: puffer1_anforderung_aus, name: Puffer 1 Anforderung Aus, name_en: Buffer 1 requirement off}
+        10: {id: puffer1_externe_anforderung_aktiv, name: Puffer 1 Externe Anforderung aktiv, name_en: Buffer 1 external requirement active}
+        11: {id: puffer1_warten_auf_externe_anforderung, name: Puffer 1 Warten auf externe Anforderung, name_en: Buffer 1 waiting for external requirement}
+        12: {id: puffer1_stromanforderung_stirling, name: Puffer 1 Stromanforderung Stirling aktiv, name_en: Buffer 1 power request Stirling active}
+        13: {id: puffer1_zeitprogramm_aktiv, name: Puffer 1 Zeitprogramm aktiv, name_en: Buffer 1 time program active}
+
+    # --- Pelletkessel „FA“ (Liste V2.08 Seite 4, Betriebsanleitung Seite 124) -
+    - {id: kessel_index, name: Kessel Index (angezeigter Kessel), name_en: Boiler index (boiler shown), register: holding, address: 100, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: kessel_betriebsart, name: Kessel Betriebsart, name_en: Boiler mode, register: holding, address: 101, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Auto, 2: Ein}}
+    - {id: kessel_temperatur, name: Kesseltemperatur, name_en: Boiler temperature, register: holding, address: 102, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: kessel_soll, name: Kessel-Solltemperatur, name_en: Boiler set temperature, register: holding, address: 103, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: kessel_modulation, name: Kessel Modulation, name_en: Boiler modulation, register: holding, address: 104, type: int16, unit: "%", state_class: measurement}
+    - {id: kessel_status, name: Kesselstatus, name_en: Boiler state, register: holding, address: 105, type: uint16, entity_category: diagnostic, options: {0: Dauereinschub, 1: Start, 2: Zündung, 3: Softstart, 4: Leistungsbrand, 5: Nachlauf, 6: Aus, 7: Saugen, 8: Entaschung, 9: Pellets, 10: Pellets Switch, 11: Störung, 12: Einmessen}}
+    - {id: kessel_laufzeit, name: Brennerlaufzeit gesamt, name_en: Total burner runtime, register: holding, address: 106, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic}
+    - {id: kessel_starts, name: Brennerstarts gesamt, name_en: Total burner starts, register: holding, address: 107, type: uint16, state_class: total_increasing, poll: slow, entity_category: diagnostic}

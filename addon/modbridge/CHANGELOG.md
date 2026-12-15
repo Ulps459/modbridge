@@ -1,5 +1,23 @@
 # Änderungen
 
+## 0.20.0
+
+- Import: Unter „Vor dem Speichern am Gerät prüfen“ liest modbridge die ersten Werte der
+  Registerliste einmal vom Gerät – an der Adresse aus der Liste und je eine daneben. So
+  zeigt sich vor dem Speichern, ob Zählung, Datentyp und Faktor passen. Es wird nur
+  gelesen und nichts gespeichert.
+- Scanner: findet auch Geräte hinter einem RS485-Wandler, der die Telegramme nur
+  durchreicht („RTU über TCP“). Antwortet an einem offenen Port niemand auf Modbus TCP,
+  fragt der Scanner dort zusätzlich mit RTU-Telegrammen. Beim Eintragen und im Explorer
+  ist die Übertragung dann vorgewählt. Der Port des Wandlers muss bei „Ports“ stehen.
+  Gegen den Simulator geprüft, nicht an einem echten Wandler.
+- Neue Profile, nur lesend, nach Herstellerunterlage und nicht am Gerät geprüft:
+  `siemens_pac2200` (Siemens SENTRON PAC2200), `dimplex_wpm` (Dimplex Wärmepumpe mit
+  WPM, Software L/M) und `oekofen_pelletronic` (ÖkoFEN Pelletronic Touch, ModBUS-Variante
+  „Home Auto“). Was die Unterlagen offen lassen, steht im Kopf des jeweiligen Profils.
+- Dokumentation jetzt auch auf Englisch (`DOCS.en.md`, verlinkt am Anfang der
+  Dokumentation und in der englischen README).
+
 ## 0.19.0
 
 - Punkt-Dialog: neuer Knopf „Jetzt lesen“. Er liest das Register mit den gerade

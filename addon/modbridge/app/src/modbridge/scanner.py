@@ -7,6 +7,10 @@ limited parallelism, short timeouts.
 A unit counts as present if it answers with data or with Modbus exception 1/2/3
 ("device there, but this request is not possible"). Exceptions 4/10/11 and
 timeouts count as "not present" (typical gateway answers for unknown units).
+
+RTU over TCP: a transparent RS485 converter passes the bytes through and does not answer
+Modbus TCP frames at all. If no unit answers on an open port, the same units are asked
+once more with RTU frames (longer timeout - a serial bus is slow).
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ DEFAULT_PORTS = (502, 1502)
 DEFAULT_UNIT_IDS = (1, 0, 3, 71, 126, 247)
 MAX_ADDRESSES = 256
 PRESENT_EXCEPTIONS = {1, 2, 3}
+RTU_TIMEOUT = 1.0  # at least: request and answer travel over a serial line
 
 
 class ScanError(ValueError):
@@ -43,6 +48,7 @@ class ScanResult:
     host: str
     port: int
     units: list[int] = field(default_factory=list)
+    framer: str = "tcp"  # "rtu": the units answered RTU frames only (transparent converter)
     sunspec_unit: int | None = None
     sunspec: dict[str, Any] | None = None  # base, models, manufacturer, model, serial, version
     suggestions: list[str] = field(default_factory=list)
@@ -83,8 +89,10 @@ async def _port_open(host: str, port: int, timeout: float) -> bool:
     return True
 
 
-async def _unit_present(host: str, port: int, unit: int, timeout: float) -> bool:
-    client = DeviceClient(host, port, unit, timeout=timeout, request_gap=0)
+async def _unit_present(
+    host: str, port: int, unit: int, timeout: float, framer: str = "tcp"
+) -> bool:
+    client = DeviceClient(host, port, unit, timeout=timeout, request_gap=0, framer=framer)
     try:
         await client.connect()
         await client.read(ReadBlock(RegisterType.HOLDING, 0, 1, "scan", ()))
@@ -97,8 +105,10 @@ async def _unit_present(host: str, port: int, unit: int, timeout: float) -> bool
         await client.close()
 
 
-async def _sunspec_info(host: str, port: int, unit: int, timeout: float) -> dict[str, Any] | None:
-    client = DeviceClient(host, port, unit, timeout=timeout, request_gap=0)
+async def _sunspec_info(
+    host: str, port: int, unit: int, timeout: float, framer: str = "tcp"
+) -> dict[str, Any] | None:
+    client = DeviceClient(host, port, unit, timeout=timeout, request_gap=0, framer=framer)
     try:
         await client.connect()
         smap = await detect(client)
@@ -142,8 +152,12 @@ async def scan(
     timeout: float = 0.5,
     concurrency: int = 32,
     progress: Callable[[str], None] | None = None,
+    rtu: bool = True,
 ) -> list[ScanResult]:
-    """Scan `network` (read only). Returns one result per open host:port."""
+    """Scan `network` (read only). Returns one result per open host:port.
+
+    `rtu`: ask a port where no unit answers Modbus TCP once more with RTU frames.
+    """
     net = parse_network(network)
     ports = sorted({int(p) for p in ports if 1 <= int(p) <= 65535})
     unit_ids = list(dict.fromkeys(int(u) for u in unit_ids if 0 <= int(u) <= 255))
@@ -166,13 +180,19 @@ async def scan(
         result = ScanResult(host, port)
         async with sem:
             try:
-                for (
-                    unit
-                ) in unit_ids:  # sequential per device - many devices dislike parallel requests
+                # sequential per device - many devices dislike parallel requests
+                for unit in unit_ids:
                     if await _unit_present(host, port, unit, timeout):
                         result.units.append(unit)
+                if not result.units and rtu:
+                    slow = max(timeout, RTU_TIMEOUT)
+                    for unit in unit_ids:
+                        if unit and await _unit_present(host, port, unit, slow, "rtu"):
+                            result.units.append(unit)
+                    if result.units:
+                        result.framer = "rtu"
                 for unit in result.units[:3]:
-                    info = await _sunspec_info(host, port, unit, max(timeout, 1.0))
+                    info = await _sunspec_info(host, port, unit, max(timeout, 1.0), result.framer)
                     if info:
                         result.sunspec, result.sunspec_unit = info, unit
                         break

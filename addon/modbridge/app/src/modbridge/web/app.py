@@ -134,6 +134,7 @@ class ScanBody(BaseModel):
     network: str
     ports: list[int] = list(DEFAULT_PORTS)
     unit_ids: list[int] = list(DEFAULT_UNIT_IDS)
+    rtu: bool = True  # also try RTU over TCP where no unit answers Modbus TCP
 
 
 # --- helpers ------------------------------------------------------------------------------
@@ -552,7 +553,9 @@ def create_app(state: WebState) -> FastAPI:
             raise HTTPException(409, "Es läuft bereits ein Scan")
         async with scan_lock:
             try:
-                results = await scan(body.network, body.ports, body.unit_ids, state.library)
+                results = await scan(
+                    body.network, body.ports, body.unit_ids, state.library, rtu=body.rtu
+                )
             except ScanError as err:
                 raise HTTPException(422, str(err)) from err
         configured = {(c.client.host, c.client.port) for c in state.devices.values()}

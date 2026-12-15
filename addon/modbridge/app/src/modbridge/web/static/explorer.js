@@ -18,12 +18,13 @@ MB.api("api/status").then((st) => {
   }
 }).catch((e) => MB.toast(e.message, "bad"));
 
-// prefill from URL (link from the scanner): /explorer?host=..&port=..&unit=..
+// prefill from URL (link from the scanner): /explorer?host=..&port=..&unit=..&framer=rtu
 {
   const q = new URLSearchParams(location.search);
   if (q.get("host")) $("host").value = q.get("host");
   if (q.get("port")) $("port").value = q.get("port");
   if (q.get("unit")) $("unit").value = q.get("unit");
+  if (q.get("framer") === "rtu") $("framer").value = "rtu";
 }
 
 $("preset").addEventListener("change", () => {

@@ -158,9 +158,41 @@ function renderPreview(res) {
     }))));
   $("yaml").textContent = res.yaml || "";
   $("save").disabled = !res.yaml;
+  $("probe-box").hidden = !res.yaml;
+  $("probe-result").replaceChildren(); // belongs to the settings before this preview
   $("overwrite-wrap").hidden = !res.exists;
   $("overwrite").checked = false;
 }
+
+// --- live check before saving (read only) -------------------------------------------
+const probeFramer = MB.framerSelect();
+$("probe-framer").replaceWith(probeFramer);
+$("probe-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const box = $("probe-result");
+  const btn = $("probe-go");
+  btn.disabled = true;
+  box.replaceChildren(h("div", { class: "muted" }, "Lese Werte …"));
+  try {
+    const res = await MB.api("api/import/probe", { body: {
+      token: upload.token, sheet: $("sheet").value, settings: settings(),
+      host: $("probe-host").value.trim(), port: +$("port").value, unit_id: +$("unit").value, framer: probeFramer.value,
+    } });
+    if (!res.rows.length) {
+      box.replaceChildren(h("div", { class: "banner info" }, "In der Liste ist kein Punkt, der sich zur Probe lesen lässt."));
+    } else {
+      // the neighbour column that the other way of counting would turn into the middle one
+      const shift = res.address_base === 0 ? -1 : 1;
+      box.replaceChildren(...MB.probeTable(res),
+        h("p", {}, h("b", {}, "So liest du die Tabelle:"), " ",
+          "Stehen in der mittleren Spalte glaubwürdige Werte (eine Temperatur um 20–60 °C, eine Spannung um 230 V), passt die Liste – jetzt speichern. „Modbus-Exception 2“ heißt: Dieses Register gibt es im Gerät nicht."),
+        h("p", {}, T`Passen die Werte in der Spalte „${MB.t(MB.SHIFT_TITLES[shift])}“ besser, in Schritt 2 „Adressen zählen ab“ umstellen und noch einmal lesen. Sind die Werte um den Faktor 10 oder 100 daneben, stimmt der Faktor in der Liste nicht; unsinnig große Zahlen deuten auf Datentyp oder Wortreihenfolge.`));
+    }
+  } catch (e) {
+    box.replaceChildren(h("div", { class: "banner bad" }, MB.data(e.message)));
+  }
+  btn.disabled = false;
+});
 
 // --- save + 4. device ---------------------------------------------------------------
 $("save").addEventListener("click", async () => {

@@ -1,0 +1,196 @@
+# ============================================================================
+#  Siemens SENTRON PAC2200 (7KM PAC2200) – dreiphasiges Messgerät für die
+#  Hutschiene, Ausführungen mit Ethernet (Modbus TCP)
+#
+#  Quelle: Siemens AG, „SENTRON Messgerät 7KM PAC2200 Gerätehandbuch“,
+#          Ausgabe 12/2022, Dokumentnummer L1V30415167A-06 (deutsch) und
+#          „SENTRON 7KM Power Monitoring Device PAC2200 Equipment Manual“,
+#          12/2022, L1V30415167B-06 (englisch). Beitrags-ID 109746835 im
+#          Siemens Industry Online Support:
+#          https://cache.industry.siemens.com/dl/files/835/109746835/att_1122606/v3/MAN_L1V30415167A-06_de_de-DE.pdf
+#          https://cache.industry.siemens.com/dl/files/835/109746835/att_1123515/v2/MAN_L1V30415167B-06_en_en-US.pdf
+#          Anhang A.1 „Modbus“: A.1.1 (Funktionscodes), A.1.3 mit Tabelle A-3
+#          „Verfügbare Messgrößen“ (S. 107–111 deutsch / S. 105–109 englisch),
+#          A.1.7/A.1.8 (Aufbau der Statuswörter), A.1.10 Tabelle A-7
+#          (Einstellungen); dazu Kapitel 6.3 (Werkseinstellungen).
+#          NICHT AM GERÄT GEPRÜFT – nur nach der Hersteller-Unterlage geschrieben.
+#
+#    - Register: „Auf die im Folgenden gelisteten Messgrößen können Sie die
+#      Modbus-Funktionscodes 0x03 und 0x04 anwenden.“ Beide gehen also; hier
+#      sind alle Punkte als Holding-Register (0x03) eingetragen. Für die
+#      Einstellungen gilt dasselbe („0x03, 0x04 für Lesezugriffe“).
+#    - Adressen: Die Tabellen nennen je Wert einen „Offset“ und die „Anzahl
+#      Register“, keine Registernummern (kein 3xxxx/4xxxx). Hier steht der
+#      Offset unverändert als Protokolladresse (address_base 0), z. B.
+#      Spannung UL1-N = Offset 1 = address 1. Die Unterlage sagt NICHT
+#      ausdrücklich, dass der Offset die Adresse im Telegramm ist; sie spricht
+#      nur durchgehend vom „Start-Offset des Registers“. Liefert das Gerät
+#      Fehler oder Unsinn, wäre address_base 1 der erste Verdacht.
+#    - Formate laut Tabelle: „Float“ über 2 Register → float32, „Double“ über
+#      4 Register → float64, „Unsigned long“ über 2 Register → uint32. Die
+#      Unterlage nennt weder IEEE 754 noch die Byte- oder Registerreihenfolge.
+#      Eingetragen ist big/big (höchstwertiges Byte und Register zuerst), wie
+#      es die Modbus-Spezifikation vorgibt, auf die das Handbuch verweist –
+#      das ist eine ANNAHME, keine Angabe der Unterlage.
+#    - Port: Werkseinstellung 502 („PORT Modbus Port: 0 bis 65534“,
+#      Werkseinstellung „502“, Kapitel 6.3); am Gerät änderbar.
+#    - Unit-ID: Für Modbus TCP nennt die Unterlage KEINE Unit-ID. Eingetragen
+#      ist 1 (Vorgabe von modbridge). Genannt ist nur die Modbus-RTU-Adresse
+#      der RS485-Ausführung: Bereich 1 bis 247, Werkseinstellung 126.
+#    - Ein Lesezugriff muss am Anfang eines Werts beginnen: „Wenn ein Wert aus
+#      zwei Registern besteht, verursacht ein Lesebefehl, der im zweiten
+#      Register aufsetzt, einen Fehlercode.“ Deshalb gap_tolerance 0 (es wird
+#      nur gelesen, was in der Tabelle steht) und deshalb sind die 32-Bit-
+#      Statuswörter als EIN uint32-Wert eingetragen und nicht in zwei
+#      16-Bit-Bitfelder zerlegt.
+#    - Wie viele Register eine Abfrage höchstens haben darf, sagt die
+#      Unterlage nicht; max_block 100 ist die Vorgabe von modbridge.
+#    - Energiezähler: aus dem Bereich Offset 801–957 („Double“, 4 Register,
+#      Einheit Wh / varh / VAh, „Überlauf 1.0e+12“). Hier mit scale 0.001 in
+#      kWh / kvarh / kVAh umgerechnet. Dieselben Zähler gibt es noch einmal
+#      als „float“ ab Offset 2801; die sind NICHT eingetragen (geringere
+#      Auflösung, und die Einheitenspalte ist dort durcheinander, siehe unten).
+#    - Die Tabelle führt die Zähler nur je Tarif. „Gesamt“ (Tarif 1 + 2) ist
+#      hier ein berechneter Punkt; Tarif 2 ist in Home Assistant zunächst
+#      ausgeschaltet, wird aber mitgelesen.
+#    - Wirkenergie je Phase (nur Tarif 1) ist enthalten, aber in Home Assistant
+#      zunächst ausgeschaltet.
+#    - Gerätestatus (Offset 205), Bedeutung der Bits laut Tabelle A-5
+#      (Bitmaske auf den 32-Bit-Wert):
+#        0x01000000 kein Synchronisationsimpuls   0x02000000 Gerätekonfigurations-
+#        menü aktiv   0x04000000 Spannungsübersteuerung   0x08000000 Strom-
+#        übersteuerung   0x20000000 Update aktiv   0x40000000 Hardware-
+#        Schreibschutz aktiv   0x80000000 Modbus-Kommunikation schreibgeschützt
+#        0x00020000 maximale Impulsrate überschritten   0x00400000 SNTP nicht
+#        synchronisiert   0x00800000 wartet auf Benutzeraktion
+#        gespeichert (zu quittieren): 0x00000100 relevante Parameteränderung
+#        0x00000400 maximale Impulsrate überschritten   0x00000800 Neustart des
+#        Geräts   0x00001000 Energiezähler vom Benutzer zurückgesetzt
+#      Der Punkt liefert die Zahl; 0 = nichts gesetzt.
+#    - Status Digitalausgang (Offset 207) und Digitaleingang (Offset 209):
+#      Bitmaske 0x00000001 = Ausgang 0 / Eingang 0 (Tabelle A-4).
+#    - Vorzeichen der Wirk- und Blindleistung (Bezug/Abgabe) und des
+#      Leistungsfaktors: Die Tabelle sagt dazu nichts (Leistungsfaktor je
+#      Phase: Wertebereich „0 ... 1“).
+#    - THD / Oberschwingungen: gibt es in den Modbus-Tabellen des PAC2200 nicht.
+#    - Anschlussart (Offset 50001): Die Tabelle nennt nur 0 = 3P4W und
+#      4 = 1P2W.
+#    - Widersprüche / Auffälligkeiten der Unterlage (beide Sprachfassungen):
+#        · Offset 593 „Summe der Wirkarbeit - Bezug Tarif 1 + 2, aktuelle
+#          Periode“ steht mit Einheit varh (nicht eingetragen).
+#        · Float-Zähler ab 2801: Wirkarbeit Abgabe (2805, 2807) steht mit varh,
+#          Blindarbeit Bezug (2809, 2811) mit Wh usw. – die Einheitenspalte ist
+#          gegen die Namen verschoben (nicht eingetragen).
+#        · Statusparameter-Tabelle A-6: Offset 129 ist zweimal vergeben.
+#    - NICHT enthalten: Universalzähler (215, schreibbar), konfigurierbarer
+#      Energiezähler (231, Einheit „kWh, kvarh“ je nach Einstellung),
+#      Profilzähler (265–269), Lastgang-/Periodenwerte (501–597), Datum/Uhrzeit
+#      (799, schreibbar), Blind- und Scheinenergie je Phase, Tarif 2 je Phase,
+#      „Sekundärsumme“ der Wirkarbeit (MID-Register 961/965), die Float-Zähler
+#      ab 2801, die Mittelwerte und die Energiehistorie über Funktionscode
+#      0x14, Statusbits über 0x01/0x02 (Tabelle A-6), alle übrigen
+#      Einstellungen, Kommunikationsparameter (ab 62983), I&M-Daten mit
+#      Bestell- und Seriennummer (Offset 64001, nur als ganzer Block von
+#      27 Registern lesbar) und alle Kommandos (ab 60000).
+#    - Das Handbuch gilt für alle PAC2200-Ausführungen (5-A-Wandler und
+#      65 A direkt, mit/ohne MID). Für PAC2200 CLP gibt es ein eigenes Handbuch;
+#      dafür ist dieses Profil nicht geschrieben.
+#    - NUR LESEND.
+# ============================================================================
+profile:
+  id: siemens_pac2200
+  manufacturer: Siemens
+  model: SENTRON PAC2200
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- Spannungen L-N (Offset 1 …) ----------------------------------------
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: holding, address: 1, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 1, Voltage UL1-N
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: holding, address: 3, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 3
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: holding, address: 5, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 5
+
+    # --- Spannungen L-L (Offset 7 …) ----------------------------------------
+    - {id: spannung_l1_l2, name: Spannung L1-L2, name_en: Voltage L1-L2, register: holding, address: 7, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 7
+    - {id: spannung_l2_l3, name: Spannung L2-L3, name_en: Voltage L2-L3, register: holding, address: 9, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 9
+    - {id: spannung_l3_l1, name: Spannung L3-L1, name_en: Voltage L3-L1, register: holding, address: 11, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 11
+
+    # --- Ströme (Offset 13 …) -----------------------------------------------
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: holding, address: 13, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # Offset 13
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: holding, address: 15, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # Offset 15
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: holding, address: 17, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # Offset 17
+
+    # --- Leistungen je Phase (Offset 19 …) ----------------------------------
+    - {id: scheinleistung_l1, name: Scheinleistung L1, name_en: Apparent power L1, register: holding, address: 19, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # Offset 19
+    - {id: scheinleistung_l2, name: Scheinleistung L2, name_en: Apparent power L2, register: holding, address: 21, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # Offset 21
+    - {id: scheinleistung_l3, name: Scheinleistung L3, name_en: Apparent power L3, register: holding, address: 23, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # Offset 23
+    - {id: wirkleistung_l1, name: Wirkleistung L1, name_en: Active power L1, register: holding, address: 25, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # Offset 25
+    - {id: wirkleistung_l2, name: Wirkleistung L2, name_en: Active power L2, register: holding, address: 27, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # Offset 27
+    - {id: wirkleistung_l3, name: Wirkleistung L3, name_en: Active power L3, register: holding, address: 29, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # Offset 29
+    - {id: blindleistung_l1, name: Blindleistung L1, name_en: Reactive power L1, register: holding, address: 31, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # Offset 31
+    - {id: blindleistung_l2, name: Blindleistung L2, name_en: Reactive power L2, register: holding, address: 33, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # Offset 33
+    - {id: blindleistung_l3, name: Blindleistung L3, name_en: Reactive power L3, register: holding, address: 35, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # Offset 35
+
+    # --- Leistungsfaktor je Phase (Offset 37 …), Wertebereich 0 ... 1 --------
+    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, name_en: Power factor L1, register: holding, address: 37, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # Offset 37
+    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, name_en: Power factor L2, register: holding, address: 39, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # Offset 39
+    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, name_en: Power factor L3, register: holding, address: 41, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # Offset 41
+
+    # --- Frequenz, Mittel- und Summenwerte (Offset 55 …) ---------------------
+    - {id: frequenz, name: Frequenz, name_en: Frequency, register: holding, address: 55, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}  # Offset 55, 45 ... 65
+    - {id: spannung_ln_mittel, name: Spannung L-N Mittelwert, name_en: Average voltage L-N, register: holding, address: 57, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 57
+    - {id: spannung_ll_mittel, name: Spannung L-L Mittelwert, name_en: Average voltage L-L, register: holding, address: 59, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # Offset 59
+    - {id: strom_mittel, name: Strom Mittelwert, name_en: Average current, register: holding, address: 61, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # Offset 61
+    - {id: scheinleistung, name: Scheinleistung gesamt, name_en: Total apparent power, register: holding, address: 63, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # Offset 63
+    - {id: wirkleistung, name: Wirkleistung gesamt, name_en: Total active power, register: holding, address: 65, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}  # Offset 65
+    - {id: blindleistung, name: Blindleistung gesamt, name_en: Total reactive power, register: holding, address: 67, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # Offset 67
+    - {id: leistungsfaktor, name: Leistungsfaktor gesamt, name_en: Total power factor, register: holding, address: 69, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # Offset 69
+    - {id: neutralleiterstrom, name: Neutralleiterstrom, name_en: Neutral current, register: holding, address: 71, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # Offset 71
+
+    # --- Status (Offset 205 …), "Unsigned long" über 2 Register --------------
+    # Bedeutung der Bits: siehe Kopf (Tabellen A-4 und A-5)
+    - {id: geraetestatus, name: Gerätediagnose und Gerätestatus (Bitmaske), name_en: Device diagnostics and device status (bit mask), register: holding, address: 205, type: uint32, entity_category: diagnostic}  # Offset 205
+    - {id: status_digitalausgang, name: Status Digitalausgang (Bit 0 = Ausgang 0), name_en: Digital output status (bit 0 = output 0), register: holding, address: 207, type: uint32, entity_category: diagnostic, enabled_by_default: false}  # Offset 207
+    - {id: status_digitaleingang, name: Status Digitaleingang (Bit 0 = Eingang 0), name_en: Digital input status (bit 0 = input 0), register: holding, address: 209, type: uint32, entity_category: diagnostic, enabled_by_default: false}  # Offset 209
+    - {id: aktiver_tarif, name: Aktiver Tarif, name_en: Active tariff, register: holding, address: 211, type: uint32, options: {0: Tarif 1, 1: Tarif 2}, entity_category: diagnostic}  # Offset 211
+    - {id: zaehler_relevante_parameteraenderungen, name: Zähler relevanter Parameteränderungen, name_en: Relevant parameter changes counter, register: holding, address: 217, type: uint32, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # Offset 217
+    - {id: zaehler_parameteraenderungen, name: Zähler aller Parameteränderungen, name_en: Counter of all parameter changes, register: holding, address: 219, type: uint32, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # Offset 219
+
+    # --- Energiezähler je Tarif (Offset 801 …), "Double" über 4 Register -----
+    # Unterlage: Wh / varh / VAh, Überlauf bei 1.0e+12; hier mit scale 0.001 in kWh / kvarh / kVAh
+    - {id: energie_bezug_t1, name: Energie Bezug Tarif 1, name_en: Energy import tariff 1, register: holding, address: 801, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # Offset 801
+    - {id: energie_bezug_t2, name: Energie Bezug Tarif 2, name_en: Energy import tariff 2, register: holding, address: 805, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 805
+    - {id: energie_einspeisung_t1, name: Energie Einspeisung Tarif 1, name_en: Energy export tariff 1, register: holding, address: 809, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # Offset 809
+    - {id: energie_einspeisung_t2, name: Energie Einspeisung Tarif 2, name_en: Energy export tariff 2, register: holding, address: 813, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 813
+    - {id: blindenergie_bezug_t1, name: Blindenergie Bezug Tarif 1, name_en: Reactive energy import tariff 1, register: holding, address: 817, type: float64, scale: 0.001, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}  # Offset 817
+    - {id: blindenergie_bezug_t2, name: Blindenergie Bezug Tarif 2, name_en: Reactive energy import tariff 2, register: holding, address: 821, type: float64, scale: 0.001, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 821
+    - {id: blindenergie_einspeisung_t1, name: Blindenergie Einspeisung Tarif 1, name_en: Reactive energy export tariff 1, register: holding, address: 825, type: float64, scale: 0.001, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}  # Offset 825
+    - {id: blindenergie_einspeisung_t2, name: Blindenergie Einspeisung Tarif 2, name_en: Reactive energy export tariff 2, register: holding, address: 829, type: float64, scale: 0.001, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 829
+    - {id: scheinenergie_t1, name: Scheinenergie Tarif 1, name_en: Apparent energy tariff 1, register: holding, address: 833, type: float64, scale: 0.001, unit: kVAh, state_class: total_increasing, poll: slow, precision: 2}  # Offset 833
+    - {id: scheinenergie_t2, name: Scheinenergie Tarif 2, name_en: Apparent energy tariff 2, register: holding, address: 837, type: float64, scale: 0.001, unit: kVAh, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 837
+
+    # --- Wirkenergie je Phase, Tarif 1 (Offset 841 …) -----------------------
+    - {id: energie_bezug_l1_t1, name: Energie Bezug L1 Tarif 1, name_en: Energy import L1 tariff 1, register: holding, address: 841, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 841
+    - {id: energie_einspeisung_l1_t1, name: Energie Einspeisung L1 Tarif 1, name_en: Energy export L1 tariff 1, register: holding, address: 849, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 849
+    - {id: energie_bezug_l2_t1, name: Energie Bezug L2 Tarif 1, name_en: Energy import L2 tariff 1, register: holding, address: 881, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 881
+    - {id: energie_einspeisung_l2_t1, name: Energie Einspeisung L2 Tarif 1, name_en: Energy export L2 tariff 1, register: holding, address: 889, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 889
+    - {id: energie_bezug_l3_t1, name: Energie Bezug L3 Tarif 1, name_en: Energy import L3 tariff 1, register: holding, address: 921, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 921
+    - {id: energie_einspeisung_l3_t1, name: Energie Einspeisung L3 Tarif 1, name_en: Energy export L3 tariff 1, register: holding, address: 929, type: float64, scale: 0.001, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # Offset 929
+
+    # --- Einstellungen (Tabelle A-7, Offset 50001 …), nur lesend -------------
+    - {id: anschlussart, name: "Anschlussart (0 = 3P4W, 4 = 1P2W)", name_en: "Connection type (0 = 3P4W, 4 = 1P2W)", register: holding, address: 50001, type: uint32, poll: slow, entity_category: diagnostic}  # Offset 50001
+    - {id: primaerstrom, name: Primärstrom Wandler, name_en: Primary current, register: holding, address: 50011, type: uint32, unit: A, poll: slow, entity_category: diagnostic}  # Offset 50011
+    - {id: sekundaerstrom, name: Sekundärstrom Wandler, name_en: Secondary current, register: holding, address: 50013, type: uint32, unit: A, poll: slow, entity_category: diagnostic}  # Offset 50013
+    - {id: lastprofil_messperiode, name: Lastprofil Messperiode, name_en: Load profile demand period, register: holding, address: 50021, type: uint32, unit: min, poll: slow, entity_category: diagnostic}  # Offset 50021
+
+  # Summe aus Tarif 1 und Tarif 2 – die Tabelle führt die Zähler nur je Tarif
+  calculated:
+    - {id: energie_bezug, name: Energie Bezug gesamt (Tarif 1 + 2), name_en: Total energy import (tariff 1 + 2), formula: energie_bezug_t1 + energie_bezug_t2, unit: kWh, device_class: energy, state_class: total_increasing, precision: 2}
+    - {id: energie_einspeisung, name: Energie Einspeisung gesamt (Tarif 1 + 2), name_en: Total energy export (tariff 1 + 2), formula: energie_einspeisung_t1 + energie_einspeisung_t2, unit: kWh, device_class: energy, state_class: total_increasing, precision: 2}

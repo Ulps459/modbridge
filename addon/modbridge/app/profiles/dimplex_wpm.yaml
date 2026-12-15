@@ -1,0 +1,350 @@
+# ============================================================================
+#  Dimplex Wärmepumpe mit Wärmepumpenmanager WPM (Software L/M) über die
+#  NWPM-Touch-Erweiterung, Modbus TCP – NUR LESEND
+#
+#  Quelle: Glen Dimplex Deutschland, „Dimplex Wiki“ (dimplex.atlassian.net,
+#          Bereich DW), Seite „Modbus TCP Anbindung“ (Stand 18.09.2025)
+#          https://dimplex.atlassian.net/wiki/spaces/DW/pages/3303571457
+#          mit den Unterseiten der „Modbus TCP - Datenpunktliste“
+#          (Seitennummer in Klammern, Adresse wie oben mit /pages/<Nummer>):
+#            Betriebsdaten (3303571917, 11.07.2024)
+#            Systemstatus (3303833601, 18.09.2025)
+#            Statusmeldungen (3340960438, 11.07.2024)
+#            Sperrmeldungen (3341091050, 11.07.2024)
+#            Störmeldungen (3340960678, 23.10.2026)
+#            Sensorfehler (3341091290, 09.07.2026)
+#            Betriebsmodus (3303572150, 11.07.2024)
+#            Laufzeiten (3341451265, 11.07.2024)
+#            Wärme- und Energiemengen (3341124281, 28.01.2025)
+#            Eingänge (3342204929, 17.10.2024)
+#            Ausgänge (3342205162, 11.07.2024)
+#            Einstellungen 1. Heiz-/Kühlkreis (3341090817, 30.10.2026)
+#            Einstellungen Warmwasser (3303833834, 19.09.2025)
+#            Einstellungen Schwimmbad (3340959745, 19.09.2025)
+#          und „Modbus TCP - Energiemanagementsysteme / Anbindung“
+#          (3399811073, 23.10.2026) für Leistungen und Softwarestand.
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Anzeige des
+#  Wärmepumpenmanagers vergleichen.
+#
+#    - Softwarestand: Eingetragen sind die Adressen der Spalte „WPM-Software
+#      L/M“ bzw. „J/L/M“. Das Wiki: „Die nachfolgende Beschreibung bezieht
+#      sich immer auf die aktuellste Firmware. Zu vorherigen Versionen kann
+#      diese abweichen.“ Die NWPM-Touch-Erweiterung ist laut Wiki „Einsetzbar
+#      ab WPM Software M3.3“. Ältere Software hat andere Adressen:
+#      Status-/Sperr-/Störmeldung liegen bei Software J auf 43/59/42 und bei
+#      Software H auf 14/94/13 (hier: 103/104/105), und die Werte bedeuten
+#      dort etwas anderes. Für J und H ist dieses Profil nicht gedacht.
+#      Den Softwarestand zeigen die Punkte software_version/-nummer/-index
+#      (Beispiel des Wikis: 13 / 3 / 16 = M3.16).
+#    - Modbus TCP muss in der lokalen Weboberfläche der NWPM Touch
+#      freigegeben werden (Einstellungen → Gateway Zugang → Netzwerkdienste,
+#      danach Neustart).
+#    - Port laut Wiki: „Modbus TCP Port 502“.
+#    - Unit-ID: steht auf der aktuellen Seite NICHT. Nur die archivierte
+#      Seite der alten NWPM-Erweiterung nennt „Slave ID 1“. Eingetragen ist 1
+#      – antwortet das Gerät nicht, im Scanner von modbridge nachsehen.
+#    - Registerart: Das Wiki führt unter „Unterstützte Funktionscodes“ nur
+#      „01 Read Coils“ (Digital) und „03 Read Holding Register“ (Analog) als
+#      Lesezugriffe. Die Tabellen nennen je Punkt „Register“ oder „Coil“.
+#      Danach sind hier alle „Register“ als Holding-Register und alle „Coil“
+#      als Coils eingetragen.
+#    - Adressen: Spalte „Register“ unverändert eingetragen (address_base 0).
+#      Das Wiki sagt nicht, ob ab 0 oder ab 1 gezählt wird: stimmt die
+#      Außentemperatur (Register 1) nicht, im eigenen Profil
+#      `address_base: 1` setzen.
+#    - Bytereihenfolge: Das Wiki sagt dazu nichts. Alle Punkte belegen genau
+#      ein Register (int16/uint16); eingetragen ist die Reihenfolge der
+#      Modbus-Spezifikation (High-Byte zuerst).
+#    - Skalierung: Temperaturen der Betriebsdaten stehen mit der Einheit
+#      „0.1 °C“ in der Tabelle → scale 0.1. Raumfeuchte: „0.1 r.F.“ → hier
+#      als % mit scale 0.1. Einstellwerte in „°C“ bzw. „K“ ohne Faktor →
+#      scale 1.
+#    - Parallelverschiebung (5036): Das Wiki listet die Zuordnung Rohwert
+#      0…38 = −19…+19; hier als offset −19 eingetragen.
+#    - Wärmemengen und Umweltenergie bestehen aus je 3 Registern. Das Wiki:
+#      „Wärmemenge Heizen = (Wärmemenge Heizen 9-12 * 100000000) +
+#      (Wärmemenge Heizen 5-8 * 10000) + Wärmemenge Heizen 1-4“. Die Summen
+#      stehen unten als berechnete Punkte; die Teilregister sind in Home
+#      Assistant ausgeschaltet. Für die Umweltenergie nennt das Wiki die
+#      Formel nicht ausdrücklich („Entsprechend dieser Beschreibung“ steht
+#      nur für Warmwasser und Schwimmbad); die Register heißen aber ebenso
+#      „1-4“, „5-8“, „9-12“ und sind hier gleich zusammengesetzt.
+#      Wärmemengen gibt es laut Wiki nur mit integriertem oder externem
+#      Wärmemengenzähler; die Werte sind „nicht für Energieabrechnungen
+#      geeignet“.
+#    - Leistungen (5168, 5170): laut Wiki „ab Softwarestand M 3.5“, Einheit
+#      „W/10“ und „der Wert wird durch den Faktor 10 zur Verfügung gestellt“.
+#      Hier so gelesen: Rohwert × 10 = Watt. Zeigt der Punkt das Hundertfache
+#      oder ein Hundertstel, im eigenen Profil `scale` anpassen.
+#    - Melderegister 103–106: nur die Werte, die das Wiki für L/M-Software
+#      nennt, sind benannt. Die Tabellen haben Lücken (leere Zeilen).
+#      Statusmeldung 30 heißt „Sperre“ – dann steht der Grund in der
+#      Sperrmeldung; Sperrmeldung 35 heißt „Störung“ – dann steht der Grund
+#      in der Störmeldung; Störmeldung 15 heißt „Sensorik“ – dann steht der
+#      Fühler im Sensorfehler. Das Ausrufezeichen, das das Wiki den
+#      Störtexten voranstellt, ist weggelassen.
+#    - Ausgänge (Coils 41–71): Die Tabelle des Wikis ist mit „WPM-Software
+#      J/L“ überschrieben, M ist dort nicht genannt.
+#    - Zusatzumwälzpumpe Laufzeit (71): laut Wiki „ab L12“.
+#    - Wärmequelleneintritt (6): laut Wiki „nur bei Wärmepumpen mit
+#      elektronischem Expansionsventil vorhanden“.
+#    - gap_tolerance 0: es werden nur dokumentierte Register gelesen.
+#    - Widersprüche im Wiki:
+#        · „Kollektorfühler (R23)“ steht in den Betriebsdaten auf Register 10
+#          – dort liegt auch „Temperatur 3.Heizkreis (R13)“. Der
+#          Kollektorfühler ist deshalb nicht enthalten.
+#        · Systemstatus nennt für Störmeldungen den Bereich 1–31 und für
+#          Sensorfehler 1–27; die Wertelisten reichen bis 51 bzw. 52.
+#        · Statusmeldung: Wert 0 und Wert 1 heißen beide „Aus“;
+#          Störmeldung: Wert 16 und Wert 21 heißen beide „Niederdruck Sole“.
+#
+#  Alle Punkte sind nur lesbar. Betriebsmodus und Einstellwerte sind im Wiki
+#  „R/W“, hier aber bewusst nur lesend eingetragen.
+#
+#  Nicht enthalten:
+#    - Raumtemperatur 2 (12), Raumfeuchte 2 (14), Passiv-Kühlen (19, 20, 21),
+#      Solarspeicher (23), Lüftung (120–127, 5034; nur mit Lüftungsgerät
+#      ZL … V(F)).
+#    - Anzahl Partystunden (5016), Urlaubstage (5017).
+#    - Weitere Ausgänge: Primärpumpe/Ventilator (43), Mischer (47, 48, 52,
+#      53), Zusatzumwälzpumpe (49), Heizungspumpen M15/M14/M20 (51, 59, 61),
+#      Schwimmbadpumpe (56), Kühlpumpe (60), Umschaltung Raumthermostate (66),
+#      Primärpumpe Kühlen (68), Solarpumpe (71).
+#    - 1. Heizkreis: Hysterese (47), Solltemperatur dyn. Kühlung (5043, 5134).
+#    - 2./3. Heizkreis Einstellungen (5084–5089, 93): dafür muss vorher das
+#      Auswahlregister 5082 geschrieben werden.
+#    - Warmwasser Solltemperatur Minimal/Maximal (5145, 5048), Schwimmbad
+#      Hysterese (5049), 2. Wärmeerzeuger (48, 5020, 5021), alle Zeitprogramme.
+#    - Stör- und Sperrspeicher (81–86, 92): braucht Schreiben auf das
+#      Auswahlregister 81.
+#    - Reine Schreib-/Steuerregister: Smart Grid (5167), PV-Überschuss (5182),
+#      Heartbeat (5063/5064), Außentemperatur BMS (112), Raumtemperaturregelung,
+#      Sperre Extern, Zeitabgleich.
+# ============================================================================
+profile:
+  id: dimplex_wpm
+  manufacturer: Dimplex
+  model: Wärmepumpe mit Wärmepumpenmanager WPM (Software L/M, NWPM Touch)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- Betriebsdaten (Seite „Modbus TCP - Betriebsdaten“) --------------------
+    - {id: aussentemperatur, name: Außentemperatur (R1), name_en: Outdoor temperature (R1), register: holding, address: 1, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: ruecklauf, name: Temperatur Rücklauf (R2), name_en: Return temperature (R2), register: holding, address: 2, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: warmwasser, name: Temperatur Warmwasser (R3), name_en: Hot water temperature (R3), register: holding, address: 3, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: vorlauf, name: Temperatur Vorlauf (R9), name_en: Flow temperature (R9), register: holding, address: 5, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: waermequelle_eintritt, name: Temperatur Wärmequelleneintritt (R24), name_en: Heat source inlet temperature (R24), register: holding, address: 6, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: waermequelle_austritt, name: Temperatur Wärmequellenaustritt (R6), name_en: Heat source outlet temperature (R6), register: holding, address: 7, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk2_temperatur, name: Temperatur 2. Heizkreis (R5), name_en: Heating circuit 2 temperature (R5), register: holding, address: 9, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: hk3_temperatur, name: Temperatur 3. Heizkreis (R13), name_en: Heating circuit 3 temperature (R13), register: holding, address: 10, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: raumtemperatur_1, name: Raumtemperatur 1 / RT-RTH Econ, name_en: Room temperature 1 / RT-RTH Econ, register: holding, address: 11, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: raumfeuchte_1, name: Raumfeuchte 1 / RT-RTH Econ, name_en: Room humidity 1 / RT-RTH Econ, register: holding, address: 13, type: int16, scale: 0.1, unit: "%", device_class: humidity, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: ruecklauf_soll, name: Temperatur Rücklaufsoll, name_en: Return set temperature, register: holding, address: 53, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk2_soll, name: Solltemperatur 2. Heizkreis, name_en: Heating circuit 2 set temperature, register: holding, address: 54, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: hk3_soll, name: Solltemperatur 3. Heizkreis, name_en: Heating circuit 3 set temperature, register: holding, address: 55, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: warmwasser_soll, name: Temperatur Warmwassersoll, name_en: Hot water set temperature, register: holding, address: 58, type: int16, scale: 0.1, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+
+    # --- Softwarestand (Seite „Energiemanagementsysteme / Anbindung“) ---------
+    - {id: software_version, name: Software Version (Buchstabe), name_en: Software version (letter), register: holding, address: 65, type: uint16, poll: slow, entity_category: diagnostic, options: {0: "--", 1: A, 2: B, 3: C, 4: D, 5: E, 6: F, 7: G, 8: H, 9: I, 10: J, 11: K, 12: L, 13: M, 14: "N", 15: O, 16: P, 17: Q, 18: R, 19: S, 20: T, 21: U, 22: V, 23: W, 24: X, 25: "Y", 26: Z}}
+    - {id: software_nummer, name: Software Nummer, name_en: Software number, register: holding, address: 66, type: uint16, poll: slow, entity_category: diagnostic}
+    - {id: software_index, name: Software Index, name_en: Software index, register: holding, address: 67, type: uint16, poll: slow, entity_category: diagnostic}
+
+    # --- Laufzeiten (Seite „Modbus TCP - Laufzeiten“) --------------------------
+    - {id: laufzeit_zusatzumwaelzpumpe, name: Laufzeit Zusatzumwälzpumpe (M16), name_en: Operating hours auxiliary circulation pump (M16), register: holding, address: 71, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: laufzeit_verdichter_1, name: Laufzeit Verdichter 1, name_en: Operating hours compressor 1, register: holding, address: 72, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic}
+    - {id: laufzeit_verdichter_2, name: Laufzeit Verdichter 2, name_en: Operating hours compressor 2, register: holding, address: 73, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: laufzeit_primaerpumpe, name: Laufzeit Primärpumpe / Ventilator (M11), name_en: Operating hours primary pump / fan (M11), register: holding, address: 74, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic}
+    - {id: laufzeit_zweiter_waermeerzeuger, name: Laufzeit 2. Wärmeerzeuger (E10), name_en: Operating hours 2nd heat generator (E10), register: holding, address: 75, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic}
+    - {id: laufzeit_heizungspumpe, name: Laufzeit Heizungspumpe (M13), name_en: Operating hours heating pump (M13), register: holding, address: 76, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic}
+    - {id: laufzeit_warmwasserpumpe, name: Laufzeit Warmwasserpumpe (M18), name_en: Operating hours hot water pump (M18), register: holding, address: 77, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic}
+    - {id: laufzeit_flanschheizung, name: Laufzeit Flanschheizung (E9), name_en: Operating hours flange heater (E9), register: holding, address: 78, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic}
+    - {id: laufzeit_schwimmbadpumpe, name: Laufzeit Schwimmbadpumpe (M19), name_en: Operating hours pool pump (M19), register: holding, address: 79, type: uint16, unit: h, device_class: duration, state_class: total_increasing, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+
+    # --- Systemstatus (Seiten „Systemstatus“, „Statusmeldungen“,
+    #     „Sperrmeldungen“, „Störmeldungen“, „Sensorfehler“; Spalte L/M) --------
+    - id: statusmeldung
+      name: Statusmeldung
+      name_en: Status message
+      register: holding
+      address: 103
+      type: uint16
+      entity_category: diagnostic
+      options: {0: Aus, 1: Aus, 2: Heizen, 3: Schwimmbad, 4: Warmwasser, 5: Kühlen, 10: Abtauen, 11: Durchflussüberwachung, 24: Verzögerung Betriebsmodusumschaltung, 30: Sperre}
+    - id: sperrmeldung
+      name: Sperrmeldung
+      name_en: Lock message
+      register: holding
+      address: 104
+      type: uint16
+      entity_category: diagnostic
+      options:
+        2: Volumenstrom
+        5: Funktionskontrolle
+        6: Einsatzgrenze HT
+        7: Systemkontrolle
+        8: Verzögerung Umschaltung Kühlen
+        9: Pumpenvorlauf
+        10: Mindeststandzeit
+        11: Netzbelastung
+        12: Schaltspielsperre
+        13: Warmwasser Nacherwärmung
+        14: Regenerativ
+        15: EVU-Sperre
+        16: Sanftanlasser
+        17: Durchfluss
+        18: Einsatzgrenze Wärmepumpe
+        19: Hochdruck
+        20: Niederdruck
+        21: Einsatzgrenze Wärmequelle
+        23: System Grenze
+        24: Last Primärkreis
+        25: Sperre Extern
+        29: Inverter
+        31: Aufwärmen
+        33: EvD Initialisierung
+        34: 2.Wärmeerzeuger freigegeben
+        35: Störung
+    - id: stoermeldung
+      name: Störmeldung
+      name_en: Fault message
+      register: holding
+      address: 105
+      type: uint16
+      entity_category: diagnostic
+      options:
+        0: kein Fehler
+        1: Fehler N17.1
+        2: Fehler N17.2
+        3: Fehler N17.3
+        4: Fehler N17.4
+        5: Fehler N17
+        6: Elektronisches Ex.Ventil
+        7: Raumregler RTM Econ
+        8: Fehler ODU
+        9: Durchfluss Frostschutz
+        10: Erweiterung WPIO
+        12: Inverter
+        13: Erweiterung WQIF
+        14: Nasslauf
+        15: Sensorik
+        16: Niederdruck Sole
+        19: Primärkreis
+        20: Abtauen
+        21: Niederdruck Sole
+        22: Warmwasser
+        23: Last Verdichter
+        24: Codierung
+        25: Niederdruck
+        26: Frostschutz
+        28: Hochdruck
+        29: Temperatur Differenz
+        30: Heisgasthermostat
+        31: Durchfluss
+        32: Aufwärmen
+        50: Propan Alarm
+        51: Propan Sensor Fehler
+    - id: sensorfehler
+      name: Sensorfehler
+      name_en: Sensor error
+      register: holding
+      address: 106
+      type: uint16
+      entity_category: diagnostic
+      options:
+        1: Außenfühler (R1)
+        2: Rücklauffühler (R2)
+        3: Warmwasserfühler (R3)
+        4: Codierung (R7)
+        5: Vorlauffühler (R9)
+        6: 2.Heizkreisfühler (R5)
+        7: 3.Heizkreisfühler (R13)
+        8: Regenerativfühler (R13)
+        9: Raumfühler 1
+        10: Raumfühler 2
+        11: Fühler Wärmequellenaustritt (R6)
+        12: Fühler Wärmequelleneintritt (R24)
+        14: Kollektorfühler (R23)
+        15: Niederdrucksensor (R25)
+        16: Hochdrucksensor (R26)
+        17: Raumfeuchte 1
+        18: Raumfeuchte 2
+        19: Fühler Frostschutz-Kälte
+        20: Heißgas
+        21: Rücklauffühler (R2.1)
+        22: Schwimmbadfühler (R20)
+        23: Vorlauffühler Kühlen Passiv (R11)
+        24: Rücklauffühler Kühlen Passiv (R4)
+        26: Fühler Solarspeicher (R22)
+        28: Anforderungsfühler Heizen (R2.2)
+        29: RTM Econ
+        30: Anforderungsfühler Kühlen (R39)
+        37: Öltemperaturfühler Verdichter 1
+        39: Öltemperaturfühler Verdichter 2
+        41: Heißgasfühler Verdichter 1
+        43: Heißgasfühler Verdichter 2
+        45: Verdampfer Lufteintrittsfühler
+        48: Durchflusssensor Sekundärkreis
+        49: Drucksensor Sekundärkreis
+        50: Durchflusssensor Primärkreis
+        51: Drucksensor Primärkreis
+        52: Sauggasfühler
+
+    # --- Betriebsmodus (Seite „Modbus TCP - Betriebsmodus“) -------------------
+    - {id: betriebsmodus, name: Betriebsmodus, name_en: Operating mode, register: holding, address: 5015, type: uint16, entity_category: diagnostic, options: {0: Sommer, 1: Winter, 2: Urlaub, 3: Party, 4: 2.Wärmeerzeuger, 5: Kühlen}}
+
+    # --- Einstellungen 1. Heiz-/Kühlkreis, Warmwasser, Schwimmbad (nur lesend) -
+    - {id: hk1_raumtemperatur_soll, name: 1. Heizkreis Raumtemperatur (Einstellwert), name_en: Heating circuit 1 room temperature (setting), register: holding, address: 46, type: uint16, scale: 0.1, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: hk1_parallelverschiebung, name: 1. Heizkreis Parallelverschiebung, name_en: Heating circuit 1 parallel shift, register: holding, address: 5036, type: uint16, offset: -19, poll: slow, entity_category: diagnostic}
+    - {id: hk1_festwertsolltemperatur, name: 1. Heizkreis Festwertsolltemperatur, name_en: Heating circuit 1 fixed set temperature, register: holding, address: 5037, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic}
+    - {id: hk1_heizkurvenendpunkt, name: 1. Heizkreis Heizkurvenendpunkt, name_en: Heating circuit 1 heating curve end point, register: holding, address: 5038, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic}
+    - {id: warmwasser_hysterese, name: Warmwasser Hysterese, name_en: Hot water hysteresis, register: holding, address: 5045, type: uint16, unit: K, poll: slow, entity_category: diagnostic}
+    - {id: warmwasser_solltemperatur, name: Warmwasser Solltemperatur (Einstellwert), name_en: Hot water set temperature (setting), register: holding, address: 5047, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic}
+    - {id: schwimmbad_solltemperatur, name: Schwimmbad Solltemperatur (Einstellwert), name_en: Pool set temperature (setting), register: holding, address: 5051, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+
+    # --- Wärme- und Energiemengen (Seite „Wärme- und Energiemengen“) ----------
+    #     Je 3 Teilregister; die Summen stehen unter `calculated`.
+    - {id: waermemenge_heizen_1_4, name: Wärmemenge Heizen 1-4, name_en: Heat quantity heating 1-4, register: holding, address: 5096, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_heizen_5_8, name: Wärmemenge Heizen 5-8, name_en: Heat quantity heating 5-8, register: holding, address: 5097, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_heizen_9_12, name: Wärmemenge Heizen 9-12, name_en: Heat quantity heating 9-12, register: holding, address: 5098, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_warmwasser_1_4, name: Wärmemenge Warmwasser 1-4, name_en: Heat quantity hot water 1-4, register: holding, address: 5099, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_warmwasser_5_8, name: Wärmemenge Warmwasser 5-8, name_en: Heat quantity hot water 5-8, register: holding, address: 5100, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_warmwasser_9_12, name: Wärmemenge Warmwasser 9-12, name_en: Heat quantity hot water 9-12, register: holding, address: 5101, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_schwimmbad_1_4, name: Wärmemenge Schwimmbad 1-4, name_en: Heat quantity pool 1-4, register: holding, address: 5102, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_schwimmbad_5_8, name: Wärmemenge Schwimmbad 5-8, name_en: Heat quantity pool 5-8, register: holding, address: 5103, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: waermemenge_schwimmbad_9_12, name: Wärmemenge Schwimmbad 9-12, name_en: Heat quantity pool 9-12, register: holding, address: 5104, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: umweltenergie_1_4, name: Umweltenergie 1-4, name_en: Environmental energy 1-4, register: holding, address: 5127, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: umweltenergie_5_8, name: Umweltenergie 5-8, name_en: Environmental energy 5-8, register: holding, address: 5128, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: umweltenergie_9_12, name: Umweltenergie 9-12, name_en: Environmental energy 9-12, register: holding, address: 5129, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+
+    # --- Leistungen, ab Software M 3.5 (Seite „Energiemanagementsysteme“) -----
+    - {id: waermeleistung, name: Aktuelle Wärmeleistung, name_en: Current heating power, register: holding, address: 5168, type: int16, scale: 10, unit: W, device_class: power, state_class: measurement, precision: 0}
+    - {id: elektrische_leistung, name: Aktuelle elektrische Leistungsaufnahme, name_en: Current electrical power consumption, register: holding, address: 5170, type: int16, scale: 10, unit: W, device_class: power, state_class: measurement, precision: 0}
+
+    # --- Eingänge (Coils, Seite „Modbus TCP - Eingänge“) -----------------------
+    - {id: smart_grid_1, name: Eingang SmartGrid 1, name_en: Input SmartGrid 1, register: coil, address: 3, type: bool, entity_category: diagnostic}
+    - {id: smart_grid_2, name: Eingang SmartGrid 2, name_en: Input SmartGrid 2, register: coil, address: 4, type: bool, entity_category: diagnostic}
+    - {id: evu_sperre, name: Eingang EVU-Sperre, name_en: Input utility lock, register: coil, address: 5, type: bool, entity_category: diagnostic}
+    - {id: sperre_extern, name: Eingang Sperre Extern, name_en: Input external lock, register: coil, address: 6, type: bool, entity_category: diagnostic}
+
+    # --- Ausgänge (Coils, Seite „Modbus TCP - Ausgänge“, Spalte J/L) -----------
+    - {id: verdichter_1, name: Verdichter 1, name_en: Compressor 1, register: coil, address: 41, type: bool, device_class: running, entity_category: diagnostic}
+    - {id: verdichter_2, name: Verdichter 2, name_en: Compressor 2, register: coil, address: 42, type: bool, device_class: running, entity_category: diagnostic, enabled_by_default: false}
+    - {id: zweiter_waermeerzeuger, name: 2. Wärmeerzeuger (E10), name_en: 2nd heat generator (E10), register: coil, address: 44, type: bool, device_class: running, entity_category: diagnostic}
+    - {id: heizungspumpe, name: Heizungspumpe (M13), name_en: Heating pump (M13), register: coil, address: 45, type: bool, device_class: running, entity_category: diagnostic}
+    - {id: warmwasserpumpe, name: Warmwasserpumpe (M18), name_en: Hot water pump (M18), register: coil, address: 46, type: bool, device_class: running, entity_category: diagnostic}
+    - {id: flanschheizung, name: Flanschheizung (E9), name_en: Flange heater (E9), register: coil, address: 50, type: bool, device_class: running, entity_category: diagnostic}
+    - {id: sammelstoermeldung, name: Sammelstörmeldung (H5), name_en: Collective fault message (H5), register: coil, address: 57, type: bool, device_class: problem, entity_category: diagnostic}
+
+  calculated:
+    - {id: waermemenge_heizen, name: Wärmemenge Heizen, name_en: Heat quantity heating, formula: waermemenge_heizen_9_12 * 100000000 + waermemenge_heizen_5_8 * 10000 + waermemenge_heizen_1_4, unit: kWh, device_class: energy, state_class: total_increasing, precision: 0}
+    - {id: waermemenge_warmwasser, name: Wärmemenge Warmwasser, name_en: Heat quantity hot water, formula: waermemenge_warmwasser_9_12 * 100000000 + waermemenge_warmwasser_5_8 * 10000 + waermemenge_warmwasser_1_4, unit: kWh, device_class: energy, state_class: total_increasing, precision: 0}
+    - {id: waermemenge_schwimmbad, name: Wärmemenge Schwimmbad, name_en: Heat quantity pool, formula: waermemenge_schwimmbad_9_12 * 100000000 + waermemenge_schwimmbad_5_8 * 10000 + waermemenge_schwimmbad_1_4, unit: kWh, device_class: energy, state_class: total_increasing, precision: 0, enabled_by_default: false}
+    - {id: umweltenergie, name: Umweltenergie, name_en: Environmental energy, formula: umweltenergie_9_12 * 100000000 + umweltenergie_5_8 * 10000 + umweltenergie_1_4, unit: kWh, device_class: energy, state_class: total_increasing, precision: 0}
