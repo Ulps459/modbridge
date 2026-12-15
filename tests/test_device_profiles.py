@@ -739,13 +739,92 @@ def test_eastron_sdm630_uses_the_protocol_addresses_of_the_document():
         assert all(block.count <= 80 and block.count % 2 == 0 for block in blocks)
 
 
-@pytest.mark.parametrize("pid", ["idm_navigator", "eastron_sdm630"])
+def test_siemens_pac2200_is_read_only_with_offsets_from_the_manual():
+    # Siemens "7KM PAC2200 Gerätehandbuch" 12/2022, table A-3: offset = protocol address,
+    # Float = 2 registers, energy counters as Double = 4 registers in Wh
+    p = _load("siemens_pac2200")
+    _read_only_with_english_names(p)
+    assert all(pt.register_type.value == "holding" for pt in p.points)
+    by_id = {pt.id: pt for pt in p.points}
+    assert (_addr(p, "spannung_l1"), _addr(p, "strom_l1"), _addr(p, "wirkleistung_l1")) == (
+        1,
+        13,
+        25,
+    )
+    assert (_addr(p, "frequenz"), _addr(p, "wirkleistung"), _addr(p, "geraetestatus")) == (
+        55,
+        65,
+        205,
+    )
+    counter = by_id["energie_bezug_t1"]
+    assert (counter.address, counter.type.value, counter.scale) == (801, "float64", 0.001)
+    assert counter.register_count == 4 and counter.unit == "kWh"
+    assert _addr(p, "anschlussart") == 50001
+    # the table lists the counters per tariff only: the totals are calculated
+    assert {c.id for c in p.calculated} == {"energie_bezug", "energie_einspeisung"}
+    # "a read command applied in the second register will generate an error code"
+    starts = {pt.address for pt in p.points}
+    for blocks in plan_reads(p).values():
+        assert all(block.start in starts for block in blocks)
+
+
+def test_dimplex_wpm_is_read_only_with_data_points_from_the_wiki():
+    # Dimplex wiki "Modbus TCP - Datenpunktliste", WPM software L/M: "Register" are
+    # holding registers, "Coil" are coils; temperatures in 0.1 °C
+    p = _load("dimplex_wpm")
+    _read_only_with_english_names(p)
+    by_id = {pt.id: pt for pt in p.points}
+    assert {pt.register_type.value for pt in p.points} == {"holding", "coil"}
+    assert (_addr(p, "aussentemperatur"), _addr(p, "ruecklauf_soll")) == (1, 53)
+    assert (_addr(p, "warmwasser_soll"), _addr(p, "laufzeit_verdichter_1")) == (58, 72)
+    assert (_addr(p, "statusmeldung"), _addr(p, "betriebsmodus")) == (103, 5015)
+    assert (by_id["aussentemperatur"].type.value, by_id["aussentemperatur"].scale) == (
+        "int16",
+        0.1,
+    )
+    assert by_id["verdichter_1"].register_type.value == "coil" and _addr(p, "verdichter_1") == 41
+    assert by_id["statusmeldung"].options and by_id["betriebsmodus"].options
+    # heat quantities come in three registers of four digits each
+    assert _addr(p, "waermemenge_heizen_1_4") == 5096
+    heating = next(c for c in p.calculated if c.id == "waermemenge_heizen")
+    assert "waermemenge_heizen_9_12 * 100000000" in heating.formula
+    assert "waermemenge_heizen_5_8 * 10000" in heating.formula
+
+
+def test_oekofen_pelletronic_is_read_only_with_registers_of_home_automation():
+    # ÖkoFEN "HomeAutomation Interface V2.08": one register per value, temperatures in
+    # 1/10 °C; register 1 tells which of the four register maps the panel is set to
+    p = _load("oekofen_pelletronic")
+    _read_only_with_english_names(p)
+    assert all(pt.register_type.value == "holding" for pt in p.points)
+    assert all(pt.register_count == 1 for pt in p.points)
+    by_id = {pt.id: pt for pt in p.points}
+    assert _addr(p, "modbus_version") == 1 and by_id["modbus_version"].options[2]
+    assert (_addr(p, "aussentemperatur"), _addr(p, "hk1_vorlauf"), _addr(p, "hk1_pumpe")) == (
+        2,
+        22,
+        23,
+    )
+    assert (_addr(p, "ww1_soll"), _addr(p, "puffer1_oben")) == (54, 72)
+    assert (_addr(p, "kessel_temperatur"), _addr(p, "kessel_status")) == (102, 105)
+    assert (by_id["hk1_vorlauf"].type.value, by_id["hk1_vorlauf"].scale) == ("int16", 0.1)
+    assert set(by_id["kessel_status"].options) == set(range(13))
+    # the windows of the second heating circuit block, solar and eco are not read
+    addresses = {pt.address for pt in p.points}
+    assert not addresses & (set(range(30, 46)) | set(range(75, 98)) | set(range(110, 120)))
+
+
+@pytest.mark.parametrize(
+    "pid",
+    ["idm_navigator", "eastron_sdm630", "siemens_pac2200", "dimplex_wpm", "oekofen_pelletronic"],
+)
 def test_new_profiles_have_no_overlapping_points(pid):
     """Two points on the same register would be a copy mistake from the document."""
     p = _load(pid)
     used: dict[tuple[str, int], str] = {}
     for pt in p.points:
-        for reg in range(pt.address, pt.address + pt.register_count):
+        size = 1 if pt.register_type.is_bit else pt.register_count
+        for reg in range(pt.address, pt.address + size):
             key = (pt.register_type.value, reg)
             assert key not in used, (pt.id, used.get(key), reg)
             used[key] = pt.id
