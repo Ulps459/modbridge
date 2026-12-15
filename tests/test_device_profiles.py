@@ -686,3 +686,66 @@ def test_huawei_sun2000_is_read_only_with_addresses_from_the_document():
     for blocks in plan_reads(p).values():
         for block in blocks:
             assert set(range(block.start, block.start + block.count)) <= documented
+
+
+# --- profiles written from manufacturer documents, not checked on a device --------
+
+
+def _read_only_with_english_names(p):
+    assert p.defaults.gap_tolerance == 0  # only documented registers are read
+    assert all(pt.access == "r" and pt.write is None for pt in p.points)
+    assert all(pt.name_en for pt in p.points)
+    assert not p.todo_points
+
+
+def test_idm_navigator_is_read_only_with_addresses_from_the_document():
+    # iDM "Modbus TCP Navigatorregelung 2.0" 812170 Rev. 0: floats with the low register
+    # first; RO values are input registers, RW values holding registers
+    p = _load("idm_navigator")
+    _read_only_with_english_names(p)
+    assert (p.defaults.byte_order, p.defaults.word_order) == ("big", "little")
+    by_id = {pt.id: pt for pt in p.points}
+    assert (_addr(p, "aussentemperatur"), _addr(p, "waermespeicher_temperatur")) == (1000, 1008)
+    assert (_addr(p, "wp_vorlauf"), _addr(p, "waermemenge_heizen")) == (1050, 1750)
+    assert by_id["aussentemperatur"].register_type.value == "input"
+    assert by_id["aussentemperatur"].type.value == "float32"
+    assert by_id["hk_a_betriebsart"].register_type.value == "holding"
+    assert (_addr(p, "hk_a_betriebsart"), _addr(p, "betriebsart_system")) == (1393, 1005)
+    # values a building management system has to send are not in the profile
+    assert not {pt.address for pt in p.points} & (set(range(1650, 1663)) | {1690, 1692, 1999})
+
+
+def test_eastron_sdm630_uses_the_protocol_addresses_of_the_document():
+    # Eastron "SDM630Modbus Smart Meter Modbus Protocol Implementation V1.8":
+    # protocol address = 3xxxx number - 30001, floats, most significant register first,
+    # at most 40 values (80 registers) in one request
+    p = _load("eastron_sdm630")
+    _read_only_with_english_names(p)
+    assert (p.defaults.address_base, p.defaults.word_order, p.defaults.max_block) == (
+        0,
+        "big",
+        80,
+    )
+    assert (_addr(p, "spannung_l1"), _addr(p, "strom_l3"), _addr(p, "wirkleistung")) == (
+        0,
+        10,
+        52,
+    )
+    assert (_addr(p, "frequenz"), _addr(p, "energie_bezug")) == (70, 72)
+    assert (_addr(p, "spannung_l1_l2"), _addr(p, "energie_einspeisung_l1")) == (200, 352)
+    inputs = [pt for pt in p.points if pt.register_type.value == "input"]
+    assert all(pt.type.value == "float32" and pt.address % 2 == 0 for pt in inputs)
+    for blocks in plan_reads(p).values():
+        assert all(block.count <= 80 and block.count % 2 == 0 for block in blocks)
+
+
+@pytest.mark.parametrize("pid", ["idm_navigator", "eastron_sdm630"])
+def test_new_profiles_have_no_overlapping_points(pid):
+    """Two points on the same register would be a copy mistake from the document."""
+    p = _load(pid)
+    used: dict[tuple[str, int], str] = {}
+    for pt in p.points:
+        for reg in range(pt.address, pt.address + pt.register_count):
+            key = (pt.register_type.value, reg)
+            assert key not in used, (pt.id, used.get(key), reg)
+            used[key] = pt.id

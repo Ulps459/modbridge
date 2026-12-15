@@ -236,6 +236,8 @@ zuerst nur lesend betreiben und die Werte mit der Anzeige am Gerät vergleichen.
 | `chint_ddsu666` | CHINT DDSU666 (einphasiger Zähler, Original CHINT) | Von einem Nutzer eingereicht und am Gerät geprüft; nur lesbar. Nicht für DDSU666-H (Huawei) oder Sungrow-Ausführungen |
 | `chint_dtsu666` | CHINT DTSU666 (dreiphasiger Zähler, Original CHINT) | Von einem Nutzer eingereicht und am Gerät geprüft; nur lesbar. Nicht für DTSU666-H (Huawei) oder Sungrow-Ausführungen |
 | `huawei_sun2000` | Huawei SUN2000 mit Netzzähler und Speicher LUNA2000 | Huawei „Solar Inverter Modbus Interface Definitions“, nicht am Gerät geprüft; nur lesbar. Modbus TCP in der FusionSolar-App einschalten |
+| `idm_navigator` | iDM Wärmepumpe mit Navigatorregelung 2.0 (Heizkreis A, Speicher, Warmwasser, Wärmemengen) | iDM „Modbus TCP Navigatorregelung 2.0“ (812170, Stand 2017), nicht am Gerät geprüft; nur lesbar. Modbus TCP unter „Gebäudeleittechnik“ einschalten; Unit-ID steht nicht in der Unterlage |
+| `eastron_sdm630` | Eastron SDM630-Modbus (dreiphasiger Zähler, RS485) | Eastron „SDM630Modbus Protocol Implementation V1.8“, nicht am Gerät geprüft; nur lesbar. Braucht einen Umsetzer RS485 → Netzwerk (Modbus-Gateway oder „RTU über TCP“) |
 | `sigenergy_plant` | Sigenergy Anlage (SigenStor, Sigen Hybrid, Sigen PV) – Gesamtwerte, Unit-ID 247 | Sigenergy Modbus Protocol V2.10, nicht am Gerät geprüft; nur lesbar |
 | `sigenergy_inverter` | Sigenergy Wechselrichter (Einzelgerät, Unit-ID aus der mySigen-App) | Sigenergy Modbus Protocol V2.10, nicht am Gerät geprüft; nur lesbar |
 | `sigenergy_ac_charger` | Sigen EVAC (AC-Wallbox, über die IP des Wechselrichters) | Sigenergy Modbus Protocol V2.10, nicht am Gerät geprüft; nur lesbar |

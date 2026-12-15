@@ -1,0 +1,147 @@
+# ============================================================================
+#  iDM Wärmepumpe mit Navigatorregelung 2.0 – NUR LESEND
+#
+#  Quelle: iDM Energiesysteme GmbH „Modbus TCP Navigatorregelung 2.0“,
+#          Technische Unterlagen / Installationsanleitung, 812170_Rev.0,
+#          Kapitel 3 „Parameterliste“ (Stand: 25.08.2017, Softwareversion
+#          Navigatorregelung ab mod20.3-0) und Kapitel 3.1 „Datentypen“.
+#          Zusätzlich für die Registerart: iDM „Photovoltaik Stromnutzung“,
+#          Abschnitt 2.2.5 „Kommunikation über Gebäudeleittechnik/Smartfox“
+#          (idm-energie.at, 812184).
+#  NICHT am Gerät geprüft – Werte vor der Nutzung mit der Anzeige der
+#  Navigatorregelung vergleichen. Neuere Softwarestände haben weitere
+#  Register; die Liste hier ist die von 2017.
+#
+#    - Modbus TCP an der Regelung einschalten (Serviceebene): Einstellungen →
+#      Gebäudeleittechnik → „GLT Modus“ = Modbus TCP. Die Unterlage empfiehlt
+#      eine feste IP-Adresse.
+#    - Port laut Unterlage: „Modbus TCP kommuniziert über den TCP-Port 502.“
+#    - Unit-ID: steht NICHT in der Unterlage. Eingetragen ist 1 – antwortet
+#      das Gerät nicht, im Scanner von modbridge nachsehen.
+#    - Adressen: Spalte „Adresse DEZ“ unverändert eingetragen (address_base 0).
+#      Die Unterlage sagt nicht, ob ab 0 oder ab 1 gezählt wird: stimmt die
+#      Außentemperatur nicht, im eigenen Profil `address_base: 1` setzen.
+#    - Registerart: Die Parameterliste nennt nur „RO“/„RW“, keine Registerart.
+#      Die PV-Unterlage von iDM nennt für zwei Adressen: „RW“ (Holding
+#      Register) und „RO“ (Input Register). Danach sind hier alle RO-Punkte
+#      als Input-Register und alle RW-Punkte als Holding-Register eingetragen.
+#      Bleiben die Einstellwerte (Holding) leer, im eigenen Profil `input`
+#      versuchen.
+#    - FLOAT (2 Register), Reihenfolge laut Kapitel 3.1: „Gemäß
+#      Modbus-Spezifikation wird bei einem Register immer zuerst das High-Byte,
+#      gefolgt vom Low-Byte übertragen.“ und „Übertragungsreihenfolge der
+#      Register: Reg_L (Bit 15..0), Reg_H (Bit 31..16)“ → byte_order big,
+#      word_order little. Das Format ist laut Unterlage IEEE 754.
+#    - „UCHAR“ der Liste liegt in einem ganzen Register (uint16).
+#      Ausnahme „Betriebsart System“ (1005): als UCHAR geführt, aber mit dem
+#      Wert -1 („Aus“) – deshalb hier int8 (unteres Byte mit Vorzeichen).
+#    - „Betriebsart Wärmepumpe“ (1090) und „Smart Grid Status“ (1006): nur
+#      die Werte der Unterlage sind benannt. Die Werte 1/2/4/8 sehen nach
+#      Einzelbits aus; ob das Gerät Summen (z. B. 5) meldet, sagt die
+#      Unterlage nicht.
+#    - gap_tolerance 0: es werden nur dokumentierte Register gelesen.
+#    - Widersprüche in der Unterlage (FLOAT belegt 2 Register, die nächste
+#      Adresse folgt aber schon nach 1): 1392 „Feuchtesensor“ / 1393
+#      „Betriebsart Heizkreis A“, 1441 „Heizkurve HK G“ / 1442 „Heizgrenze
+#      HK A“, 1483 „Raumsolltemperatur Kühlen Eco HK G“ / 1484 „Kühlgrenze
+#      HK A“. 1393, 1442 und 1484 sind wie gedruckt eingetragen; 1392, 1441
+#      und 1483 sind nicht enthalten.
+#
+#  Heizkreise B bis G (nicht enthalten) – Adresse von Heizkreis A plus n,
+#  n = 1 (B) … 6 (G):
+#      Vorlauf 1350+2n, Raumtemperatur 1364+2n, Sollvorlauf 1378+2n,
+#      Betriebsart 1393+n, Raumsoll Heizen Normal 1401+2n, Heizen Eco 1415+2n,
+#      Heizkurve 1429+2n, Heizgrenze 1442+n, Sollvorlauf Konstant-HK 1449+n,
+#      Raumsoll Kühlen Normal 1457+2n, Kühlen Eco 1471+2n, Kühlgrenze 1484+n,
+#      Sollvorlauf Kühlen 1491+n.
+#
+#  Alle Punkte sind nur lesbar. Schreiben ist bewusst nicht enthalten; die
+#  Unterlage warnt: RW-Register liegen im EEPROM, höchstens 300 000
+#  Schreibvorgänge pro Register.
+#
+#  Nicht enthalten: Status Verdichter 2–4 (1101–1103), Bivalenzpunkte
+#  (1120–1123, „WORD“ mit negativen Werten), Feuchtesensor (1392, siehe oben),
+#  nur schreibbare Werte der Gebäudeleittechnik (Externe Raumsolltemperatur
+#  1650–1662, Externe Außentemperatur 1690, Externe Feuchte 1692, Störmeldungen
+#  quittieren 1999), Externe Anforderungstemperatur (1694/1695), Anforderung
+#  Heizen/Kühlen/Vorrangladung (1710–1712), ISC (1870–1874), Navigator Pro
+#  Einzelraumregelung (2000–2259).
+#  PV: „Aktueller PV-Überschuss“ (Adresse 74, Holding, wird von der
+#  Gebäudeleittechnik geschrieben) und „Aktuelle Leistungsaufnahme
+#  Wärmepumpe“ (Adresse 4122, Input) nennt nur die PV-Unterlage, ohne Datentyp
+#  und Einheit – deshalb nicht enthalten. Eine Sammelstörung gibt es in dieser
+#  Liste nicht, nur die „Aktuelle Störungsnummer“.
+# ============================================================================
+profile:
+  id: idm_navigator
+  manufacturer: iDM
+  model: Wärmepumpe mit Navigatorregelung 2.0
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: little
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- Allgemein (Seite 8) ------------------------------------------------
+    - {id: aussentemperatur, name: Außentemperatur (B31), name_en: Outdoor temperature (B31), register: input, address: 1000, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: aussentemperatur_gemittelt, name: Gemittelte Außentemperatur, name_en: Averaged outdoor temperature, register: input, address: 1002, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: stoerungsnummer, name: Aktuelle Störungsnummer, name_en: Current fault number, register: input, address: 1004, type: uint16, entity_category: diagnostic}
+    - {id: betriebsart_system, name: Betriebsart System, name_en: System operating mode, register: holding, address: 1005, type: int8, entity_category: diagnostic, options: {-1: Aus, 0: Standby, 1: Automatik, 2: Abwesend, 3: Urlaub, 4: Nur Warmwasser, 5: Nur Heizung}}
+    - {id: smart_grid_status, name: Smart Grid Status, name_en: Smart grid status, register: input, address: 1006, type: uint16, entity_category: diagnostic, options: {0: EVU-Sperre und kein PV-Ertrag, 1: EVU-Bezug und kein PV-Ertrag, 2: Kein EVU-Bezug und PV-Ertrag, 4: EVU-Sperre und PV-Ertrag}}
+
+    # --- Speicher und Warmwasser (Seite 8) ----------------------------------
+    - {id: waermespeicher_temperatur, name: Wärmespeichertemperatur (B38), name_en: Heat storage temperature (B38), register: input, address: 1008, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: kaeltespeicher_temperatur, name: Kältespeichertemperatur (B40), name_en: Cold storage temperature (B40), register: input, address: 1010, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: trinkwasser_unten, name: Trinkwassererwärmer unten (B41), name_en: Hot water tank bottom (B41), register: input, address: 1012, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: trinkwasser_oben, name: Trinkwassererwärmer oben (B48), name_en: Hot water tank top (B48), register: input, address: 1014, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: warmwasser_zapftemperatur, name: Warmwasserzapftemperatur (B42), name_en: Hot water tap temperature (B42), register: input, address: 1030, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: warmwasser_soll, name: Warmwasser-Solltemperatur, name_en: Hot water set temperature, register: holding, address: 1032, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic}
+
+    # --- Wärmepumpe (Seite 8) -----------------------------------------------
+    - {id: wp_vorlauf, name: Wärmepumpe Vorlauftemperatur (B33), name_en: Heat pump flow temperature (B33), register: input, address: 1050, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: wp_ruecklauf, name: Wärmepumpe Rücklauftemperatur (B34), name_en: Heat pump return temperature (B34), register: input, address: 1052, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hgl_vorlauf, name: HGL Vorlauftemperatur (B35), name_en: HGL flow temperature (B35), register: input, address: 1054, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: waermequelle_eintritt, name: Wärmequelleneintrittstemperatur (B43), name_en: Heat source inlet temperature (B43), register: input, address: 1056, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: waermequelle_austritt, name: Wärmequellenaustrittstemperatur (B36), name_en: Heat source outlet temperature (B36), register: input, address: 1058, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: luftansaug_temperatur, name: Luftansaugtemperatur (B37), name_en: Air intake temperature (B37), register: input, address: 1060, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: luftwaermetauscher_temperatur, name: Luftwärmetauschertemperatur (B72), name_en: Air heat exchanger temperature (B72), register: input, address: 1062, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: betriebsart_waermepumpe, name: Betriebsart Wärmepumpe, name_en: Heat pump operating mode, register: input, address: 1090, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Heizbetrieb, 2: Kühlbetrieb, 4: Warmwasser, 8: Abtauung}}
+    - {id: verdichter_1, name: Status Verdichter 1, name_en: Compressor 1 status, register: input, address: 1100, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Ein}}
+
+    # --- Heizkreis A (Seiten 9 bis 11) --------------------------------------
+    - {id: hk_a_vorlauf, name: Heizkreis A Vorlauftemperatur (B51), name_en: Heating circuit A flow temperature (B51), register: input, address: 1350, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk_a_raumtemperatur, name: Heizkreis A Raumtemperatur (B61), name_en: Heating circuit A room temperature (B61), register: input, address: 1364, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk_a_vorlauf_soll, name: Heizkreis A Sollvorlauftemperatur, name_en: Heating circuit A flow set temperature, register: input, address: 1378, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}
+    - {id: hk_a_betriebsart, name: Heizkreis A Betriebsart, name_en: Heating circuit A operating mode, register: holding, address: 1393, type: uint16, entity_category: diagnostic, options: {0: Aus, 1: Zeitprogramm, 2: Normal, 3: Eco, 4: Manuell Heizen, 5: Manuell Kühlen}}
+    - {id: hk_a_raum_soll_heizen_normal, name: Heizkreis A Raumsolltemperatur Heizen Normal, name_en: Heating circuit A room set temperature heating normal, register: holding, address: 1401, type: float32, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: hk_a_raum_soll_heizen_eco, name: Heizkreis A Raumsolltemperatur Heizen Eco, name_en: Heating circuit A room set temperature heating eco, register: holding, address: 1415, type: float32, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic}
+    - {id: hk_a_heizkurve, name: Heizkreis A Heizkurve, name_en: Heating circuit A heating curve, register: holding, address: 1429, type: float32, poll: slow, precision: 2, entity_category: diagnostic}
+    - {id: hk_a_heizgrenze, name: Heizkreis A Heizgrenze, name_en: Heating circuit A heating limit, register: holding, address: 1442, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic}
+    - {id: hk_a_vorlauf_soll_konstant, name: Heizkreis A Sollvorlauftemperatur (Konstant-HK), name_en: Heating circuit A flow set temperature (constant circuit), register: holding, address: 1449, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic}
+    - {id: hk_a_raum_soll_kuehlen_normal, name: Heizkreis A Raumsolltemperatur Kühlen Normal, name_en: Heating circuit A room set temperature cooling normal, register: holding, address: 1457, type: float32, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic, enabled_by_default: false}
+    - {id: hk_a_raum_soll_kuehlen_eco, name: Heizkreis A Raumsolltemperatur Kühlen Eco, name_en: Heating circuit A room set temperature cooling eco, register: holding, address: 1471, type: float32, unit: "°C", device_class: temperature, poll: slow, precision: 1, entity_category: diagnostic, enabled_by_default: false}
+    - {id: hk_a_kuehlgrenze, name: Heizkreis A Kühlgrenze, name_en: Heating circuit A cooling limit, register: holding, address: 1484, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+    - {id: hk_a_vorlauf_soll_kuehlen, name: Heizkreis A Sollvorlauftemperatur Kühlen, name_en: Heating circuit A flow set temperature cooling, register: holding, address: 1491, type: uint16, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic, enabled_by_default: false}
+
+    # --- Wärmemengen und Leistung (Seite 12) --------------------------------
+    - {id: waermemenge_heizen, name: Wärmemenge Heizen, name_en: Heat quantity heating, register: input, address: 1750, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: waermemenge_kuehlen, name: Wärmemenge Kühlen, name_en: Heat quantity cooling, register: input, address: 1752, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: waermemenge_warmwasser, name: Wärmemenge Warmwasser, name_en: Heat quantity hot water, register: input, address: 1754, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: waermemenge_abtauung, name: Wärmemenge Abtauung, name_en: Heat quantity defrosting, register: input, address: 1756, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: waermemenge_passive_kuehlung, name: Wärmemenge Passive Kühlung, name_en: Heat quantity passive cooling, register: input, address: 1758, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: waermemenge_solar, name: Wärmemenge Solar, name_en: Heat quantity solar, register: input, address: 1760, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: waermemenge_elektroheizeinsatz, name: Wärmemenge Elektroheizeinsatz, name_en: Heat quantity electric heating element, register: input, address: 1762, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}
+    - {id: momentanleistung, name: Momentanleistung, name_en: Current power, register: input, address: 1790, type: float32, unit: kW, device_class: power, state_class: measurement, precision: 2}
+    - {id: momentanleistung_solar, name: Momentanleistung Solar, name_en: Current power solar, register: input, address: 1792, type: float32, unit: kW, device_class: power, state_class: measurement, precision: 2, enabled_by_default: false}
+
+    # --- Solar (Seite 12) ---------------------------------------------------
+    - {id: solar_kollektor, name: Solar Kollektortemperatur (B73), name_en: Solar collector temperature (B73), register: input, address: 1850, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: solar_kollektor_ruecklauf, name: Solar Kollektorrücklauftemperatur (B75), name_en: Solar collector return temperature (B75), register: input, address: 1852, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: solar_ladetemperatur, name: Solar Ladetemperatur (B74), name_en: Solar charging temperature (B74), register: input, address: 1854, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}
+    - {id: solar_betriebsart, name: Betriebsart Solar, name_en: Solar operating mode, register: holding, address: 1856, type: uint16, entity_category: diagnostic, enabled_by_default: false, options: {0: Automatik, 1: Warmwasser, 2: Heizung, 3: Warmwasser + Heizung, 4: Wärmequelle / Pool}}
+    - {id: solar_referenztemperatur, name: Solar WQ-Referenztemp./Pooltemp. (B76), name_en: Solar heat source reference / pool temperature (B76), register: input, address: 1857, type: float32, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}

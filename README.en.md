@@ -135,6 +135,8 @@ The button adds the repository with one click. By hand:
 | `chint_ddsu666` | CHINT DDSU666 (single-phase meter, original CHINT) | Submitted by a user and verified on the device; read-only. Not for DDSU666-H (Huawei) or Sungrow variants |
 | `chint_dtsu666` | CHINT DTSU666 (three-phase meter, original CHINT) | Submitted by a user and verified on the device; read-only. Not for DTSU666-H (Huawei) or Sungrow variants |
 | `huawei_sun2000` | Huawei SUN2000 with grid meter and LUNA2000 storage | Huawei "Solar Inverter Modbus Interface Definitions", not verified on a device; read-only. Enable Modbus TCP in the FusionSolar app |
+| `idm_navigator` | iDM heat pump with Navigator 2.0 control (heating circuit A, storage, hot water, heat quantities) | iDM "Modbus TCP Navigatorregelung 2.0" (812170, as of 2017), not verified on a device; read-only. Enable Modbus TCP under "Gebäudeleittechnik"; the unit ID is not in the document |
+| `eastron_sdm630` | Eastron SDM630-Modbus (three-phase meter, RS485) | Eastron "SDM630Modbus Protocol Implementation V1.8", not verified on a device; read-only. Needs an RS485-to-network converter (Modbus gateway or "RTU over TCP") |
 | `sigenergy_plant` | Sigenergy plant (SigenStor, Sigen Hybrid, Sigen PV) – totals, unit ID 247 | Sigenergy Modbus Protocol V2.10, not verified on a device; read-only |
 | `sigenergy_inverter` | Sigenergy inverter (single device, unit ID from the mySigen app) | Sigenergy Modbus Protocol V2.10, not verified on a device; read-only |
 | `sigenergy_ac_charger` | Sigen EVAC (AC wallbox, via the inverter's IP) | Sigenergy Modbus Protocol V2.10, not verified on a device; read-only |
