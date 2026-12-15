@@ -127,7 +127,7 @@ function inactiveCard(d) {
 
 function proxyText(p) {
   if (!p) return "–";
-  if (!p.listening) return MB.pill(p.error || "startet …", p.error ? "bad" : "muted");
+  if (!p.listening) return MB.pill(MB.server(p.error) || "startet …", p.error ? "bad" : "muted");
   return T`Port ${p.port}, nur lesend · ${p.clients} verbunden · ${p.requests} Anfragen`;
 }
 
@@ -148,7 +148,7 @@ function deviceCard(d) {
     T`Das Profil „${d.profile}“ enthält noch keine Register mit Adresse – deshalb wird das Gerät nicht abgefragt. `,
     "Registerliste unter ", h("a", { href: "import" }, "Import"), " einlesen oder auf der ",
     h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, "Geräteseite"), " Punkte hinzufügen.") : null;
-  const hint = diag.hint ? h("div", { class: "banner warn", style: "margin:.6rem 0 0" }, diag.hint) : null;
+  const hint = diag.hint ? h("div", { class: "banner warn", style: "margin:.6rem 0 0" }, MB.server(diag.hint)) : null;
   // folded: name, state and latency only - warnings stay visible
   if (!open) return h("div", { class: "card folded" }, head, emptyNote, hint);
   return h("div", { class: "card" },
@@ -165,7 +165,7 @@ function deviceCard(d) {
       h("dt", {}, "Abfragen"), h("dd", {}, String(diag.polls ?? 0)),
       h("dt", {}, MB.dict ? "Errors" : "Fehler"), h("dd", {}, String(diag.errors ?? 0)),
       h("dt", {}, "Latenz"), h("dd", {}, diag.latency_ms != null ? `${diag.latency_ms} ms` : "–"),
-      h("dt", {}, "Letzter Fehler"), h("dd", { class: "muted" }, diag.last_error || "–"),
+      h("dt", {}, "Letzter Fehler"), h("dd", { class: "muted" }, MB.server(diag.last_error) || "–"),
       (diag.skipped || []).length ? h("dt", {}, "Übersprungen") : null,
       (diag.skipped || []).length ? h("dd", { class: "muted", title: "Das Gerät antwortet auf diese Punkte nicht; bis zum Neustart nicht mehr abgefragt" }, diag.skipped.join(", ")) : null,
     ),

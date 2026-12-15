@@ -8,7 +8,7 @@ function outcome(e) {
   if (e.pending) return MB.pill("wartet auf Freigabe", "warn");
   if (e.ok && e.dry_run) return MB.pill("Dry-Run", "warn");
   if (e.ok) return MB.pill("geschrieben", "ok");
-  return h("span", {}, MB.pill("abgelehnt", "bad"), " ", h("span", { class: "muted" }, e.error || ""));
+  return h("span", {}, MB.pill("abgelehnt", "bad"), " ", h("span", { class: "muted" }, MB.server(e.error || "")));
 }
 
 async function load() {

@@ -44,6 +44,53 @@ MB.T = function (strings, ...values) {
   return found.replace(/\{(\d+)\}/g, (_, i) => values[+i]);
 };
 
+// --- texts written by the server (error messages, hints) -------------------------
+// They are German as well. lang-en-server.js (window.MB_EN_SERVER) holds them in the
+// same form as the dictionary above: "German text with {0}" -> "English text with {0}".
+// A value can itself be such a text ("Keine Verbindung: {0}"), so values are looked up too.
+let mbServerRules = null;
+function mbServerOne(text, depth) {
+  if (!text || depth > 5) return text;
+  if (!mbServerRules) {
+    const literal = (key) => key.replace(/\{\d+\}/g, "").length;
+    mbServerRules = Object.entries(window.MB_EN_SERVER)
+      .sort(([a], [b]) => literal(b) - literal(a))  // the most specific text first
+      .map(([key, en]) => ({
+        en,
+        re: new RegExp("^" + key.split(/(\{\d+\})/).map((part) => (/^\{\d+\}$/.test(part)
+          ? "(.*?)" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"))).join("") + "$"),
+        order: (key.match(/\{\d+\}/g) || []).map((v) => +v.slice(1, -1)),
+      }));
+  }
+  for (const rule of mbServerRules) {
+    const m = rule.re.exec(text);
+    if (!m) continue;
+    const values = [];
+    rule.order.forEach((n, i) => { values[n] = mbServerOne(m[i + 1], depth + 1); });
+    return rule.en.replace(/\{(\d+)\}/g, (_, i) => values[+i]);
+  }
+  if (text.endsWith(":")) return mbServerOne(text.slice(0, -1), depth + 1) + ":";  // "Ungültig:" + lines
+  for (const sep of ["; ", ": "]) {  // lists of messages, "field: message"
+    const at = text.indexOf(sep);
+    if (at > 0) {
+      const head = text.slice(0, at), tail = text.slice(at + sep.length);
+      const tail2 = mbServerOne(tail, depth + 1);
+      const head2 = mbServerOne(head, depth + 1);
+      if (head2 !== head || tail2 !== tail) return head2 + sep + tail2;
+    }
+  }
+  return text;
+}
+
+/** Text from the server in the language of the user; unknown texts stay as they are. */
+MB.server = function (text) {
+  if (MB.lang !== "en" || !window.MB_EN_SERVER || typeof text !== "string") return text;
+  return text.split("\n").map((line) => {
+    const m = line.match(/^(\s*(?:-\s+)?)(.*?)(\s*)$/);
+    return m[1] + mbServerOne(m[2], 0) + m[3];
+  }).join("\n");
+};
+
 /** Text that is data (names from profiles, cells of a file): shown as it is, never looked up. */
 MB.data = (value) => document.createTextNode(value === null || value === undefined ? "" : String(value));
 
@@ -130,7 +177,9 @@ MB.api = async function (path, options = {}) {
   if (!res.ok) {
     let detail = data && data.detail;
     if (Array.isArray(detail)) detail = detail.map((d) => d.msg).join("; ");
-    throw new Error(detail || MB.T`Fehler ${res.status}`);
+    const err = new Error(detail ? MB.server(detail) : MB.T`Fehler ${res.status}`);
+    err.detail = detail || "";  // the German text, for code that looks at it
+    throw err;
   }
   return data;
 };
@@ -165,12 +214,12 @@ MB.describeResult = function (r) {
   if (r.pending) return [MB.T`${what}: wartet auf Freigabe`, "warn"];
   if (r.ok && r.dry_run) return [MB.T`${what} = ${MB.fmtValue(r.value)}\nDRY-RUN: geprüft, aber nicht geschrieben`, "warn"];
   if (r.ok) return [MB.T`${what} = ${MB.fmtValue(r.value)} geschrieben`, "ok"];
-  return [`${what}: ${r.error}`, "bad"];
+  return [`${what}: ${MB.server(r.error)}`, "bad"];
 };
 
 /** Text for the answer to adding/changing a device: active now, restart needed, or problem. */
 MB.describeApplied = function (r, what) {
-  if (r.problem) return [MB.T`${what}, aber nicht aktiv: ${r.problem}`, "bad"];
+  if (r.problem) return [MB.T`${what}, aber nicht aktiv: ${MB.server(r.problem)}`, "bad"];
   if (r.restart_needed) return [MB.T`${what}. Aktiv nach Neustart von modbridge.`, "warn"];
   return [MB.T`${what} und sofort aktiv.`, "ok"];
 };
@@ -246,16 +295,17 @@ MB.slug = function (text) {
  * "Gerät hinzufügen" form. Writes the device to devices.yaml (write_enabled: false);
  * it is polled right away. preset: {profile, host, port, unit_id, name}.
  */
-/** Read-only check: any Modbus answer (also an exception) means "it is there". -> [ok, text] */
+/** Read-only check: any Modbus answer (also an exception) means "it is there".
+ *  -> [ok, text, German message of the server] */
 MB.testConnection = async function (host, port, unit, framer) {
   try {
     await MB.api("api/explorer/read", { body: {
       host, port, unit_id: unit, framer, register: "holding", start: 0, count: 1 } });
     return [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit}.`];
   } catch (e) {
-    return /Modbus-Exception/.test(e.message)
+    return /Modbus-Exception/.test(e.detail || e.message)
       ? [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit} (Register 0 gibt es dort nicht – das ist in Ordnung).`]
-      : [false, MB.T`Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`];
+      : [false, MB.T`Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`, e.detail || e.message];
   }
 };
 

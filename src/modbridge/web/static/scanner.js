@@ -50,7 +50,7 @@ function render(data) {
         h("td", { class: "num mono" }, r.port),
         h("td", { class: "mono" }, r.units.length ? r.units.join(", ") : h("span", { class: "muted" }, "keine Antwort")),
         h("td", {}, ss),
-        h("td", {}, suggestion, r.error ? h("div", { class: "muted" }, r.error) : null),
+        h("td", {}, suggestion, r.error ? h("div", { class: "muted" }, MB.server(r.error)) : null),
         h("td", { class: "nowrap" },
           h("button", { onclick: () => openSnippet(r, r.suggestions[0]) }, "Eintragen …"), " ",
           h("a", { class: "btn", href: `explorer?host=${encodeURIComponent(r.host)}&port=${r.port}&unit=${r.sunspec_unit ?? r.units[0] ?? 1}` }, "Explorer")));

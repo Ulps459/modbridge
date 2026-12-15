@@ -187,6 +187,7 @@ async def test_static_assets(web):
     for f in (
         "app.js",
         "lang-en.js",
+        "lang-en-server.js",
         "app.css",
         "overview.js",
         "device.js",

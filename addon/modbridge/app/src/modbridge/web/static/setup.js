@@ -87,10 +87,10 @@ MB.header("");
     if (problem) { box.replaceChildren(h("div", { class: "banner warn" }, problem)); return; }
     box.replaceChildren(h("div", { class: "muted" }, "Teste Verbindung …"));
     const host = $("host").value.trim(), port = $("port").value, unit = $("unit").value;
-    const [ok, text] = await MB.testConnection(host, +port, +unit, framer.value);
+    const [ok, text, serverText] = await MB.testConnection(host, +port, +unit, framer.value);
     if (ok) { box.replaceChildren(h("div", { class: "banner ok" }, MB.data(text))); return; }
     const detail = h("p", { class: "muted" }, "Meldung: ", MB.data(text));
-    if (/fehlgeschlagen/.test(text)) {
+    if (/fehlgeschlagen/.test(serverText || text)) {
       // no TCP connection at all: nothing listens at this address and port
       box.replaceChildren(
         h("div", { class: "banner bad" }, T`Unter ${host}, Port ${port} ist kein Gerät erreichbar.`),
@@ -138,7 +138,7 @@ MB.header("");
       return;
     }
     const cell = (c) => h("td", { class: c.shift === 0 ? "num now" : "num" },
-      c.text != null ? MB.data(c.text) : h("span", { class: "muted" }, MB.data(c.error)));
+      c.text != null ? MB.data(c.text) : h("span", { class: "muted" }, MB.data(MB.server(c.error))));
     const table = h("div", { class: "scroll" }, h("table", {},
       h("thead", {}, h("tr", {}, h("th", {}, "Punkt"), h("th", {}, "Adresse im Profil"),
         ...res.rows[0].cells.map((c) => h("th", { class: c.shift === 0 ? "num now" : "num" }, SHIFT_TITLES[c.shift])))),

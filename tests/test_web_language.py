@@ -4,12 +4,15 @@ The source texts are German; static/lang-en.js maps them to English. A text that
 missing there would simply stay German - these tests find such gaps.
 """
 
+import ast
 import json
 import re
+from collections.abc import Iterator
 from html.parser import HTMLParser
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parents[1] / "src" / "modbridge" / "web" / "static"
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "modbridge"
+STATIC = SOURCE / "web" / "static"
 TEXT_ATTRS = ("title", "placeholder", "aria-label")
 # <article data-lang="…">: the guide (help.html) is written out in both languages
 SKIPPED_TAGS = ("script", "style", "pre", "article")
@@ -209,10 +212,111 @@ def test_values_are_kept_in_the_english_text():
         assert set(re.findall(r"\{\d+\}", data[key])) == wanted, (file, key)
 
 
+# --- texts written by the server ----------------------------------------------------
+# Error messages, hints and notes come from the Python code in German. The web UI looks
+# them up in static/lang-en-server.js (MB.server in app.js).
+
+# modules whose texts never reach the web UI (own programs, log only)
+SERVER_SKIPPED_FILES = {"simulator.py", "addon.py", "diagnostics.py", "__init__.py"}
+# texts that are no messages: comments written into files, names, log lines, programming errors
+SERVER_SKIPPED_TEXTS = {
+    "bitfields are expanded per bit",
+    "unexpected node",
+    "web ({0})",
+    "Register {0}",
+    "Punkt {0} gelöscht",
+    "Punkt {0} hinzugefügt",
+    "Punkt {0} geändert",
+}
+
+
+def server_dictionary() -> dict[str, str]:
+    text = (STATIC / "lang-en-server.js").read_text(encoding="utf-8")
+    start, end = text.index("{", text.index("window.MB_EN_SERVER =")), text.rindex("}")
+    data = json.loads(text[start : end + 1])
+    assert isinstance(data, dict)
+    return data
+
+
+def _text_of(node: ast.expr) -> str | None:
+    """A text or f-string as dictionary key: every value becomes {0}, {1}, ..."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        out, n = "", 0
+        for part in node.values:
+            if isinstance(part, ast.Constant):
+                out += str(part.value)
+            else:
+                out += f"{{{n}}}"
+                n += 1
+        return out
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _text_of(node.left)  # "Ungültig:\n" + details: the fixed beginning
+    return None
+
+
+def _message_nodes(tree: ast.AST) -> Iterator[ast.expr]:
+    """Where messages are made: raised, collected in a list, returned or stored."""
+    for node in ast.walk(tree):
+        name = getattr(getattr(node, "func", None), "id", "")
+        if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
+            yield from node.exc.args
+        elif isinstance(node, ast.Call) and (
+            name == "HTTPException" or getattr(node.func, "attr", "") == "append"
+        ):
+            yield from node.args
+        elif isinstance(node, ast.Call) and name == "JSONResponse":
+            for arg in node.args:
+                if isinstance(arg, ast.Dict):
+                    yield from (v for v in arg.values if v is not None)
+        elif isinstance(node, (ast.Return, ast.Assign)) and node.value is not None:
+            yield node.value
+
+
+def server_texts() -> dict[str, str]:
+    """Normalized German message -> file it was found in."""
+    found: dict[str, str] = {}
+    for file in sorted(SOURCE.rglob("*.py")):
+        if file.name in SERVER_SKIPPED_FILES:
+            continue
+        for node in _message_nodes(ast.parse(file.read_text(encoding="utf-8"))):
+            for line in (_text_of(node) or "").split("\n"):  # the UI looks up line by line
+                key = norm(line).rstrip(":").strip()
+                if key.startswith("#") or key in SERVER_SKIPPED_TEXTS:
+                    continue
+                words = re.sub(r"\{\d+\}", "", key)
+                if not re.search(r"[A-Za-zÄÖÜäöüß]{3}", words):
+                    continue
+                if " " not in key and not re.search(r"[ÄÖÜäöüß]", key):
+                    continue  # a single plain word: an identifier, not a message
+                found.setdefault(key, file.name)
+    return found
+
+
+def test_server_dictionary_is_json_with_normalized_keys():
+    data = server_dictionary()
+    assert len(data) > 150
+    for key, value in data.items():
+        assert key == norm(key), key
+        assert isinstance(value, str) and value.strip(), key
+        # every value of the German text appears in the English one
+        assert set(re.findall(r"\{\d+\}", value)) == set(re.findall(r"\{\d+\}", key)), key
+
+
+def test_every_server_message_has_an_english_text():
+    data = server_dictionary()
+    texts = server_texts()
+    assert len(texts) > 150
+    missing = {t: f for t, f in texts.items() if t not in data}
+    assert not missing, missing
+
+
 def test_pages_load_the_dictionary_first():
     for page in sorted(STATIC.glob("*.html")):
         text = page.read_text(encoding="utf-8")
         assert text.index("static/lang-en.js") < text.index("static/app.js"), page.name
+        assert text.index("static/lang-en-server.js") < text.index("static/app.js"), page.name
 
 
 if __name__ == "__main__":  # helper while writing the dictionary: list what is missing

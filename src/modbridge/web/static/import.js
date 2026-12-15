@@ -135,7 +135,7 @@ function renderPreview(res) {
   $("preview-summary").replaceChildren(
     h("p", {}, MB.pill(`${c.ok} ok`, "ok"), " ", MB.pill(T`${c.hinweis} mit Hinweis`, "warn"), " ",
       MB.pill(T`${c.fehler} fehlerhaft (werden nicht übernommen)`, c.fehler ? "bad" : "muted")),
-    ...res.errors.map((e) => h("div", { class: "banner bad" }, e)),
+    ...res.errors.map((e) => h("div", { class: "banner bad" }, MB.server(e))),
     res.bundled ? h("div", { class: "banner warn" }, "Diese Profil-ID gibt es auch in der mitgelieferten Bibliothek – dein Profil ersetzt sie.") : null,
   );
   $("preview").replaceChildren(h("table", {},
@@ -154,7 +154,7 @@ function renderPreview(res) {
         h("td", { class: "num" }, p.scale ?? ""),
         h("td", {}, MB.data(p.unit)),
         h("td", {}, p.access === "rw" ? MB.pill(`rw ${p.write.min}…${p.write.max}`, "warn") : (r.point ? "r" : "")),
-        h("td", { class: "muted" }, r.messages.join("; ")));
+        h("td", { class: "muted" }, r.messages.map(MB.server).join("; ")));
     }))));
   $("yaml").textContent = res.yaml || "";
   $("save").disabled = !res.yaml;
@@ -174,7 +174,7 @@ $("save").addEventListener("click", async () => {
     form.replaceChildren();
     if (r.devices && r.devices.length) {
       // the profile is already in use: nothing to add, the devices were reloaded
-      const bad = Object.entries(r.problems || {}).map(([id, p]) => `${id}: ${p}`);
+      const bad = Object.entries(r.problems || {}).map(([id, p]) => `${id}: ${MB.server(p)}`);
       form.append(MB.h("p", {}, T`Dieses Profil wird schon verwendet von: ${r.devices.join(", ")}. Die Änderung gilt dort sofort – ein weiteres Gerät musst du nicht eintragen.`));
       if (bad.length) form.append(MB.h("p", { class: "bad" }, T`Problem beim Neuladen: ${bad.join("; ")}`));
     } else {

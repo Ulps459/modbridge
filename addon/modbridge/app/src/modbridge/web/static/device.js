@@ -115,7 +115,7 @@ async function editPoint(pointId) {
   const send = async (body, what) => {
     try {
       const r = await MB.api(`api/profiles/${encodeURIComponent(profileId)}/points`, { body });
-      const problems = Object.entries(r.problems || {}).map(([dev, text]) => `${dev}: ${text}`);
+      const problems = Object.entries(r.problems || {}).map(([dev, text]) => `${dev}: ${MB.server(text)}`);
       if (problems.length) MB.toast(T`${what}, aber:\n${problems.join("\n")}`, "bad");
       else MB.toast(what + (r.restart_needed ? MB.t(" – aktiv nach Neustart") : "") +
         (r.copied_from_bundled ? "\n" + MB.t("Das mitgelieferte Profil wurde als eigene Kopie gespeichert.") : ""), "ok");
@@ -239,7 +239,7 @@ async function editCalculated(pointId) {
   const send = async (body, what) => {
     try {
       const r = await MB.api(`api/profiles/${encodeURIComponent(profileId)}/points`, { body: { ...body, calculated: true } });
-      const problems = Object.entries(r.problems || {}).map(([dev, text]) => `${dev}: ${text}`);
+      const problems = Object.entries(r.problems || {}).map(([dev, text]) => `${dev}: ${MB.server(text)}`);
       if (problems.length) MB.toast(T`${what}, aber:\n${problems.join("\n")}`, "bad");
       else MB.toast(what + (r.restart_needed ? MB.t(" – aktiv nach Neustart") : ""), "ok");
       close();
@@ -405,7 +405,7 @@ async function refresh() {
     const cell = valueCells.get(p.id);
     if (cell) cell.replaceChildren(valueNode(p));
     const warn = document.querySelector(`.ha-warn[data-point="${p.id}"]`);
-    if (warn) warn.replaceChildren(...(p.warnings || []).map((text) => h("div", { class: "pill warn" }, "Home Assistant: " + text)));
+    if (warn) warn.replaceChildren(...(p.warnings || []).map((text) => h("div", { class: "pill warn" }, "Home Assistant: " + MB.server(text))));
   }
 }
 
