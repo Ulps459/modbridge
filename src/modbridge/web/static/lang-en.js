@@ -311,6 +311,9 @@ window.MB_EN = {
   "nur schreibbar": "write only",
   "Das Gerät antwortet auf diesen Punkt nicht. Er wird bis zum Neustart nicht mehr abgefragt – Adresse prüfen oder den Punkt löschen.": "The device does not answer for this point. It is not polled again until the restart – check the address or delete the point.",
   "keine Antwort": "no answer",
+  "auch RTU über TCP prüfen": "also check RTU over TCP",
+  "Antwortet an einem offenen Port niemand auf Modbus TCP, wird dort zusätzlich mit RTU-Telegrammen gefragt. Das dauert je Port einige Sekunden länger.": "If nobody answers Modbus TCP on an open port, it is asked again with RTU frames. This takes a few seconds longer per port.",
+  "Antwortet nur auf RTU-Telegramme: ein RS485-Umsetzer, der die Daten unverändert durchreicht. Beim Eintragen wird „RTU über TCP“ vorgewählt.": "Answers RTU frames only: an RS485 converter that passes the data through unchanged. \"RTU over TCP\" is preselected when you add it.",
   "nicht lesbar": "not readable",
   "Das Gerät meldet beim Lesen: {0}. Adresse, Registertyp und Datentyp prüfen („Bearbeiten“ → „Jetzt lesen“) oder den Punkt löschen.": "The device reports on reading: {0}. Check address, register type and data type (\"Edit\" → \"Read now\") or delete the point.",
   "Nicht lesbar": "Not readable",
@@ -463,7 +466,7 @@ window.MB_EN = {
   "– Problem bei: {0}": "– problem with: {0}",
 
   "Netzwerk-Scanner": "Network scanner",
-  "Sucht Modbus-TCP-Geräte (nur lesend): offene Ports, antwortende Unit-IDs, SunSpec. Nur private Netze, höchstens /24. Ein /24-Scan dauert etwa 10–30 Sekunden.": "Looks for Modbus TCP devices (read only): open ports, answering unit IDs, SunSpec. Private networks only, /24 at most. A /24 scan takes about 10–30 seconds.",
+  "Sucht Modbus-TCP-Geräte (nur lesend): offene Ports, antwortende Unit-IDs, SunSpec. Nur private Netze, höchstens /24. Ein /24-Scan dauert etwa 10–30 Sekunden. Geräte hinter einem RS485-Umsetzer („RTU über TCP“) werden gefunden, wenn der Port des Umsetzers bei „Ports“ steht (er steht in den Einstellungen des Umsetzers, z. B. 8899 oder 4196) und die Modbus-Adresse des Geräts bei „Unit-IDs“.": "Searches for Modbus TCP devices (read only): open ports, answering unit IDs, SunSpec. Private networks only, at most /24. A /24 scan takes about 10–30 seconds. Devices behind an RS485 converter (\"RTU over TCP\") are found if the converter's port is listed under \"Ports\" (see the converter's settings, e.g. 8899 or 4196) and the device's Modbus address under \"Unit IDs\".",
   "Netz": "Network",
   "Scannen": "Scan",
   "Noch kein Scan.": "No scan yet.",

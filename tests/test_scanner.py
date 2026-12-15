@@ -98,3 +98,27 @@ async def test_scan_invalid_ports_units():
         await scan("127.0.0.1/32", ports=[0], unit_ids=[1])
     with pytest.raises(ScanError, match="Unit"):
         await scan("127.0.0.1/32", ports=[502], unit_ids=[300])
+
+
+async def test_scan_finds_a_device_behind_a_transparent_converter(demo_profile):
+    """RTU over TCP: nobody answers Modbus TCP frames, the unit answers RTU frames."""
+    from pymodbus import FramerType
+
+    port = free_port()
+    server = ModbusTcpServer(
+        SimulatedDevice(demo_profile, seed=1).build_simdevice(),
+        address=("127.0.0.1", port),
+        framer=FramerType.RTU,
+    )
+    await server.serve_forever(background=True)
+    await asyncio.sleep(0.05)
+    try:
+        [r] = await scan("127.0.0.1/32", ports=[port], unit_ids=[0, 1], timeout=0.2)
+        assert (r.units, r.framer) == ([1], "rtu")
+        assert r.as_dict()["framer"] == "rtu"
+        # switched off: the port is open, but nobody answers
+        [r] = await scan("127.0.0.1/32", ports=[port], unit_ids=[1], timeout=0.2, rtu=False)
+        assert (r.units, r.framer) == ([], "tcp")
+    finally:
+        with contextlib.suppress(Exception):
+            await server.shutdown()
