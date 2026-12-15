@@ -448,6 +448,7 @@ def create_app(state: WebState) -> FastAPI:
             "enabled": cfg.enabled,
             "diag": {},
             "skipped": [],
+            "unreadable": {},
             "points": [_point_info(p, None) for p in profile.points]
             + _calculated_info(profile, {}),
         }
@@ -467,6 +468,7 @@ def create_app(state: WebState) -> FastAPI:
             "inactive": False,
             "diag": ctx.poller.diag.as_dict(),
             "skipped": list(ctx.poller.skipped_points),
+            "unreadable": dict(ctx.poller.diag.unreadable),
             "points": [_point_info(p, values.get(p.id)) for p in ctx.profile.points]
             + _calculated_info(ctx.profile, values),
         }

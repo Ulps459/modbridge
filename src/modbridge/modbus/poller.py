@@ -78,7 +78,8 @@ class Diagnostics:
     sunspec: str | None = None  # detected model ids
     hint: str | None = None  # likely cause of a recurring problem, for the user
     skipped: list[str] = field(default_factory=list)  # points not polled any more
-    _bad_points: set[str] = field(default_factory=set)
+    # points the device answers with an error at the moment: id -> what it said
+    unreadable: dict[str, str] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -91,6 +92,7 @@ class Diagnostics:
             "sunspec": self.sunspec,
             "hint": self.hint,
             "skipped": list(self.skipped),
+            "unreadable": dict(self.unreadable),
         }
 
 
@@ -297,7 +299,7 @@ class DevicePoller:
                 continue
             if resolution is not None:
                 value = resolution.apply(p, value)
-            self.diag._bad_points.discard(p.id)
+            self.diag.unreadable.pop(p.id, None)
             self.last_values[p.id] = value
             self.sink.publish_point(self.device_id, p, value)
 
@@ -356,6 +358,7 @@ class DevicePoller:
                 block.start,
             )
             self.skipped_points.append(point.id)
+            self.diag.unreadable.pop(point.id, None)
             self.diag.last_error = None  # shown as "skipped" from now on
             del blocks[i]
         elif self.sunspec is None:
@@ -366,9 +369,9 @@ class DevicePoller:
     def _point_error(self, point: Point, message: str) -> None:
         self.diag.errors += 1
         self.diag.last_error = f"{point.id}: {message}"
-        level = logging.DEBUG if point.id in self.diag._bad_points else logging.WARNING
+        level = logging.DEBUG if point.id in self.diag.unreadable else logging.WARNING
         log.log(level, "%s: Punkt %r nicht lesbar: %s", self.device_id, point.id, message)
-        self.diag._bad_points.add(point.id)
+        self.diag.unreadable[point.id] = message
 
     async def _failed(self, err: Exception, stop: asyncio.Event) -> None:
         self._failures += 1

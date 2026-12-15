@@ -210,6 +210,7 @@ window.MB_EN_SERVER = {
   "Nur JSON-Anfragen erlaubt": "Only JSON requests are allowed",
   "Eingabe ungültig": "Invalid input",
   "Gerät antwortet mit Modbus-Exception {0}": "The device answers with Modbus exception {0}",
+  "Modbus-Exception {0} bei {1}": "Modbus exception {0} at {1}",
   "Keine Verbindung: {0}": "No connection: {0}",
   "Höchstens {0} {1}": "At most {0} {1}",
   "Adressbereich überschreitet 65535": "The address range goes beyond 65535",

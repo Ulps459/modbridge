@@ -133,6 +133,9 @@ async def test_rejected_block_is_split(simulator, demo_profile):
     assert len(poller.plan["slow"]) > slow_before  # split permanently
     assert poller.diag.errors == 1
     assert "gibts_nicht" in poller.diag.last_error
+    # the web UI shows which point it is and what the device said
+    assert list(poller.diag.as_dict()["unreadable"]) == ["gibts_nicht"]
+    assert "Exception" in poller.diag.unreadable["gibts_nicht"]
 
 
 async def test_reconnect_after_server_restart(demo_profile):
@@ -336,6 +339,7 @@ async def test_skipped_point_is_reported_and_old_error_fades():
     diag = poller.diag.as_dict()
     assert diag["skipped"] == ["b"]
     assert diag["last_error"] is None  # only clean polls since the point was given up
+    assert diag["unreadable"] == {}  # "skipped" says it already
     assert diag["hint"] is None
 
 

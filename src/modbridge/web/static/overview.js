@@ -168,6 +168,8 @@ function deviceCard(d) {
       h("dt", {}, "Letzter Fehler"), h("dd", { class: "muted" }, MB.server(diag.last_error) || "–"),
       (diag.skipped || []).length ? h("dt", {}, "Übersprungen") : null,
       (diag.skipped || []).length ? h("dd", { class: "muted", title: "Das Gerät antwortet auf diese Punkte nicht; bis zum Neustart nicht mehr abgefragt" }, diag.skipped.join(", ")) : null,
+      Object.keys(diag.unreadable || {}).length ? h("dt", {}, "Nicht lesbar") : null,
+      Object.keys(diag.unreadable || {}).length ? h("dd", { class: "muted", title: "Das Gerät meldet beim Lesen dieser Punkte einen Fehler. Einzelheiten auf der Geräteseite." }, Object.keys(diag.unreadable).join(", ")) : null,
     ),
     hint,
     removeButton(d));
