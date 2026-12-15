@@ -317,3 +317,6 @@ button.fold-btn { border: 0; background: none; color: var(--accent); padding: 0 
 .probe { flex-basis: 100%; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .probe > .muted { flex-basis: 100%; }
 .probe-result .pill { white-space: normal; }
+
+.filter { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.filter input[type="search"] { min-width: 16rem; }

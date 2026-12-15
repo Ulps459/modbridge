@@ -431,9 +431,9 @@ def create_app(state: WebState) -> FastAPI:
         cfg = next((d for d in configured if d.id == device_id), None)
         if cfg is None:
             raise unknown
-        profile = load_profiles([BUNDLED_PROFILE_DIR, state.config_dir / "profiles"]).get(
-            cfg.profile
-        )
+        profile = load_profiles(
+            [BUNDLED_PROFILE_DIR, state.config_dir / "profiles"], quiet=True
+        ).get(cfg.profile)
         if profile is None:
             raise HTTPException(
                 404, f"Profil {cfg.profile!r} von Gerät {device_id!r} fehlt oder ist fehlerhaft"
@@ -448,6 +448,7 @@ def create_app(state: WebState) -> FastAPI:
             "enabled": cfg.enabled,
             "diag": {},
             "skipped": [],
+            "unreadable": {},
             "points": [_point_info(p, None) for p in profile.points]
             + _calculated_info(profile, {}),
         }
@@ -467,6 +468,7 @@ def create_app(state: WebState) -> FastAPI:
             "inactive": False,
             "diag": ctx.poller.diag.as_dict(),
             "skipped": list(ctx.poller.skipped_points),
+            "unreadable": dict(ctx.poller.diag.unreadable),
             "points": [_point_info(p, values.get(p.id)) for p in ctx.profile.points]
             + _calculated_info(ctx.profile, values),
         }

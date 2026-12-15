@@ -7,6 +7,8 @@ const valueCells = new Map(); // point id -> td
 let built = false;
 let writeEnabled = false;
 let skipped = new Set(); // points the device does not answer (not polled any more)
+let unreadable = {}; // point id -> error the device answers with at the moment
+const rows = new Map(); // point id -> { tr, text } for the filter
 let profileId = null;
 
 const REGISTERS = ["holding", "input", "coil", "discrete_input"];
@@ -336,6 +338,9 @@ function valueNode(p) {
   if (skipped.has(p.id)) {
     return h("span", { class: "pill warn", title: "Das Gerät antwortet auf diesen Punkt nicht. Er wird bis zum Neustart nicht mehr abgefragt – Adresse prüfen oder den Punkt löschen." }, "keine Antwort");
   }
+  if (unreadable[p.id]) {
+    return h("span", { class: "pill warn", title: T`Das Gerät meldet beim Lesen: ${MB.server(unreadable[p.id])}. Adresse, Registertyp und Datentyp prüfen („Bearbeiten“ → „Jetzt lesen“) oder den Punkt löschen.` }, "nicht lesbar");
+  }
   if (p.display === null || p.display === undefined) return "–";
   let text = p.display;
   if (text === "ON") text = MB.t("Ein");
@@ -343,12 +348,30 @@ function valueNode(p) {
   return p.unit ? `${text} ${p.unit}` : text;
 }
 
+const hasProblem = (id) => skipped.has(id) || !!unreadable[id];
+
+/** Show only the rows that match the search text and the "problems only" box. */
+function applyFilter() {
+  const words = document.getElementById("filter").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const onlyProblems = document.getElementById("filter-problems").checked;
+  let shown = 0;
+  for (const [id, row] of rows) {
+    const hit = words.every((w) => row.text.includes(w)) && (!onlyProblems || hasProblem(id));
+    row.tr.hidden = !hit;
+    if (hit) shown += 1;
+  }
+  document.getElementById("filter-count").textContent =
+    shown === rows.size ? "" : T`${shown} von ${rows.size} Punkten`;
+}
+
 function build(points) {
   const body = document.getElementById("points");
+  rows.clear();
   body.replaceChildren(...points.map((p) => {
     const cell = h("td", { class: "num value" }, valueNode(p));
     valueCells.set(p.id, cell);
-    return h("tr", {},
+    const where = p.calculated ? p.formula : p.sunspec ? `sunspec ${p.sunspec}` : `${p.register} ${p.address ?? ""}`;
+    const tr = h("tr", {},
       h("td", {}, MB.data(MB.name(p)), h("div", { class: "muted mono" }, p.id), h("div", { class: "ha-warn", "data-point": p.id })),
       cell,
       h("td", { class: p.calculated ? "mono" : "mono nowrap" }, p.calculated ? `= ${p.formula}` : p.sunspec ? `SunSpec ${p.sunspec}` : `${p.register} ${p.address ?? "–"}`),
@@ -358,6 +381,8 @@ function build(points) {
         : MB.pill("r", "muted")),
       h("td", {}, writeControl(p)),
       h("td", {}, h("button", { onclick: () => (p.calculated ? editCalculated(p.id) : editPoint(p.id)) }, "Bearbeiten")));
+    rows.set(p.id, { tr, text: [p.name, p.name_en, p.id, where, p.type, p.unit].filter(Boolean).join(" ").toLowerCase() });
+    return tr;
   }));
   built = true;
 }
@@ -375,6 +400,7 @@ async function refresh() {
   // not running: nothing is read or written, the registers can still be edited
   writeEnabled = dev.write_enabled && !dev.inactive;
   skipped = new Set(dev.skipped || []);
+  unreadable = dev.unreadable || {};
   profileId = dev.profile;
   document.getElementById("profile-note").textContent = T`Profil: ${dev.profile}`;
   const exp = document.getElementById("profile-export");
@@ -398,6 +424,15 @@ async function refresh() {
       "Dieses Gerät hat noch keine Register. Mit „Punkt hinzufügen“ das erste eintragen – Registertyp, Adresse, Datentyp und Faktor stehen in der Unterlage des Herstellers. ",
       h("a", { href: "help#adressen" }, "Anleitung: Registeradressen richtig eintragen")));
   }
+  const problems = dev.points.filter((p) => hasProblem(p.id)).length;
+  if (problems) {
+    banners.push(h("div", { class: "banner warn" },
+      T`${problems} Punkt(e) liefern keinen Wert: das Gerät meldet einen Fehler oder antwortet nicht.`, " ",
+      h("button", { onclick: () => {
+        document.getElementById("filter-problems").checked = true;
+        applyFilter();
+      } }, "Nur diese zeigen")));
+  }
   document.getElementById("banners").replaceChildren(...banners);
 
   if (!built) build(dev.points);
@@ -407,7 +442,11 @@ async function refresh() {
     const warn = document.querySelector(`.ha-warn[data-point="${p.id}"]`);
     if (warn) warn.replaceChildren(...(p.warnings || []).map((text) => h("div", { class: "pill warn" }, "Home Assistant: " + MB.server(text))));
   }
+  applyFilter();
 }
+
+document.getElementById("filter").addEventListener("input", applyFilter);
+document.getElementById("filter-problems").addEventListener("change", applyFilter);
 
 MB.every(2000, refresh);
 document.getElementById("add-point").addEventListener("click", () => { if (profileId) editPoint(null); });

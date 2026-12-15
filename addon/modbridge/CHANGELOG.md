@@ -1,5 +1,24 @@
 # Änderungen
 
+## 0.19.0
+
+- Punkt-Dialog: neuer Knopf „Jetzt lesen“. Er liest das Register mit den gerade
+  eingetragenen Angaben einmal vom Gerät und zeigt Wert und Rohwert, bevor gespeichert
+  wird. So lassen sich Adresse, Datentyp und Faktor sofort prüfen. Es wird nur gelesen.
+- Geräteseite: Suchfeld über der Tabelle (Name, ID, Adresse, Typ, Einheit).
+- Geräteseite und Übersicht: Punkte, auf die das Gerät mit einem Fehler antwortet, sind
+  als „nicht lesbar“ markiert, mit der Meldung des Geräts. Ein Hinweis nennt die Anzahl
+  der Punkte ohne Wert; „Nur diese zeigen“ blendet alle anderen aus.
+- Englische Oberfläche: Auch die Meldungen, die vom Server kommen (Fehler, Hinweise,
+  Ergebnisse von Import und Verbindungstest), erscheinen auf Englisch. Protokoll und
+  Audit-Log bleiben deutsch.
+- Protokoll: Die Hinweise zu Profilen („überschreibt …“, „Punkt(e) ohne Adresse“) stehen
+  nur noch beim Start im Protokoll, nicht mehr bei jedem Seitenaufruf.
+- Neue Profile, nur lesend, nach Herstellerunterlage und nicht am Gerät geprüft:
+  `idm_navigator` (iDM Wärmepumpe mit Navigatorregelung 2.0) und `eastron_sdm630`
+  (Eastron SDM630-Modbus, dreiphasiger Zähler über einen Umsetzer RS485 → Netzwerk).
+  Was die Unterlagen offen lassen, steht im Kopf des jeweiligen Profils.
+
 ## 0.18.2
 
 - SunSpec-Geräte: Eine Entität entsteht erst, wenn modbridge das Gerät gelesen hat und

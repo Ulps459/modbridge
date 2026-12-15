@@ -240,7 +240,7 @@ def create_router(state: WebState) -> APIRouter:
         dirs = [BUNDLED_PROFILE_DIR]
         if state.config_dir is not None:
             dirs.append(state.config_dir / "profiles")
-        return load_profiles(dirs)
+        return load_profiles(dirs, quiet=True)
 
     def get_upload(token: str) -> _Upload:
         up = uploads.get(token)

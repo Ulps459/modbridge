@@ -55,7 +55,13 @@ def load_profile_file(path: Path) -> Profile:
         raise ProfileError(f"{path}: Profil ungültig:\n{format_validation_error(err)}") from err
 
 
-def load_profiles(dirs: list[Path]) -> ProfileLibrary:
+def load_profiles(dirs: list[Path], quiet: bool = False) -> ProfileLibrary:
+    """Load all profiles; later directories override earlier ones.
+
+    `quiet`: do not log the notes again (overridden profiles, TODO points). The web UI
+    reloads the library on many requests - the notes belong to the start only. Faulty
+    profiles are always logged.
+    """
     lib = ProfileLibrary()
     for directory in dirs:
         if not directory.is_dir():
@@ -69,12 +75,12 @@ def load_profiles(dirs: list[Path]) -> ProfileLibrary:
                 lib.errors[path] = str(err)
                 log.error("%s", err)
                 continue
-            if profile.id in lib.profiles:
+            if profile.id in lib.profiles and not quiet:
                 old = lib.sources[profile.id]
                 log.info("Profil %r aus %s überschreibt %s", profile.id, path, old)
             lib.profiles[profile.id] = profile
             lib.sources[profile.id] = path
-            if profile.todo_points:
+            if profile.todo_points and not quiet:
                 log.warning(
                     "Profil %r: %d Punkt(e) ohne Adresse (TODO) werden übersprungen: %s",
                     profile.id,

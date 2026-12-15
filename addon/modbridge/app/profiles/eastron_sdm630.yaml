@@ -1,0 +1,210 @@
+# ============================================================================
+#  Eastron SDM630-Modbus (V2) – dreiphasiger Hutschienen-Stromzähler
+#
+#  Quelle: Eastron, „Eastron SDM630Modbus Smart Meter Modbus Protocol
+#          Implementation V1.8“ (22 Seiten, ohne gedrucktes Datum; PDF erstellt
+#          am 24.05.2019). Abschnitte 1.1 (Übersicht), 1.2.1 „SDM630Modbus
+#          Input Registers“ und 1.3.1 „Holding Register Parameters“.
+#          NICHT AM GERÄT GEPRÜFT – nur nach der Hersteller-Unterlage geschrieben.
+#
+#    - Der Zähler hat nur RS485 (Modbus RTU). Für modbridge braucht es einen
+#      Umsetzer RS485 → Ethernet: entweder ein Modbus-Gateway (Modbus TCP)
+#      oder einen transparenten Umsetzer („RTU über TCP“ – dann am Gerät in
+#      devices.yaml `framer: rtu` setzen). IP-Adresse und Port des Umsetzers
+#      am Gerät in modbridge eintragen (502 ist nur der Vorgabewert).
+#    - Serielle Werkseinstellung laut Unterlage (am Umsetzer so einstellen):
+#      9600 Baud („2 = 9600 baud, default“), 8 Datenbits, keine Parität,
+#      1 Stoppbit („0 = One stop bit and no parity, default“), Modbus-Adresse 1
+#      („address: 1 to 247 for MODBUS Protocol, default 1“). Wählbar sind
+#      2400, 4800, 9600, 19200, 38400 Baud.
+#    - Unit-ID = Modbus-Adresse des Zählers (Werkseinstellung 1).
+#    - Adressen: Die Unterlage nennt je Wert die Registernummer (30001,
+#      30003 …) UND die Protokoll-Startadresse hexadezimal (00 00, 00 02 …).
+#      Hier steht die PROTOKOLL-STARTADRESSE in dezimal, address_base 0;
+#      die 3xxxx-Nummer steht jeweils im Kommentar. Es gilt
+#      Protokolladresse = 3xxxx-Nummer − 30001 = (Parameternummer − 1) × 2.
+#    - Messwerte: Input-Register, Funktion 04. Einstellungen: Holding-Register,
+#      Funktion 03. Jeder Wert ist eine 32-Bit-Gleitkommazahl (IEEE 754) über
+#      zwei Register: „Data Format: 4 bytes (2 registers) per parameter.
+#      Floating point format ( to IEEE 754) Most significant register first
+#      (Default).“ → byte_order big, word_order big. Die Reihenfolge lässt
+#      sich am Zähler umstellen (Holding-Register „Register Order“); ist sie
+#      umgestellt, kommt Unsinn an.
+#    - Höchstens 40 Werte je Abfrage: „The SDM630Modbus can transfer a maximum
+#      of 40 values in a single transaction; therefore the maximum number of
+#      registers requestable is 80.“ → max_block 80. Es muss immer eine gerade
+#      Zahl Register gelesen werden; das ist hier erfüllt, weil alle Punkte
+#      zwei Register belegen und auf geraden Adressen liegen.
+#    - gap_tolerance 0: Es werden nur Register gelesen, die in der Unterlage
+#      stehen. Was der Zähler bei nicht aufgeführten Registern antwortet, sagt
+#      die Unterlage nicht.
+#    - Die Werte kommen bereits in V, A, W, VA, var, Hz, kWh, kvarh – kein scale.
+#    - Je nach Anschlussart (3P4W, 3P3W, 1P2W) gelten nicht alle Werte; ein
+#      nicht gültiger Wert liefert 0 („Any parameter with a cross(X) will
+#      return the value zero“). In 3P3W sind das u. a. die Strangspannungen
+#      und die Leistungen je Phase, in 1P2W alles zu L2/L3 und L-L.
+#    - „Gesamt“-Energie (Parameter 172, 173, 180–182, 189–191) ist laut
+#      Fußnote 3 Bezug + Einspeisung, NICHT der Saldo („Total kWh / kVarh
+#      equals to Import + export“).
+#    - Leistungsfaktor: Vorzeichen zeigt die Stromrichtung (Fußnote 1).
+#      Leistungs-Mittelwert (Parameter 43): gerechnet als Bezug − Einspeisung
+#      (Fußnote 2). Zur Vorzeichenrichtung der Wirkleistung sagt die Unterlage
+#      nichts.
+#    - Parameter 44 „Maximum total system power demand“: in der Einheiten-
+#      spalte steht „VA“, beim zugehörigen Mittelwert (Parameter 43) „W“.
+#      Hier als W eingetragen (Leistungs-Mittelwert) – Widerspruch der Unterlage.
+#    - Seltener gebrauchte Werte (Phasenwinkel, THD, Strom-Mittelwerte, Ah,
+#      kVAh, Blindenergie je Phase) sind in Home Assistant zunächst
+#      ausgeschaltet und lassen sich dort einschalten.
+#    - Einstellungen (Holding-Register) sind ebenfalls Gleitkommazahlen und
+#      liefern eine Kennzahl; die Bedeutung steht im Namen.
+#    - NICHT enthalten: Passwort (40025), Passwortsperre (40015 – schon das
+#      Lesen setzt die Passwort-Zeitüberwachung zurück), Rücksetzen des
+#      Maximums (F010, nur schreibbar), Impulsausgang (Breite, Teiler,
+#      Energieart), „Register Order“ (im Text erwähnt, in der Tabelle ohne
+#      Adresse).
+#    - Andere Eastron-Zähler (SDM72, SDM120, SDM230) verwenden in großen Teilen
+#      dieselbe Registerbelegung. Dieses Profil ist aber NUR nach der
+#      SDM630-Unterlage geschrieben und für die anderen Zähler nicht geprüft.
+#    - NUR LESEND.
+# ============================================================================
+profile:
+  id: eastron_sdm630
+  manufacturer: Eastron
+  model: SDM630-Modbus V2
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: big
+    max_block: 80
+    gap_tolerance: 0
+
+  points:
+    # --- Strangspannungen L-N (30001 …) -----------------------------------
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: input, address: 0, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30001, 0x0000
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: input, address: 2, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30003
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: input, address: 4, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30005
+
+    # --- Ströme (30007 …) ---------------------------------------------------
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: input, address: 6, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # 30007
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: input, address: 8, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # 30009
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: input, address: 10, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # 30011, 0x000A
+
+    # --- Leistungen je Phase (30013 …) -------------------------------------
+    - {id: wirkleistung_l1, name: Wirkleistung L1, name_en: Active power L1, register: input, address: 12, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # 30013
+    - {id: wirkleistung_l2, name: Wirkleistung L2, name_en: Active power L2, register: input, address: 14, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # 30015
+    - {id: wirkleistung_l3, name: Wirkleistung L3, name_en: Active power L3, register: input, address: 16, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # 30017, 0x0010
+    - {id: scheinleistung_l1, name: Scheinleistung L1, name_en: Apparent power L1, register: input, address: 18, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # 30019
+    - {id: scheinleistung_l2, name: Scheinleistung L2, name_en: Apparent power L2, register: input, address: 20, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # 30021
+    - {id: scheinleistung_l3, name: Scheinleistung L3, name_en: Apparent power L3, register: input, address: 22, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # 30023
+    - {id: blindleistung_l1, name: Blindleistung L1, name_en: Reactive power L1, register: input, address: 24, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # 30025
+    - {id: blindleistung_l2, name: Blindleistung L2, name_en: Reactive power L2, register: input, address: 26, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # 30027
+    - {id: blindleistung_l3, name: Blindleistung L3, name_en: Reactive power L3, register: input, address: 28, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # 30029
+
+    # --- Leistungsfaktor und Phasenwinkel je Phase (30031 …) ----------------
+    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, name_en: Power factor L1, register: input, address: 30, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # 30031
+    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, name_en: Power factor L2, register: input, address: 32, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # 30033, 0x0020
+    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, name_en: Power factor L3, register: input, address: 34, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # 30035
+    - {id: phasenwinkel_l1, name: Phasenwinkel L1, name_en: Phase angle L1, register: input, address: 36, type: float32, unit: "°", state_class: measurement, precision: 1, enabled_by_default: false}  # 30037
+    - {id: phasenwinkel_l2, name: Phasenwinkel L2, name_en: Phase angle L2, register: input, address: 38, type: float32, unit: "°", state_class: measurement, precision: 1, enabled_by_default: false}  # 30039
+    - {id: phasenwinkel_l3, name: Phasenwinkel L3, name_en: Phase angle L3, register: input, address: 40, type: float32, unit: "°", state_class: measurement, precision: 1, enabled_by_default: false}  # 30041
+
+    # --- Mittel- und Summenwerte (30043 …) -----------------------------------
+    - {id: spannung_ln_mittel, name: Spannung L-N Mittelwert, name_en: Average voltage L-N, register: input, address: 42, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30043, 0x002A
+    - {id: strom_mittel, name: Strom Mittelwert, name_en: Average line current, register: input, address: 46, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # 30047, 0x002E
+    - {id: strom_summe, name: Strom Summe, name_en: Sum of line currents, register: input, address: 48, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # 30049, 0x0030
+    - {id: wirkleistung, name: Wirkleistung gesamt, name_en: Total active power, register: input, address: 52, type: float32, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 0}  # 30053, 0x0034
+    - {id: scheinleistung, name: Scheinleistung gesamt, name_en: Total apparent power, register: input, address: 56, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0}  # 30057, 0x0038
+    - {id: blindleistung, name: Blindleistung gesamt, name_en: Total reactive power, register: input, address: 60, type: float32, unit: var, device_class: reactive_power, state_class: measurement, precision: 0}  # 30061, 0x003C
+    - {id: leistungsfaktor, name: Leistungsfaktor gesamt, name_en: Total power factor, register: input, address: 62, type: float32, device_class: power_factor, state_class: measurement, precision: 3}  # 30063, 0x003E
+    - {id: phasenwinkel, name: Phasenwinkel gesamt, name_en: Total phase angle, register: input, address: 66, type: float32, unit: "°", state_class: measurement, precision: 1, enabled_by_default: false}  # 30067, 0x0042
+    - {id: frequenz, name: Frequenz, name_en: Frequency, register: input, address: 70, type: float32, unit: Hz, device_class: frequency, state_class: measurement, precision: 2}  # 30071, 0x0046
+
+    # --- Energiezähler gesamt (30073 …) -------------------------------------
+    - {id: energie_bezug, name: Energie Bezug, name_en: Energy import, register: input, address: 72, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30073, 0x0048
+    - {id: energie_einspeisung, name: Energie Einspeisung, name_en: Energy export, register: input, address: 74, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30075, 0x004A
+    - {id: blindenergie_bezug, name: Blindenergie Bezug, name_en: Reactive energy import, register: input, address: 76, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}  # 30077, 0x004C
+    - {id: blindenergie_einspeisung, name: Blindenergie Einspeisung, name_en: Reactive energy export, register: input, address: 78, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}  # 30079, 0x004E
+    - {id: scheinenergie, name: Scheinenergie gesamt, name_en: Total apparent energy, register: input, address: 80, type: float32, unit: kVAh, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30081, 0x0050
+    - {id: amperestunden, name: Amperestunden, name_en: Ampere hours, register: input, address: 82, type: float32, unit: Ah, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30083, 0x0052
+
+    # --- Mittelwerte (Demand) und deren Maximum (30085 …) --------------------
+    - {id: leistung_mittelwert, name: Wirkleistung Mittelwert (Demand), name_en: Total power demand, register: input, address: 84, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # 30085, 0x0054
+    # 30087: Einheitenspalte der Unterlage nennt "VA" – siehe Kopf
+    - {id: leistung_mittelwert_max, name: Wirkleistung Mittelwert Maximum, name_en: Maximum total power demand, register: input, address: 86, type: float32, unit: W, device_class: power, state_class: measurement, precision: 0}  # 30087, 0x0056
+    - {id: scheinleistung_mittelwert, name: Scheinleistung Mittelwert (Demand), name_en: Total apparent power demand, register: input, address: 100, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0, enabled_by_default: false}  # 30101, 0x0064
+    - {id: scheinleistung_mittelwert_max, name: Scheinleistung Mittelwert Maximum, name_en: Maximum total apparent power demand, register: input, address: 102, type: float32, unit: VA, device_class: apparent_power, state_class: measurement, precision: 0, enabled_by_default: false}  # 30103, 0x0066
+    - {id: neutralleiterstrom_mittelwert, name: Neutralleiterstrom Mittelwert (Demand), name_en: Neutral current demand, register: input, address: 104, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30105, 0x0068
+    - {id: neutralleiterstrom_mittelwert_max, name: Neutralleiterstrom Mittelwert Maximum, name_en: Maximum neutral current demand, register: input, address: 106, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30107, 0x006A
+
+    # --- Außenleiterspannungen L-L (30201 …) ---------------------------------
+    - {id: spannung_l1_l2, name: Spannung L1-L2, name_en: Voltage L1-L2, register: input, address: 200, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30201, 0x00C8
+    - {id: spannung_l2_l3, name: Spannung L2-L3, name_en: Voltage L2-L3, register: input, address: 202, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30203, 0x00CA
+    - {id: spannung_l3_l1, name: Spannung L3-L1, name_en: Voltage L3-L1, register: input, address: 204, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30205, 0x00CC
+    - {id: spannung_ll_mittel, name: Spannung L-L Mittelwert, name_en: Average voltage L-L, register: input, address: 206, type: float32, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 30207, 0x00CE
+
+    # --- Neutralleiterstrom (30225) ------------------------------------------
+    - {id: neutralleiterstrom, name: Neutralleiterstrom, name_en: Neutral current, register: input, address: 224, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2}  # 30225, 0x00E0
+
+    # --- Oberschwingungsgehalt THD (30235 …) ---------------------------------
+    - {id: thd_spannung_l1, name: THD Spannung L1, name_en: Voltage THD L1, register: input, address: 234, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30235, 0x00EA
+    - {id: thd_spannung_l2, name: THD Spannung L2, name_en: Voltage THD L2, register: input, address: 236, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30237, 0x00EC
+    - {id: thd_spannung_l3, name: THD Spannung L3, name_en: Voltage THD L3, register: input, address: 238, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30239, 0x00EE
+    - {id: thd_strom_l1, name: THD Strom L1, name_en: Current THD L1, register: input, address: 240, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30241, 0x00F0
+    - {id: thd_strom_l2, name: THD Strom L2, name_en: Current THD L2, register: input, address: 242, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30243, 0x00F2
+    - {id: thd_strom_l3, name: THD Strom L3, name_en: Current THD L3, register: input, address: 244, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30245, 0x00F4
+    - {id: thd_spannung_ln_mittel, name: THD Spannung L-N Mittelwert, name_en: Average voltage THD L-N, register: input, address: 248, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30249, 0x00F8
+    - {id: thd_strom_mittel, name: THD Strom Mittelwert, name_en: Average current THD, register: input, address: 250, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30251, 0x00FA
+
+    # --- Strom-Mittelwerte (Demand) je Phase (30259 …) -----------------------
+    - {id: strom_mittelwert_l1, name: Strom Mittelwert (Demand) L1, name_en: Current demand L1, register: input, address: 258, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30259, 0x0102
+    - {id: strom_mittelwert_l2, name: Strom Mittelwert (Demand) L2, name_en: Current demand L2, register: input, address: 260, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30261, 0x0104
+    - {id: strom_mittelwert_l3, name: Strom Mittelwert (Demand) L3, name_en: Current demand L3, register: input, address: 262, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30263, 0x0106
+    - {id: strom_mittelwert_max_l1, name: Strom Mittelwert Maximum L1, name_en: Maximum current demand L1, register: input, address: 264, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30265, 0x0108
+    - {id: strom_mittelwert_max_l2, name: Strom Mittelwert Maximum L2, name_en: Maximum current demand L2, register: input, address: 266, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30267, 0x010A
+    - {id: strom_mittelwert_max_l3, name: Strom Mittelwert Maximum L3, name_en: Maximum current demand L3, register: input, address: 268, type: float32, unit: A, device_class: current, state_class: measurement, precision: 2, enabled_by_default: false}  # 30269, 0x010C
+
+    # --- THD der Außenleiterspannungen (30335 …) -----------------------------
+    - {id: thd_spannung_l1_l2, name: THD Spannung L1-L2, name_en: Voltage THD L1-L2, register: input, address: 334, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30335, 0x014E
+    - {id: thd_spannung_l2_l3, name: THD Spannung L2-L3, name_en: Voltage THD L2-L3, register: input, address: 336, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30337, 0x0150
+    - {id: thd_spannung_l3_l1, name: THD Spannung L3-L1, name_en: Voltage THD L3-L1, register: input, address: 338, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30339, 0x0152
+    - {id: thd_spannung_ll_mittel, name: THD Spannung L-L Mittelwert, name_en: Average voltage THD L-L, register: input, address: 340, type: float32, unit: "%", state_class: measurement, precision: 1, enabled_by_default: false}  # 30341, 0x0154
+
+    # --- Energie gesamt = Bezug + Einspeisung (30343 …) -----------------------
+    - {id: energie_gesamt, name: Energie gesamt (Bezug + Einspeisung), name_en: Total energy (import + export), register: input, address: 342, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30343, 0x0156
+    - {id: blindenergie_gesamt, name: Blindenergie gesamt (Bezug + Einspeisung), name_en: Total reactive energy (import + export), register: input, address: 344, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2}  # 30345, 0x0158
+
+    # --- Wirkenergie je Phase (30347 …) --------------------------------------
+    - {id: energie_bezug_l1, name: Energie Bezug L1, name_en: Energy import L1, register: input, address: 346, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30347, 0x015A
+    - {id: energie_bezug_l2, name: Energie Bezug L2, name_en: Energy import L2, register: input, address: 348, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30349, 0x015C
+    - {id: energie_bezug_l3, name: Energie Bezug L3, name_en: Energy import L3, register: input, address: 350, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30351, 0x015E
+    - {id: energie_einspeisung_l1, name: Energie Einspeisung L1, name_en: Energy export L1, register: input, address: 352, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30353, 0x0160
+    - {id: energie_einspeisung_l2, name: Energie Einspeisung L2, name_en: Energy export L2, register: input, address: 354, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30355, 0x0162
+    - {id: energie_einspeisung_l3, name: Energie Einspeisung L3, name_en: Energy export L3, register: input, address: 356, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30357, 0x0164
+    - {id: energie_gesamt_l1, name: Energie gesamt L1 (Bezug + Einspeisung), name_en: Total energy L1 (import + export), register: input, address: 358, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30359, 0x0166
+    - {id: energie_gesamt_l2, name: Energie gesamt L2 (Bezug + Einspeisung), name_en: Total energy L2 (import + export), register: input, address: 360, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30361, 0x0168
+    - {id: energie_gesamt_l3, name: Energie gesamt L3 (Bezug + Einspeisung), name_en: Total energy L3 (import + export), register: input, address: 362, type: float32, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 2}  # 30363, 0x016A
+
+    # --- Blindenergie je Phase (30365 …) -------------------------------------
+    - {id: blindenergie_bezug_l1, name: Blindenergie Bezug L1, name_en: Reactive energy import L1, register: input, address: 364, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30365, 0x016C
+    - {id: blindenergie_bezug_l2, name: Blindenergie Bezug L2, name_en: Reactive energy import L2, register: input, address: 366, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30367, 0x016E
+    - {id: blindenergie_bezug_l3, name: Blindenergie Bezug L3, name_en: Reactive energy import L3, register: input, address: 368, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30369, 0x0170
+    - {id: blindenergie_einspeisung_l1, name: Blindenergie Einspeisung L1, name_en: Reactive energy export L1, register: input, address: 370, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30371, 0x0172
+    - {id: blindenergie_einspeisung_l2, name: Blindenergie Einspeisung L2, name_en: Reactive energy export L2, register: input, address: 372, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30373, 0x0174
+    - {id: blindenergie_einspeisung_l3, name: Blindenergie Einspeisung L3, name_en: Reactive energy export L3, register: input, address: 374, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30375, 0x0176
+    - {id: blindenergie_gesamt_l1, name: Blindenergie gesamt L1 (Bezug + Einspeisung), name_en: Total reactive energy L1 (import + export), register: input, address: 376, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30377, 0x0178
+    - {id: blindenergie_gesamt_l2, name: Blindenergie gesamt L2 (Bezug + Einspeisung), name_en: Total reactive energy L2 (import + export), register: input, address: 378, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30379, 0x017A
+    - {id: blindenergie_gesamt_l3, name: Blindenergie gesamt L3 (Bezug + Einspeisung), name_en: Total reactive energy L3 (import + export), register: input, address: 380, type: float32, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 2, enabled_by_default: false}  # 30381, 0x017C
+
+    # --- Geräteeinstellungen (Holding-Register, Funktion 03, nur lesend) -----
+    # Auch diese Werte sind Gleitkommazahlen ("Length : 4 byte, Data Format : Float").
+    - {id: mittelwert_periode, name: Mittelwert-Periode (Demand), name_en: Demand period, register: holding, address: 2, type: float32, unit: min, poll: slow, precision: 0, entity_category: diagnostic}  # 40003, 0x0002
+    - {id: anschlussart, name: "Anschlussart (1 = 1P2W, 2 = 3P3W, 3 = 3P4W)", name_en: "System type (1 = 1P2W, 2 = 3P3W, 3 = 3P4W)", register: holding, address: 10, type: float32, poll: slow, precision: 0, entity_category: diagnostic}  # 40011, 0x000A
+    - {id: paritaet_stoppbits, name: "Parität/Stoppbits (0 = N/1, 1 = E/1, 2 = O/1, 3 = N/2)", name_en: "Parity/stop bits (0 = N/1, 1 = E/1, 2 = O/1, 3 = N/2)", register: holding, address: 18, type: float32, poll: slow, precision: 0, entity_category: diagnostic}  # 40019, 0x0012
+    - {id: modbus_adresse, name: Modbus-Adresse, name_en: Modbus address, register: holding, address: 20, type: float32, poll: slow, precision: 0, entity_category: diagnostic}  # 40021, 0x0014
+    - {id: baudrate, name: "Baudrate (0 = 2400, 1 = 4800, 2 = 9600, 3 = 19200, 4 = 38400)", name_en: "Baud rate (0 = 2400, 1 = 4800, 2 = 9600, 3 = 19200, 4 = 38400)", register: holding, address: 28, type: float32, poll: slow, precision: 0, entity_category: diagnostic}  # 40029, 0x001C
+    # Seriennummer: "Length: 4 byte, Data Format: unsigned int32", Startadresse FC 00
+    - {id: seriennummer, name: Seriennummer, name_en: Serial number, register: holding, address: 64512, type: uint32, poll: slow, entity_category: diagnostic}  # 0xFC00
