@@ -116,7 +116,7 @@ MB.header("");
   });
 
   // --- 5: live check of the profile ----------------------------------------------------
-  const SHIFT_TITLES = { "-1": "eine Adresse tiefer", "0": "wie im Profil", "1": "eine Adresse höher" };
+  const SHIFT_TITLES = MB.SHIFT_TITLES;
   async function probe() {
     const box = $("probe-result");
     box.replaceChildren(h("div", { class: "muted" }, "Lese Werte …"));
@@ -137,17 +137,7 @@ MB.header("");
       box.replaceChildren(h("div", { class: "banner info" }, "Das Profil enthält noch keine Register. Trage das Gerät ein und füge die Register danach auf der Geräteseite mit „Punkt hinzufügen“ hinzu."));
       return;
     }
-    const cell = (c) => h("td", { class: c.shift === 0 ? "num now" : "num" },
-      c.text != null ? MB.data(c.text) : h("span", { class: "muted" }, MB.data(MB.server(c.error))));
-    const table = h("div", { class: "scroll" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", {}, "Punkt"), h("th", {}, "Adresse im Profil"),
-        ...res.rows[0].cells.map((c) => h("th", { class: c.shift === 0 ? "num now" : "num" }, SHIFT_TITLES[c.shift])))),
-      h("tbody", {}, ...res.rows.map((r) => h("tr", {},
-        h("td", {}, MB.data(r.name)), h("td", { class: "mono" }, MB.data(`${r.register} ${r.address}`)),
-        ...r.cells.map(cell))))));
-    const good = res.rows.filter((r) => r.cells.find((c) => c.shift === 0).text != null).length;
-    const parts = [table,
-      h("p", {}, T`${good} von ${res.rows.length} Werten ließen sich an der Adresse aus dem Profil lesen.`),
+    const parts = [...MB.probeTable(res),
       h("p", {}, h("b", {}, "So liest du die Tabelle:"), " ",
         "Stehen in der mittleren Spalte glaubwürdige Werte (eine Temperatur um 20–60 °C, eine Spannung um 230 V), passt das Profil – weiter mit dem nächsten Schritt. Stehen die glaubwürdigen Werte in einer Nachbarspalte, ist das Profil um eine Adresse verschoben. „Modbus-Exception 2“ heißt: Dieses Register gibt es im Gerät nicht."),
     ];

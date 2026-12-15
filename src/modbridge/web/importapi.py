@@ -4,6 +4,7 @@
     POST api/import/upload     {filename, data: base64}  -> token, sheets, first sheet
     POST api/import/sheet      {token, sheet}            -> header guess, mapping, rows
     POST api/import/preview    {token, sheet, settings}  -> row results + YAML
+    POST api/import/probe      {..., host, port, unit_id, framer?}  read some points, save nothing
     POST api/import/save       {..., overwrite}          -> /config/profiles/<id>.yaml
     POST api/devices/add       {id, name, profile, host, port?, unit_id?, framer?}
     POST api/devices/update    {id, name?, profile?, host?, port?, unit_id?, enabled?}
@@ -64,7 +65,7 @@ from modbridge.modbus.planner import ReadBlock
 from modbridge.mqtt.discovery import device_class_problem
 from modbridge.mqtt.publisher import format_value
 from modbridge.profiles.loader import BUNDLED_PROFILE_DIR, ProfileLibrary, load_profiles
-from modbridge.profiles.model import DataType, Point, ProfileDefaults, ProfileFile
+from modbridge.profiles.model import DataType, Point, Profile, ProfileDefaults, ProfileFile
 
 if TYPE_CHECKING:
     from modbridge.web.app import WebState
@@ -116,6 +117,15 @@ class PreviewBody(SheetBody):
 
 class SaveBody(PreviewBody):
     overwrite: bool = False
+
+
+class ImportProbeBody(PreviewBody):
+    """Live check before saving: read some points of the list from a device."""
+
+    host: str = Field(min_length=1, max_length=253)
+    port: int = Field(ge=1, le=65535)
+    unit_id: int = Field(ge=0, le=255)
+    framer: Literal["tcp", "rtu"] = "tcp"
 
 
 class AddDeviceBody(BaseModel):
@@ -634,15 +644,13 @@ def create_router(state: WebState) -> APIRouter:
         log.info("Profil %r ohne Punkte angelegt (%s)", body.id, target.name)
         return {"ok": True, "profile": body.id, "file": target.name}
 
-    @router.post("/api/setup/probe")
-    async def probe(body: ProbeBody) -> dict[str, Any]:
+    async def probe_profile(
+        profile: Profile, host: str, port: int, unit_id: int, framer: str, what: str
+    ) -> dict[str, Any]:
         """Read the first points of a profile - at their address and one below and above.
 
         Read only. Shows at once whether a document counts its registers from 0 or from 1.
         """
-        profile = library().profiles.get(body.profile)
-        if profile is None:
-            raise HTTPException(404, f"Profil {body.profile!r} nicht gefunden")
         defaults = profile.defaults
         result: dict[str, Any] = {
             "profile": profile.id,
@@ -664,8 +672,7 @@ def create_router(state: WebState) -> APIRouter:
             (
                 ctx.client
                 for ctx in state.devices.values()
-                if (ctx.client.host, ctx.client.port, ctx.client.unit_id)
-                == (body.host, body.port, body.unit_id)
+                if (ctx.client.host, ctx.client.port, ctx.client.unit_id) == (host, port, unit_id)
                 and ctx.client.connected
             ),
             None,
@@ -673,7 +680,7 @@ def create_router(state: WebState) -> APIRouter:
         temp = None
         if client is None:
             client = temp = DeviceClient(
-                body.host, body.port, body.unit_id, timeout=3.0, request_gap=0.1, framer=body.framer
+                host, port, unit_id, timeout=3.0, request_gap=0.1, framer=framer
             )
         try:
             if temp is not None:
@@ -712,14 +719,36 @@ def create_router(state: WebState) -> APIRouter:
             if temp is not None:
                 await temp.close()
         log.info(
-            "Einrichtung: %d Punkt(e) von Profil %r an %s:%d Unit %d probegelesen",
+            "%s: %d Punkt(e) von Profil %r an %s:%d Unit %d probegelesen",
+            what,
             len(points),
             profile.id,
-            body.host,
-            body.port,
-            body.unit_id,
+            host,
+            port,
+            unit_id,
         )
         return result
+
+    @router.post("/api/setup/probe")
+    async def probe(body: ProbeBody) -> dict[str, Any]:
+        """Live check of a saved profile on a device that need not be configured yet."""
+        profile = library().profiles.get(body.profile)
+        if profile is None:
+            raise HTTPException(404, f"Profil {body.profile!r} nicht gefunden")
+        return await probe_profile(
+            profile, body.host, body.port, body.unit_id, body.framer, "Einrichtung"
+        )
+
+    @router.post("/api/import/probe")
+    async def import_probe(body: ImportProbeBody) -> dict[str, Any]:
+        """Live check of the register list as it is set up right now. Nothing is saved."""
+        _, res = run(body)
+        if res.profile is None:
+            raise HTTPException(422, "; ".join(res.errors) or "Kein gültiges Profil")
+        profile = Profile.model_validate(res.profile)
+        return await probe_profile(
+            profile, body.host, body.port, body.unit_id, body.framer, "Import"
+        )
 
     def connection_of(device_id: str) -> tuple[DeviceClient | None, DeviceClient, ProfileDefaults]:
         """(running client or None, short-lived client, profile defaults) of a device."""

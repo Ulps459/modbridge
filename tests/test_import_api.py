@@ -678,3 +678,45 @@ async def test_address_base_of_a_profile_can_be_changed(api):
     assert (
         await c.post("/api/profiles/gibt_es_nicht/address_base", json={"address_base": 0})
     ).status_code == 404
+
+
+async def test_import_probe_reads_the_list_from_a_device_before_saving(api, simulator):
+    """Live check of the import: the list as set up right now, read only, nothing saved."""
+    make, cfg = api
+    _, port = simulator
+    c = await make()
+    data = "Name;Adresse;Typ;Faktor;Einheit\nVorlauf;1;int16;0,1;°C\nRuecklauf;2;int16;0,1;°C\n"
+    up = await uploaded(c, data.encode())
+    settings = {
+        **SETTINGS,
+        "address_base": 0,
+        "default_register": "input",
+        "mapping": up["mapping"],
+    }
+    body = {
+        "token": up["token"],
+        "sheet": "CSV",
+        "settings": settings,
+        "host": "127.0.0.1",
+        "port": port,
+        "unit_id": 1,
+    }
+    r = await c.post("/api/import/probe", json=body)
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["address_base"] == 0 and [row["address"] for row in res["rows"]] == [1, 2]
+    first = res["rows"][0]
+    assert [cell["shift"] for cell in first["cells"]] == [-1, 0, 1]
+    assert first["cells"][1]["text"].endswith("°C")
+    assert not (cfg / "profiles" / "meine_wp.yaml").exists()  # nothing was saved
+
+    # the other way of counting moves every read by one address
+    counted = {**body, "settings": {**settings, "address_base": 1}}
+    shifted = (await c.post("/api/import/probe", json=counted)).json()
+    assert shifted["rows"][0]["cells"][1]["address"] == 0
+
+    r = await c.post("/api/import/probe", json={**body, "port": 1})
+    assert r.status_code == 502 and "Keine Verbindung" in r.json()["detail"]
+    # a list without a usable profile: the reason instead of a read
+    broken = {**body, "settings": {**settings, "mapping": {}}}
+    assert (await c.post("/api/import/probe", json=broken)).status_code == 422

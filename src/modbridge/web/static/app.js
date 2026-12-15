@@ -232,6 +232,24 @@ MB.framerSelect = (current) => MB.h("select", {
   title: "Modbus TCP: Gerät oder Wandler spricht Modbus TCP (Normalfall). RTU über TCP: ein RS485-Wandler reicht die seriellen RTU-Telegramme nur durch („transparent“, „TCP Server“).",
 }, [["tcp", "Modbus TCP"], ["rtu", "RTU über TCP (Wandler)"]].map(([v, text]) => MB.h("option", { value: v, selected: v === (current || "tcp") }, text)));
 
+MB.SHIFT_TITLES = { "-1": "eine Adresse tiefer", "0": "wie im Profil", "1": "eine Adresse höher" };
+
+/** Result of a live check (api/setup/probe, api/import/probe) as table with a summary line. */
+MB.probeTable = function (res) {
+  const h = MB.h;
+  const cell = (c) => h("td", { class: c.shift === 0 ? "num now" : "num" },
+    c.text != null ? MB.data(c.text) : h("span", { class: "muted" }, MB.data(MB.server(c.error))));
+  const table = h("div", { class: "scroll" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, "Punkt"), h("th", {}, "Adresse im Profil"),
+      ...res.rows[0].cells.map((c) => h("th", { class: c.shift === 0 ? "num now" : "num" }, MB.SHIFT_TITLES[c.shift])))),
+    h("tbody", {}, ...res.rows.map((r) => h("tr", {},
+      h("td", {}, MB.data(r.name)), h("td", { class: "mono" }, MB.data(`${r.register} ${r.address}`)),
+      ...r.cells.map(cell))))));
+  const good = res.rows.filter((r) => r.cells.find((c) => c.shift === 0).text != null).length;
+  return [table,
+    h("p", {}, MB.T`${good} von ${res.rows.length} Werten ließen sich an der Adresse aus dem Profil lesen.`)];
+};
+
 /** Header with navigation and live bridge status. */
 MB.header = function (active) {
   // relative links: the UI also runs behind the HA ingress path
