@@ -25,4 +25,15 @@ jobs:
       - name: Types
         run: mypy
       - name: Tests (simulator only, no real devices)
-        run: pytest -q --cov=modbridge --cov-report=term-missing:skip-covered --cov-fail-under=94
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -o pipefail
+          pytest -v --cov=modbridge --cov-report=term-missing:skip-covered --cov-fail-under=94 2>&1 | tee pytest.log
+      - name: Name the failed or hanging tests
+        if: failure()
+        shell: bash
+        run: |
+          # annotations can be read without the log
+          grep -E "^(FAILED|ERROR) " pytest.log | cut -c1-300 | while read -r line; do echo "::error::$line"; done || true
+          echo "::error::last line of the test output: $(grep -E '^tests/' pytest.log | tail -1 | cut -c1-300)"
