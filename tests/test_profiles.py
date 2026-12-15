@@ -233,6 +233,27 @@ def test_load_profiles_override_and_errors(tmp_path):
     assert "ungültig" in lib.errors[user / "broken.yaml"]
 
 
+def test_load_profiles_quiet_keeps_the_notes_out_of_the_log(tmp_path, caplog):
+    """The web UI reloads the library on many requests - notes belong to the start only."""
+    bundled, user = tmp_path / "bundled", tmp_path / "user"
+    bundled.mkdir()
+    user.mkdir()
+    write_profile(bundled / "a.yaml", "a")
+    write_profile(user / "a.yaml", "a", model="user")
+    (user / "broken.yaml").write_text("profile: {id: x}", encoding="utf-8")
+
+    with caplog.at_level("INFO", logger="modbridge.profiles.loader"):
+        load_profiles([bundled, user])
+    assert any("überschreibt" in r.getMessage() for r in caplog.records)
+
+    caplog.clear()
+    with caplog.at_level("INFO", logger="modbridge.profiles.loader"):
+        lib = load_profiles([bundled, user], quiet=True)
+    assert lib.get("a").model == "user"
+    # a faulty profile is still reported
+    assert [r.levelname for r in caplog.records] == ["ERROR"]
+
+
 def test_load_profile_file_yaml_error(tmp_path):
     f = tmp_path / "x.yaml"
     f.write_text("profile: [", encoding="utf-8")

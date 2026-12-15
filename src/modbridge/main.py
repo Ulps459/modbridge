@@ -241,7 +241,7 @@ class DeviceRuntime:
             cfg = load_config(self.state_dir / "devices.yaml")
         except ConfigError as err:
             return str(err)
-        lib = load_profiles([BUNDLED_PROFILE_DIR, self.state_dir / "profiles"])
+        lib = load_profiles([BUNDLED_PROFILE_DIR, self.state_dir / "profiles"], quiet=True)
         dev = next((d for d in cfg.devices if d.id == device_id), None)
         was_running = await self.halt(device_id)
         if dev is None:

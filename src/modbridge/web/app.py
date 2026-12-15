@@ -431,9 +431,9 @@ def create_app(state: WebState) -> FastAPI:
         cfg = next((d for d in configured if d.id == device_id), None)
         if cfg is None:
             raise unknown
-        profile = load_profiles([BUNDLED_PROFILE_DIR, state.config_dir / "profiles"]).get(
-            cfg.profile
-        )
+        profile = load_profiles(
+            [BUNDLED_PROFILE_DIR, state.config_dir / "profiles"], quiet=True
+        ).get(cfg.profile)
         if profile is None:
             raise HTTPException(
                 404, f"Profil {cfg.profile!r} von Gerät {device_id!r} fehlt oder ist fehlerhaft"
