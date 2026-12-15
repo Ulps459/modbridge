@@ -12,6 +12,7 @@
     POST api/profiles/<id>/points  {point_id?, point?}  add, change or delete one point
     GET  api/profiles/<id>/export  the profile file as download (for sharing)
     POST api/profiles/upload   {filename, data: base64, overwrite?}  take over a profile file
+    POST api/devices/<id>/probe  {point}  read one point as entered, before it is saved
 
 Uploaded tables are kept in memory for a short time (MAX_UPLOADS, UPLOAD_TTL).
 New devices are never write-enabled. Added, changed and removed devices take effect
@@ -77,6 +78,19 @@ MAX_B64 = importer.MAX_FILE_BYTES * 4 // 3 + 16
 MAX_PROFILE_BYTES = 1_000_000
 PROBE_POINTS = 8  # points read by the live check of the setup assistant
 PROBE_SHIFTS = (-1, 0, 1)
+# what decides how a point is read and shown - the rest of the dialog does not matter here
+PROBE_FIELDS = (
+    "register",
+    "address",
+    "type",
+    "length",
+    "scale",
+    "offset",
+    "unit",
+    "precision",
+    "options",
+    "bits",
+)
 
 
 @dataclass
@@ -174,6 +188,12 @@ class ProbeBody(BaseModel):
     port: int = Field(ge=1, le=65535)
     unit_id: int = Field(ge=0, le=255)
     framer: Literal["tcp", "rtu"] = "tcp"
+
+
+class ProbePointBody(BaseModel):
+    """One point as entered in the dialog of the device page - read once, nothing is saved."""
+
+    point: dict[str, Any]
 
 
 class AddressBaseBody(BaseModel):
@@ -700,6 +720,96 @@ def create_router(state: WebState) -> APIRouter:
             body.unit_id,
         )
         return result
+
+    def connection_of(device_id: str) -> tuple[DeviceClient | None, DeviceClient, ProfileDefaults]:
+        """(running client or None, short-lived client, profile defaults) of a device."""
+        ctx = state.devices.get(device_id)
+        if ctx is not None:
+            c = ctx.client
+            temp = DeviceClient(
+                c.host, c.port, c.unit_id, timeout=3.0, request_gap=0.1, framer=c.framer
+            )
+            return c, temp, ctx.profile.defaults
+        unknown = HTTPException(404, f"Unbekanntes Gerät {device_id!r}")
+        if state.config_dir is None:
+            raise unknown
+        try:
+            configured = load_config(state.config_dir / "devices.yaml").devices
+        except (ConfigError, OSError) as err:
+            raise unknown from err
+        cfg = next((d for d in configured if d.id == device_id), None)
+        if cfg is None:
+            raise unknown
+        profile = library().profiles.get(cfg.profile)
+        if profile is None:
+            raise HTTPException(404, f"Profil {cfg.profile!r} nicht gefunden")
+        d = profile.defaults
+        temp = DeviceClient(
+            cfg.host,
+            cfg.port if cfg.port is not None else d.port,
+            cfg.unit_id if cfg.unit_id is not None else d.unit_id,
+            timeout=3.0,
+            request_gap=0.1,
+            framer=cfg.framer,
+        )
+        return None, temp, d
+
+    @router.post("/api/devices/{device_id}/probe")
+    async def probe_point(device_id: str, body: ProbePointBody) -> dict[str, Any]:
+        """Read one point the way it is entered in the dialog. Read only, nothing is saved."""
+        running, temp, defaults = connection_of(device_id)
+        raw: dict[str, Any] = {
+            k: body.point[k] for k in PROBE_FIELDS if body.point.get(k) is not None
+        }
+        for key in ("options", "bits"):  # JSON has only text keys
+            entries = raw.get(key)
+            if isinstance(entries, dict):
+                raw[key] = {
+                    int(k) if isinstance(k, str) and k.lstrip("-").isdigit() else k: v
+                    for k, v in entries.items()
+                }
+        if raw.get("type") == "bitfield" and not raw.get("bits"):
+            raw["type"] = "uint16"  # no bit names yet: show the number
+        try:
+            point = Point.model_validate({"id": "probe", "name": "Probe", **raw})
+        except ValidationError as err:
+            raise HTTPException(422, "Ungültig:\n" + format_validation_error(err)) from err
+        if point.is_todo:
+            raise HTTPException(422, "Adresse fehlt (TODO) – es gibt nichts zu lesen")
+        start = point.protocol_address(defaults.address_base)
+        size = 1 if point.register_type.is_bit else point.register_count
+        if start < 0 or start + size > 65536:
+            raise HTTPException(422, f"Adresse {start} liegt außerhalb von 0…65535")
+        block = ReadBlock(point.register_type, start, size, "probe", (point,))
+        client = running if running is not None and running.connected else temp
+        try:
+            if client is temp:
+                await temp.connect()
+            data = await client.read(block)
+            text = _probe_text(point, defaults, data)
+        except ModbusReadError as err:
+            raise HTTPException(
+                502, f"Gerät antwortet mit Modbus-Exception {err.exception_code}"
+            ) from err
+        except ModbusConnectionError as err:
+            raise HTTPException(502, f"Keine Verbindung: {err}") from err
+        except CodecError as err:
+            raise HTTPException(422, str(err)) from err
+        finally:
+            await temp.close()
+        log.info(
+            "Gerät %r: %s %d (%d Register/Bits) probegelesen",
+            device_id,
+            point.register_type.value,
+            start,
+            size,
+        )
+        return {
+            "address": start,
+            "count": size,
+            "text": text,
+            "raw": [bool(v) if point.register_type.is_bit else f"0x{int(v):04X}" for v in data],
+        }
 
     @router.post("/api/profiles/{profile_id}/address_base")
     async def set_address_base(profile_id: str, body: AddressBaseBody) -> dict[str, Any]:

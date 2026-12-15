@@ -653,3 +653,67 @@ async def test_setup_probe_skips_sunspec_profiles(web):
         "sunspec": True,
         "rows": [],
     }
+
+
+async def test_probe_point_reads_one_point_as_entered(web):
+    """Dialog „Punkt hinzufügen“: read the register before it is saved (read only)."""
+    _, _, make = web
+    _, http = await make()
+    shown = (await http.get("/api/devices/wp")).json()["points"]
+    want = next(p for p in shown if p["id"] == "vorlauf_temp")
+    point = {"register": "input", "address": 1, "type": "int16", "scale": 0.1, "unit": "°C"}
+    r = await http.post("/api/devices/wp/probe", json={"point": {**point, "precision": 1}})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["address"] == 1 and res["count"] == 1
+    assert re.fullmatch(r"0x[0-9A-F]{4}", res["raw"][0])
+    assert res["text"].endswith(" °C")
+    assert abs(float(res["text"].split()[0]) - float(want["display"])) < 5
+
+    # other fields of the dialog (name, write limits, ...) do not matter for reading
+    r = await http.post(
+        "/api/devices/wp/probe", json={"point": {**point, "name": "x", "write": {"min": 1}}}
+    )
+    assert r.status_code == 200
+    # a bitfield without bit names yet shows the number
+    r = await http.post(
+        "/api/devices/wp/probe",
+        json={"point": {"register": "input", "address": 1, "type": "bitfield"}},
+    )
+    assert r.status_code == 200 and r.json()["text"].isdigit()
+
+
+async def test_probe_point_says_what_is_wrong(web):
+    _, _, make = web
+    _, http = await make()
+    base = {"register": "input", "address": 1, "type": "int16"}
+    r = await http.post("/api/devices/wp/probe", json={"point": {**base, "address": "TODO"}})
+    assert r.status_code == 422 and "TODO" in r.json()["detail"]
+    r = await http.post("/api/devices/wp/probe", json={"point": {**base, "type": "string"}})
+    assert r.status_code == 422 and "length" in r.json()["detail"]
+    r = await http.post("/api/devices/wp/probe", json={"point": {**base, "address": 60000}})
+    assert r.status_code == 502 and "Modbus-Exception" in r.json()["detail"]
+    r = await http.post("/api/devices/unbekannt/probe", json={"point": base})
+    assert r.status_code == 404
+
+
+async def test_probe_point_of_a_switched_off_device(web, tmp_path):
+    """Not running: the connection data comes from devices.yaml."""
+    _, port, make = web
+    state, http = await make(devices=False)
+    state.config_dir = tmp_path
+    (tmp_path / "devices.yaml").write_text(
+        "mqtt: {host: 127.0.0.1}\n"
+        "devices:\n"
+        f"  - {{id: aus, name: Aus, profile: demo_heatpump, host: 127.0.0.1, port: {port},"
+        " enabled: false}\n"
+        "  - {id: weg, name: Weg, profile: demo_heatpump, host: 127.0.0.1, port: 1,"
+        " enabled: false}\n",
+        encoding="utf-8",
+    )
+    point = {"register": "input", "address": 0, "type": "int16", "scale": 0.1}
+    r = await http.post("/api/devices/aus/probe", json={"point": point})
+    assert r.status_code == 200, r.text
+    assert r.json()["address"] == 0
+    r = await http.post("/api/devices/weg/probe", json={"point": point})
+    assert r.status_code == 502 and "Keine Verbindung" in r.json()["detail"]

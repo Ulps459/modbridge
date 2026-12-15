@@ -312,3 +312,8 @@ a.pill-link { text-decoration: none; }
 .card h3 .latency { font-size: .85rem; font-weight: 400; margin-left: .3rem; white-space: nowrap; }
 .card h3 .pill { margin-left: .2rem; }
 button.fold-btn { border: 0; background: none; color: var(--accent); padding: 0 .4rem 0 0; font-size: 1rem; cursor: pointer; }
+
+/* point dialog: read the register before saving */
+.probe { flex-basis: 100%; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.probe > .muted { flex-basis: 100%; }
+.probe-result .pill { white-space: normal; }

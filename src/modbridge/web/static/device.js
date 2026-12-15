@@ -78,6 +78,38 @@ async function editPoint(pointId) {
   if (!pointId) name.addEventListener("input", () => { if (!id.dataset.touched) id.value = MB.slug(name.value); });
   id.addEventListener("input", () => { id.dataset.touched = "1"; });
 
+  // read the register the way it is entered - before saving, read only
+  const probeOut = h("div", { class: "probe-result", "aria-live": "polite" });
+  const probeBtn = h("button", { type: "button", onclick: async () => {
+    const a = address.value.trim();
+    const point = {
+      register: register.value, address: /^\d+$/.test(a) ? +a : a.toUpperCase(), type: type.value,
+      length: numOrNull(length), scale: numOrNull(scale), offset: numOrNull(offset),
+      unit: textOrNull(unit), precision: numOrNull(precision),
+    };
+    try {
+      const opts = parseLines(options.value, MB.t("Auswahltexte"));
+      if (opts.length) point.options = Object.fromEntries(opts);
+      const bitLines = type.value === "bitfield" ? parseLines(bits.value, "Bits") : [];
+      if (bitLines.length) {
+        point.bits = Object.fromEntries(bitLines.map(([n, text]) =>
+          [n, { id: "bit_" + n, name: text.split(";")[0].trim() }]));
+      }
+    } catch (e) { MB.toast(e.message, "bad"); return; }
+    probeBtn.disabled = true;
+    probeOut.replaceChildren(h("span", { class: "muted" }, "Lese …"));
+    try {
+      const r = await MB.api(`api/devices/${encodeURIComponent(deviceId)}/probe`, { body: { point } });
+      const rawText = r.raw.map((v) => (typeof v === "boolean" ? (v ? "1" : "0") : v)).join(" ");
+      probeOut.replaceChildren(
+        h("span", { class: "pill ok" }, T`Gelesen: ${r.text}`), " ",
+        h("span", { class: "muted mono" }, T`Protokolladresse ${r.address}, roh: ${rawText}`));
+    } catch (e) {
+      probeOut.replaceChildren(h("span", { class: "pill bad" }, e.message));
+    }
+    probeBtn.disabled = false;
+  } }, "Jetzt lesen");
+
   const dlg = h("dialog", {});
   const close = () => { dlg.close(); dlg.remove(); };
   const send = async (body, what) => {
@@ -103,6 +135,9 @@ async function editPoint(pointId) {
     MB.field("Schreiben: Min", wMin), MB.field("Schreiben: Max", wMax),
     sunspec ? null : MB.field("Auswahltexte (Wert = Text)", options),
     sunspec ? null : MB.field("Bits (nur bitfield: Nr = Name)", bits), pollList,
+    sunspec ? null : h("div", { class: "probe" },
+      probeBtn, probeOut,
+      h("div", { class: "muted" }, "Liest das Register einmal vom Gerät, so wie es oben eingetragen ist – nur lesend, gespeichert wird nichts. Passt der Wert nicht: Adresse um 1 verschieben, Datentyp oder Faktor prüfen.")),
     h("div", { class: "write" },
       h("button", { class: "primary", type: "submit" }, "Speichern"),
       h("button", { type: "button", onclick: close }, "Abbrechen"),

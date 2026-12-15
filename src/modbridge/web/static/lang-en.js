@@ -468,6 +468,12 @@ window.MB_EN = {
   "unter": "below",
   "einfügen. Schreiben bleibt aus (": "– writing stays off (",
 
+  "Jetzt lesen": "Read now",
+  "Lese …": "Reading …",
+  "Gelesen: {0}": "Read: {0}",
+  "Protokolladresse {0}, roh: {1}": "protocol address {0}, raw: {1}",
+  "Liest das Register einmal vom Gerät, so wie es oben eingetragen ist – nur lesend, gespeichert wird nichts. Passt der Wert nicht: Adresse um 1 verschieben, Datentyp oder Faktor prüfen.": "Reads the register once from the device, the way it is entered above – read only, nothing is saved. If the value does not fit: shift the address by 1, check data type or factor.",
+
   "Filtern": "Filter",
   "Keine Einträge.": "No entries.",
   "Zeit": "Time",
