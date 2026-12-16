@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.21.1
+
+- Schneller beim Hinzufügen und Ändern eines Geräts: Die mitgelieferten Profile werden
+  etwa zehnmal so schnell eingelesen. Bisher stand die Abfrage aller Geräte in dieser
+  Zeit kurz still, und mit jedem neuen Profil wurde es länger.
+
 ## 0.21.0
 
 - Oberfläche: neues Logo mit den zwei Pfeilen neben dem Schriftzug, Schriftzug in Grau,
