@@ -719,3 +719,24 @@ async def test_probe_point_of_a_switched_off_device(web, tmp_path):
     assert r.json()["address"] == 0
     r = await http.post("/api/devices/weg/probe", json={"point": point})
     assert r.status_code == 502 and "Keine Verbindung" in r.json()["detail"]
+
+
+def test_point_dialog_offers_every_device_class_modbridge_knows():
+    """The selection list in device.js and the lists in mqtt/discovery.py must not drift apart."""
+    import re
+    from pathlib import Path
+
+    import modbridge.web
+    from modbridge.mqtt import discovery
+
+    script = (Path(modbridge.web.__file__).parent / "static" / "device.js").read_text("utf-8")
+    start = script.index("const DC_COMMON")
+    offered = set(
+        re.findall(r"[a-z0-9_]+", script[start : script.index("function deviceClassSelect")])
+    )
+    known = (
+        discovery.SENSOR_DEVICE_CLASSES
+        | discovery.BINARY_SENSOR_DEVICE_CLASSES
+        | set(discovery.SWITCH_DEVICE_CLASSES)
+    )
+    assert known <= offered, known - offered

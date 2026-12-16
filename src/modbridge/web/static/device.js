@@ -15,6 +15,29 @@ const REGISTERS = ["holding", "input", "coil", "discrete_input"];
 const TYPES = ["int16", "uint16", "int8", "int32", "uint32", "float32", "int64", "uint64", "float64", "bool", "string", "bitfield"];
 const STATE_CLASSES = ["", "measurement", "total", "total_increasing"];
 
+// Device classes of Home Assistant - the same names as in mqtt/discovery.py (a test compares them)
+const DC_COMMON = ["temperature", "power", "energy", "voltage", "current", "frequency", "power_factor", "pressure", "humidity", "duration", "volume_flow_rate"];
+const DC_SENSOR = ("absolute_humidity apparent_power aqi area atmospheric_pressure battery blood_glucose_concentration carbon_dioxide " +
+  "carbon_monoxide conductivity current data_rate data_size date distance duration energy energy_distance energy_storage enum " +
+  "frequency gas humidity illuminance irradiance moisture monetary nitrogen_dioxide nitrogen_monoxide nitrous_oxide ozone ph " +
+  "pm1 pm10 pm25 pm4 power power_factor precipitation precipitation_intensity pressure reactive_energy reactive_power " +
+  "signal_strength sound_pressure speed sulphur_dioxide temperature temperature_delta timestamp volatile_organic_compounds " +
+  "volatile_organic_compounds_parts voltage volume volume_flow_rate volume_storage water weight wind_direction wind_speed").split(" ");
+const DC_BINARY = ("battery battery_charging carbon_monoxide cold connectivity door garage_door gas heat light lock moisture motion " +
+  "moving occupancy opening plug power presence problem running safety smoke sound tamper update vibration window").split(" ");
+const DC_SWITCH = ["outlet", "switch"];
+
+/** Selection list of the device classes; a class of the profile that is not in the lists is kept. */
+function deviceClassSelect(current, groups) {
+  const known = groups.some(([, values]) => values.includes(current));
+  const el = h("select", { title: "Geräteklasse von Home Assistant: sagt, was der Wert ist (Temperatur, Leistung, Energie …). Im Zweifel leer lassen." },
+    h("option", { value: "" }, "–"),
+    current && !known ? h("option", { value: current }, current) : null,
+    groups.map(([label, values]) => h("optgroup", { label: MB.t(label) }, values.map((v) => h("option", { value: v }, v)))));
+  el.value = current || "";
+  return el;
+}
+
 const select = (values, current) => h("select", {},
   values.map((v) => h("option", { value: v, selected: v === (current ?? "") }, v || "–")));
 const num = (value, attrs = {}) => h("input", { type: "number", step: "any", value: value ?? "", ...attrs });
@@ -56,7 +79,8 @@ async function editPoint(pointId) {
   const scale = num(raw.scale, { placeholder: "1" });
   const offset = num(raw.offset, { placeholder: "0" });
   const unit = h("input", { size: 6, value: raw.unit || "" });
-  const deviceClass = h("input", { size: 14, value: raw.device_class || "", placeholder: "z. B. temperature", title: "Geräteklasse von Home Assistant, z. B. temperature, power, energy. Bei Schaltern leer lassen (oder outlet/switch). Kein Datentyp wie bool." });
+  const deviceClass = deviceClassSelect(raw.device_class, [["Häufig gebraucht", DC_COMMON], ["Zahlenwerte", DC_SENSOR],
+    ["Meldungen (Ein/Aus)", DC_BINARY], ["Schalter", DC_SWITCH]]);
   const stateClass = select(STATE_CLASSES, raw.state_class);
   const poll = h("input", { size: 8, value: raw.poll || "", placeholder: "normal", list: "poll-classes",
     title: "fast = alle 2 s, normal = alle 10 s, slow = alle 60 s (Zeiten in devices.yaml änderbar)" });
@@ -208,7 +232,8 @@ async function editPoint(pointId) {
           ? MB.t("Adressen in diesem Profil zählen ab 1, wie in der Unterlage: modbridge zieht beim Abfragen 1 ab.")
           : MB.t("Adressen in diesem Profil sind Protokolladressen (ab 0).")),
       ].filter(Boolean).join(" "), " ",
-      h("a", { href: "help#adressen" }, "Anleitung: Registeradressen richtig eintragen")));
+      h("a", { href: "help#adressen" }, "Anleitung: Registeradressen richtig eintragen"), " · ",
+      h("a", { href: "help#felder" }, "Anleitung: alle Felder erklärt")));
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -230,7 +255,7 @@ async function editCalculated(pointId) {
     placeholder: "z. B. leistung_l1 + leistung_l2 + leistung_l3",
     title: "Punkt-IDs dieses Geräts, Zahlen, + - * /, Klammern sowie min(a, b), max(a, b), abs(a), round(a, 1)" });
   const unit = h("input", { size: 6, value: raw.unit || "" });
-  const deviceClass = h("input", { size: 14, value: raw.device_class || "", placeholder: "z. B. power" });
+  const deviceClass = deviceClassSelect(raw.device_class, [["Häufig gebraucht", DC_COMMON], ["Zahlenwerte", DC_SENSOR]]);
   const stateClass = select(STATE_CLASSES, raw.state_class);
   const precision = num(raw.precision, { min: 0, max: 10, step: 1 });
   if (!pointId) name.addEventListener("input", () => { if (!id.dataset.touched) id.value = MB.slug(name.value); });

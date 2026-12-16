@@ -25,9 +25,10 @@
         <a href="#profil">4. Kein fertiges Profil? Registerliste einlesen</a>
         <a href="#adressen">5. Registeradressen richtig eintragen</a>
         <a href="#werte">6. Datentyp, Faktor und Reihenfolge</a>
-        <a href="#pruefen">7. Mit dem Register-Explorer prüfen</a>
-        <a href="#fehler">8. Häufige Fehler</a>
-        <a href="#schreiben">9. Werte schreiben</a>
+        <a href="#felder">7. Alle Felder eines Punkts</a>
+        <a href="#pruefen">8. Mit dem Register-Explorer prüfen</a>
+        <a href="#fehler">9. Häufige Fehler</a>
+        <a href="#schreiben">10. Werte schreiben</a>
       </nav>
 
       <section id="grundlagen">
@@ -151,8 +152,51 @@
         <p>Die Word-Order steht oft nicht in der Unterlage. Dann hilft der Register-Explorer: Er zeigt einen 32-Bit-Wert in allen Reihenfolgen nebeneinander – die richtige ist die, bei der ein plausibler Wert steht.</p>
       </section>
 
+      <section id="felder">
+        <h2>7. Alle Felder eines Punkts</h2>
+        <p>Ein „Punkt“ ist ein Wert des Geräts, also ein Register mit allem, was modbridge und Home Assistant darüber wissen müssen. Auf der Geräteseite öffnet „Punkt hinzufügen“ oder ein Klick auf einen Punkt den Dialog mit diesen Feldern. Pflicht sind nur Bezeichnung, ID, Registertyp, Adresse und Datentyp; alles andere kann leer bleiben.</p>
+        <h3>Was gelesen wird</h3>
+        <table>
+          <thead><tr><th>Feld</th><th>Bedeutung</th></tr></thead>
+          <tbody>
+            <tr><td><b>Bezeichnung</b></td><td>Name, wie er in modbridge und in Home Assistant steht, z. B. „Vorlauftemperatur“.</td></tr>
+            <tr><td><b>ID</b></td><td>Kurzname für MQTT und Home Assistant. Nur Kleinbuchstaben, Ziffern und Unterstrich, z. B. <span class="mono">vorlauf_temp</span>. Sie wird aus der Bezeichnung vorgeschlagen und lässt sich nach dem Speichern nicht mehr ändern.</td></tr>
+            <tr><td><b>Bezeichnung englisch (HA)</b></td><td>Name für Home Assistant, wenn modbridge auf Englisch eingestellt ist. Kann leer bleiben.</td></tr>
+            <tr><td><b>Registertyp</b></td><td>Holding, Input, Coil oder Discrete Input – siehe <a href="#adressen">Abschnitt 5</a>.</td></tr>
+            <tr><td><b>Adresse</b></td><td>Nummer des Registers, siehe <a href="#adressen">Abschnitt 5</a>. Unter dem Dialog steht, ob das Profil ab 0 oder ab 1 zählt. Ist die Adresse noch unbekannt: <span class="mono">TODO</span> eintragen, der Punkt wird dann nicht abgefragt.</td></tr>
+            <tr><td><b>Datentyp</b></td><td>Siehe <a href="#werte">Abschnitt 6</a>. <span class="mono">bool</span> für Ein/Aus, <span class="mono">string</span> für Text, <span class="mono">bitfield</span> für ein Register, in dem jedes Bit eine eigene Meldung ist.</td></tr>
+            <tr><td><b>Länge (Register)</b></td><td>Nur bei <span class="mono">string</span>: Anzahl der Register, die der Text belegt (zwei Zeichen je Register).</td></tr>
+            <tr><td><b>Faktor (scale) und Offset</b></td><td>Angezeigter Wert = Rohwert × Faktor + Offset. Leer bedeutet Faktor 1 und Offset 0. Beispiel: Rohwert 215, Faktor <span class="mono">0.1</span> ergibt 21,5.</td></tr>
+            <tr><td><b>Abfrage (Poll-Klasse)</b></td><td>Wie oft der Punkt gelesen wird: <span class="mono">fast</span> alle 2 Sekunden, <span class="mono">normal</span> alle 10 Sekunden, <span class="mono">slow</span> alle 60 Sekunden. Leer bedeutet normal. Für Zählerstände, Seriennummern und Einstellungen reicht slow.</td></tr>
+          </tbody>
+        </table>
+        <h3>Wie der Wert in Home Assistant erscheint</h3>
+        <table>
+          <thead><tr><th>Feld</th><th>Bedeutung</th></tr></thead>
+          <tbody>
+            <tr><td><b>Einheit</b></td><td>Zum Beispiel °C, W, kW, kWh, V, A, Hz, bar, %. So schreiben, wie Home Assistant sie kennt (kWh, nicht KWH).</td></tr>
+            <tr><td><b>Nachkommastellen</b></td><td>Auf so viele Stellen wird der Wert gerundet. Leer: ungerundet.</td></tr>
+            <tr><td><b>Geräteklasse (HA)</b></td><td>Sagt Home Assistant, was der Wert ist: <span class="mono">temperature</span>, <span class="mono">power</span> (Leistung), <span class="mono">energy</span> (Energie), <span class="mono">voltage</span>, <span class="mono">current</span> (Strom) und so weiter. Davon hängen Symbol, Umrechnung der Einheit und die Auswahl im Energie-Dashboard ab. Zu einer Geräteklasse gehört fast immer eine Einheit. Bei Ein/Aus-Meldungen passen Klassen wie <span class="mono">problem</span> oder <span class="mono">running</span>; bei Schaltern nur <span class="mono">outlet</span> oder <span class="mono">switch</span>; bei Auswahllisten und Text bleibt das Feld leer. Im Zweifel leer lassen – der Wert erscheint trotzdem.</td></tr>
+            <tr><td><b>Zustandsklasse (HA)</b></td><td>Nur bei Zahlen. <span class="mono">measurement</span>: Momentanwert wie Temperatur oder Leistung; Home Assistant führt dann eine Langzeitstatistik. <span class="mono">total_increasing</span>: Zähler, der nur steigt, z. B. ein Energiezähler – nötig für das Energie-Dashboard. <span class="mono">total</span>: Zählerstand, der auch sinken kann. Leer: keine Statistik.</td></tr>
+            <tr><td><b>Kategorie (HA)</b></td><td>Diagnose: Der Punkt steht auf der Geräteseite von Home Assistant unter „Diagnose“ statt bei den Messwerten (Firmware, Fehlercodes, Betriebsstunden). Konfiguration: nur für schreibbare Punkte, sie stehen dann unter „Konfiguration“.</td></tr>
+            <tr><td><b>Entität in HA</b></td><td>„aus, bis man sie in HA einschaltet“: Die Entität wird angelegt, bleibt aber deaktiviert. Sinnvoll für Werte, die man selten braucht.</td></tr>
+            <tr><td><b>Auswahltexte</b></td><td>Für Register, deren Zahl eine Bedeutung hat (Betriebsart, Status). Je Zeile <span class="mono">Zahl = Text</span>, z. B. <span class="mono">0 = Aus</span>. Home Assistant zeigt den Text statt der Zahl; ein schreibbarer Punkt wird zur Auswahlliste.</td></tr>
+            <tr><td><b>Bits</b></td><td>Nur bei Datentyp <span class="mono">bitfield</span>. Je Zeile <span class="mono">Bitnummer = Bezeichnung</span>, Bit 0 ist das niederwertigste. Jedes Bit wird eine eigene Ein/Aus-Meldung. Nach einem Strichpunkt kann eine Geräteklasse stehen: <span class="mono">0 = Hochdruckstörung ; problem</span>.</td></tr>
+          </tbody>
+        </table>
+        <h3>Schreiben</h3>
+        <table>
+          <thead><tr><th>Feld</th><th>Bedeutung</th></tr></thead>
+          <tbody>
+            <tr><td><b>Zugriff</b></td><td><span class="mono">r</span>: nur lesen. <span class="mono">rw</span>: lesen und schreiben. <span class="mono">w</span>: nur schreiben (Register, die das Gerät nicht zurückliest). Geschrieben wird erst, wenn das Schreiben auch für das Gerät freigegeben ist – siehe <a href="#schreiben">Abschnitt 10</a>.</td></tr>
+            <tr><td><b>Schreiben: Min und Max</b></td><td>Grenzen für schreibbare Zahlenwerte, in der angezeigten Einheit (nach Faktor). Beide sind Pflicht; ein Wert außerhalb wird abgelehnt. Aus der Herstellerunterlage übernehmen.</td></tr>
+          </tbody>
+        </table>
+        <p>Vor dem Speichern liest „Jetzt lesen“ das Register einmal so, wie es eingetragen ist. Stimmt der Wert mit der Anzeige am Gerät überein, passen Adresse, Datentyp und Faktor.</p>
+      </section>
+
       <section id="pruefen">
-        <h2>7. Mit dem Register-Explorer prüfen</h2>
+        <h2>8. Mit dem Register-Explorer prüfen</h2>
         <ol>
           <li>Im <a href="explorer">Register-Explorer</a> das Gerät wählen oder IP-Adresse, Port und Unit-ID eintragen.</li>
           <li>Registertyp wählen, bei „Startadresse“ die Protokolladresse (ab 0) eintragen und „Lesen“ drücken.</li>
@@ -162,7 +206,7 @@
       </section>
 
       <section id="fehler">
-        <h2>8. Häufige Fehler</h2>
+        <h2>9. Häufige Fehler</h2>
         <table>
           <thead><tr><th>Was du siehst</th><th>Wahrscheinliche Ursache</th><th>Was tun?</th></tr></thead>
           <tbody>
@@ -179,7 +223,7 @@
       </section>
 
       <section id="schreiben">
-        <h2>9. Werte schreiben</h2>
+        <h2>10. Werte schreiben</h2>
         <p>Jedes neue Gerät ist zunächst nur lesbar. Schreiben geht erst, wenn drei Dinge zusammenkommen:</p>
         <ol>
           <li>Der Punkt ist im Profil schreibbar (Zugriff „rw“) und hat bei Zahlen ein erlaubtes Minimum und Maximum.</li>
@@ -203,9 +247,10 @@
         <a href="#profil">4. No ready-made profile? Import a register list</a>
         <a href="#adressen">5. Entering register addresses correctly</a>
         <a href="#werte">6. Data type, factor and order</a>
-        <a href="#pruefen">7. Checking with the register explorer</a>
-        <a href="#fehler">8. Common problems</a>
-        <a href="#schreiben">9. Writing values</a>
+        <a href="#felder">7. All fields of a point</a>
+        <a href="#pruefen">8. Checking with the register explorer</a>
+        <a href="#fehler">9. Common problems</a>
+        <a href="#schreiben">10. Writing values</a>
       </nav>
 
       <section id="grundlagen">
@@ -329,8 +374,51 @@
         <p>The word order is often missing in the document. The register explorer helps here: it shows a 32 bit value in all orders side by side – the right one is where a plausible value appears.</p>
       </section>
 
+      <section id="felder">
+        <h2>7. All fields of a point</h2>
+        <p>A “point” is one value of the device: a register with everything modbridge and Home Assistant need to know about it. On the device page, “Add point” or a click on a point opens the dialog with these fields. Only name, ID, register type, address and data type are required; everything else may stay empty.</p>
+        <h3>What is read</h3>
+        <table>
+          <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><b>Name</b></td><td>The name shown in modbridge and in Home Assistant, e.g. “Flow temperature”.</td></tr>
+            <tr><td><b>ID</b></td><td>Short name for MQTT and Home Assistant. Lower-case letters, digits and underscore only, e.g. <span class="mono">flow_temp</span>. It is suggested from the name and cannot be changed after saving.</td></tr>
+            <tr><td><b>English name (HA)</b></td><td>Name for Home Assistant when modbridge is set to English. May stay empty.</td></tr>
+            <tr><td><b>Register type</b></td><td>Holding, input, coil or discrete input – see <a href="#adressen">section 5</a>.</td></tr>
+            <tr><td><b>Address</b></td><td>Number of the register, see <a href="#adressen">section 5</a>. Below the dialog you can read whether the profile counts from 0 or from 1. If the address is not known yet, enter <span class="mono">TODO</span>; the point is then not polled.</td></tr>
+            <tr><td><b>Data type</b></td><td>See <a href="#werte">section 6</a>. <span class="mono">bool</span> for on/off, <span class="mono">string</span> for text, <span class="mono">bitfield</span> for a register in which every bit is a message of its own.</td></tr>
+            <tr><td><b>Length (registers)</b></td><td>Only for <span class="mono">string</span>: number of registers the text takes (two characters per register).</td></tr>
+            <tr><td><b>Factor (scale) and offset</b></td><td>Shown value = raw value × factor + offset. Empty means factor 1 and offset 0. Example: raw value 215, factor <span class="mono">0.1</span> gives 21.5.</td></tr>
+            <tr><td><b>Polling (poll class)</b></td><td>How often the point is read: <span class="mono">fast</span> every 2 seconds, <span class="mono">normal</span> every 10 seconds, <span class="mono">slow</span> every 60 seconds. Empty means normal. For meter readings, serial numbers and settings slow is enough.</td></tr>
+          </tbody>
+        </table>
+        <h3>How the value appears in Home Assistant</h3>
+        <table>
+          <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><b>Unit</b></td><td>For example °C, W, kW, kWh, V, A, Hz, bar, %. Write it the way Home Assistant knows it (kWh, not KWH).</td></tr>
+            <tr><td><b>Decimal places</b></td><td>The value is rounded to this many places. Empty: not rounded.</td></tr>
+            <tr><td><b>Device class (HA)</b></td><td>Tells Home Assistant what the value is: <span class="mono">temperature</span>, <span class="mono">power</span>, <span class="mono">energy</span>, <span class="mono">voltage</span>, <span class="mono">current</span> and so on. Icon, unit conversion and the choice in the energy dashboard depend on it. A device class almost always needs a unit. For on/off messages classes such as <span class="mono">problem</span> or <span class="mono">running</span> fit; for switches only <span class="mono">outlet</span> or <span class="mono">switch</span>; for selection lists and text the field stays empty. If in doubt leave it empty – the value appears all the same.</td></tr>
+            <tr><td><b>State class (HA)</b></td><td>Numbers only. <span class="mono">measurement</span>: a momentary value such as temperature or power; Home Assistant then keeps long-term statistics. <span class="mono">total_increasing</span>: a counter that only rises, e.g. an energy meter – needed for the energy dashboard. <span class="mono">total</span>: a meter reading that may also fall. Empty: no statistics.</td></tr>
+            <tr><td><b>Category (HA)</b></td><td>Diagnostic: the point is listed under “Diagnostic” on the device page of Home Assistant instead of with the readings (firmware, error codes, operating hours). Configuration: only for writable points, they are then listed under “Configuration”.</td></tr>
+            <tr><td><b>Entity in HA</b></td><td>“off until it is enabled in HA”: the entity is created but stays disabled. Useful for values that are rarely needed.</td></tr>
+            <tr><td><b>Option texts</b></td><td>For registers whose number has a meaning (operating mode, status). One line each <span class="mono">number = text</span>, e.g. <span class="mono">0 = Off</span>. Home Assistant shows the text instead of the number; a writable point becomes a selection list.</td></tr>
+            <tr><td><b>Bits</b></td><td>Only for data type <span class="mono">bitfield</span>. One line each <span class="mono">bit number = name</span>, bit 0 is the lowest. Every bit becomes an on/off message of its own. A device class may follow after a semicolon: <span class="mono">0 = High pressure fault ; problem</span>.</td></tr>
+          </tbody>
+        </table>
+        <h3>Writing</h3>
+        <table>
+          <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><b>Access</b></td><td><span class="mono">r</span>: read only. <span class="mono">rw</span>: read and write. <span class="mono">w</span>: write only (registers the device does not read back). Nothing is written until writing is also allowed for the device – see <a href="#schreiben">section 10</a>.</td></tr>
+            <tr><td><b>Writing: min and max</b></td><td>Limits for writable numbers, in the shown unit (after the factor). Both are required; a value outside is rejected. Take them from the manufacturer's document.</td></tr>
+          </tbody>
+        </table>
+        <p>Before saving, “Read now” reads the register once the way it is entered. If the value matches the display on the device, address, data type and factor are right.</p>
+      </section>
+
       <section id="pruefen">
-        <h2>7. Checking with the register explorer</h2>
+        <h2>8. Checking with the register explorer</h2>
         <ol>
           <li>In the <a href="explorer">register explorer</a> choose the device, or enter IP address, port and unit ID.</li>
           <li>Choose the register type, enter the protocol address (from 0) as “Start address” and press “Read”.</li>
@@ -340,7 +428,7 @@
       </section>
 
       <section id="fehler">
-        <h2>8. Common problems</h2>
+        <h2>9. Common problems</h2>
         <table>
           <thead><tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr></thead>
           <tbody>
@@ -357,7 +445,7 @@
       </section>
 
       <section id="schreiben">
-        <h2>9. Writing values</h2>
+        <h2>10. Writing values</h2>
         <p>Every new device is read-only at first. Writing only works when three things come together:</p>
         <ol>
           <li>The point is writable in the profile (access “rw”) and, for numbers, has an allowed minimum and maximum.</li>
