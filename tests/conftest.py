@@ -70,5 +70,6 @@ async def mqtt_broker():
     try:
         yield port
     finally:
+        # amqtt sometimes never finishes closing its sessions; the test is over by then
         with contextlib.suppress(Exception):
-            await broker.shutdown()
+            await asyncio.wait_for(broker.shutdown(), 10)

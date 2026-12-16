@@ -194,7 +194,8 @@ async def test_values_queued_while_broker_down(demo_profile):
         stop.set()
         await asyncio.wait_for(task, 5)
     finally:
-        await broker.shutdown()
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(broker.shutdown(), 10)
 
 
 def test_remove_device_clears_discovery_and_states(demo_profile):
