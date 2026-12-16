@@ -197,6 +197,7 @@ async def test_static_assets(web):
         "help.js",
         "setup.js",
         "settings.js",
+        "logo.svg",
     ):
         assert (await http.get(f"/static/{f}")).status_code == 200, f
 

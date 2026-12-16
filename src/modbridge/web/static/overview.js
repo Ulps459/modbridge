@@ -115,8 +115,8 @@ const removeButton = (d) => h("p", { class: "card-actions" },
 function inactiveCard(d) {
   const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ",
     MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted"));
-  if (!openCards.has(d.id)) return h("div", { class: "card folded" }, head);
-  return h("div", { class: "card" },
+  if (!openCards.has(d.id)) return h("div", { class: "card state folded" }, head);
+  return h("div", { class: "card state" },
     head,
     h("div", { class: "sub" }, `${d.profile} · ${d.host}`),
     h("p", { class: "muted" }, d.enabled
@@ -141,6 +141,7 @@ function deviceCard(d) {
       ? MB.pill("online", "ok")
       : MB.pill(diag.polls ? "offline" : "verbindet …", diag.polls ? "bad" : "muted");
   const open = openCards.has(d.id);
+  const mark = empty ? " warn" : d.online ? " ok" : diag.polls ? " bad" : "";
   const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ", state,
     !open && diag.latency_ms != null ? h("span", { class: "muted latency" }, `${diag.latency_ms} ms`) : null,
     !open && d.write_enabled ? MB.pill("Schreiben erlaubt", "warn") : null);
@@ -150,8 +151,8 @@ function deviceCard(d) {
     h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, "Geräteseite"), " Punkte hinzufügen.") : null;
   const hint = diag.hint ? h("div", { class: "banner warn", style: "margin:.6rem 0 0" }, MB.server(diag.hint)) : null;
   // folded: name, state and latency only - warnings stay visible
-  if (!open) return h("div", { class: "card folded" }, head, emptyNote, hint);
-  return h("div", { class: "card" },
+  if (!open) return h("div", { class: `card state${mark} folded` }, head, emptyNote, hint);
+  return h("div", { class: `card state${mark}` },
     head,
     h("div", { class: "sub" }, `${d.manufacturer} · ${d.model}`),
     emptyNote,

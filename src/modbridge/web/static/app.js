@@ -266,7 +266,7 @@ MB.header = function (active) {
     location.reload();
   } }, [["de", "DE"], ["en", "EN"]].map(([v, text]) => MB.h("option", { value: v, selected: v === MB.lang }, text)));
   const header = MB.h("header", {},
-    MB.h("a", { class: "brand", href: "./" }, "modbridge"),
+    MB.h("a", { class: "brand", href: "./" }, MB.h("img", { src: "static/logo.svg", alt: "", width: 26, height: 26 }), "modbridge"),
     MB.h("nav", { "aria-label": "Hauptnavigation" }, links.map(([href, label]) =>
       MB.h("a", { href, class: href === active ? "active" : null, "aria-current": href === active ? "page" : null }, label))),
     status, lang, logout);
