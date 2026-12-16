@@ -12,6 +12,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
@@ -41,10 +42,15 @@ class ProfileLibrary:
         return self.profiles.get(profile_id)
 
 
+# The C parser reads the bundled library about ten times faster than the Python one.
+# Loading runs in the event loop (a device is added or changed), so the time counts.
+_YAML_LOADER: Any = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def load_profile_file(path: Path) -> Profile:
     """Load a single profile file; raises ProfileError with a readable message."""
     try:
-        data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+        data = yaml.load(Path(path).read_text(encoding="utf-8"), Loader=_YAML_LOADER)
     except OSError as err:
         raise ProfileError(f"{path}: nicht lesbar: {err}") from err
     except yaml.YAMLError as err:
