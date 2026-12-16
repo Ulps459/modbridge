@@ -814,9 +814,58 @@ def test_oekofen_pelletronic_is_read_only_with_registers_of_home_automation():
     assert not addresses & (set(range(30, 46)) | set(range(75, 98)) | set(range(110, 120)))
 
 
+def test_carlo_gavazzi_em340_uses_the_physical_addresses_of_the_document():
+    # Carlo Gavazzi "EM300 Series ... COMMUNICATION PROTOCOL" V2 R17: "physical address" is
+    # the word address in the frame, INT32 with the low word first, Volt*10, Ampere*1000
+    p = _load("carlo_gavazzi_em340")
+    _read_only_with_english_names(p)
+    assert (p.defaults.address_base, p.defaults.byte_order, p.defaults.word_order) == (
+        0,
+        "big",
+        "little",
+    )
+    assert p.defaults.max_block == 50  # "maximum 50 registers (words) with a single request"
+    by_id = {pt.id: pt for pt in p.points}
+    assert (_addr(p, "spannung_l1"), _addr(p, "strom_l1"), _addr(p, "wirkleistung")) == (0, 12, 40)
+    assert (_addr(p, "frequenz"), _addr(p, "energie_bezug"), _addr(p, "energie_einspeisung")) == (
+        51,
+        52,
+        78,
+    )
+    assert (by_id["spannung_l1"].type.value, by_id["spannung_l1"].scale) == ("int32", 0.1)
+    assert by_id["strom_l1"].scale == 0.001 and by_id["energie_bezug"].scale == 0.1
+    assert (by_id["frequenz"].type.value, by_id["frequenz"].register_count) == ("int16", 1)
+    # the identification code sits inside V L3-L1 and is left out
+    assert by_id["spannung_l3_l1"].address == 10 and 11 not in {pt.address for pt in p.points}
+
+
+def test_helios_easycontrols_3_reads_fixed_registers_only():
+    # Helios "easyControls 3.0 - Modbus RTU" 25483-001 V03: holding registers, 16 bit,
+    # temperatures in centi-Kelvin. (easyControls 2.x needs a write before every read
+    # and cannot be a profile.)
+    p = _load("helios_kwl_easycontrols")
+    _read_only_with_english_names(p)
+    assert all(pt.register_type.value == "holding" for pt in p.points)
+    assert all(pt.type.value == "uint16" and pt.register_count == 1 for pt in p.points)
+    by_id = {pt.id: pt for pt in p.points}
+    assert (_addr(p, "ventilatorleistung"), _addr(p, "ablufttemperatur")) == (4353, 4354)
+    assert (_addr(p, "zulufttemperatur"), _addr(p, "lueftungsprofil")) == (4358, 4609)
+    supply = by_id["zulufttemperatur"]
+    assert (supply.scale, supply.offset, supply.unit) == (0.01, -273.15, "°C")
+    assert "RTU" in p.model
+
+
 @pytest.mark.parametrize(
     "pid",
-    ["idm_navigator", "eastron_sdm630", "siemens_pac2200", "dimplex_wpm", "oekofen_pelletronic"],
+    [
+        "idm_navigator",
+        "eastron_sdm630",
+        "siemens_pac2200",
+        "dimplex_wpm",
+        "oekofen_pelletronic",
+        "carlo_gavazzi_em340",
+        "helios_kwl_easycontrols",
+    ],
 )
 def test_new_profiles_have_no_overlapping_points(pid):
     """Two points on the same register would be a copy mistake from the document."""

@@ -1,0 +1,215 @@
+# ============================================================================
+#  Carlo Gavazzi EM340 – dreiphasiger Hutschienen-Stromzähler, 65 A direkt,
+#  Ausführung mit RS485 / Modbus RTU (EM340-DIN AV2 3 X S1 X / PF A / PF B)
+#
+#  Quelle: Carlo Gavazzi Controls, „EM300 Series and ET300 Series
+#          COMMUNICATION PROTOCOL“, Version 2 Revision 17 (July 05, 2021),
+#          19 Seiten (Fußzeile „Series 300 Communication Protocol“):
+#          https://www.gavazziautomation.com/fileadmin/images/PIM/OTHERSTUFF/COMPRO/EM330_EM340_ET330_ET340_CP.pdf
+#          Abschnitte 1.2 (Funktionen), 2.1 (Datenformate), 2.2 (Vorzeichen),
+#          Tabelle 2.4-1 (Messwerte und Zähler), 2.7-1 (Firmware),
+#          2.9-2, 2.9-5, 2.9-7 (Einstellungen).
+#          NICHT AM GERÄT GEPRÜFT – nur nach der Hersteller-Unterlage geschrieben.
+#
+#    - Der Zähler hat nur RS485 (Modbus RTU): „The RS485 serial interface
+#      supports the MODBUS/JBUS (RTU) protocol.“ Für modbridge braucht es einen
+#      Umsetzer RS485 → Ethernet: entweder ein Modbus-Gateway (Modbus TCP)
+#      oder einen transparenten Umsetzer („RTU über TCP“ – dann am Gerät in
+#      devices.yaml `framer: rtu` setzen). IP-Adresse und Port des Umsetzers
+#      am Gerät in modbridge eintragen (502 ist nur der Vorgabewert von
+#      modbridge, die Unterlage nennt keinen Port).
+#    - Serielle Werkseinstellung laut Tabelle 2.9-7 (am Umsetzer so
+#      einstellen): Adresse 1 („Value min = 1 (default)“), 9600 Baud („Value 1
+#      = 9.6 kbps (default)“), keine Parität („Value 1= no parity (default)“),
+#      1 Stoppbit. Wählbar: 9,6 / 19,2 / 38,4 / 57,6 / 115,2 kBaud, Parität
+#      keine oder gerade. Die Zahl der Datenbits nennt die Unterlage nicht
+#      (Modbus RTU: 8).
+#    - Unit-ID = RS485-Adresse des Zählers (Werkseinstellung 1, 1 bis 247).
+#    - Funktionscodes: „The functions 03h and 04h have exactly the same effect
+#      and can be used indifferently.“ Hier sind alle Punkte als Input-Register
+#      (04) eingetragen, weil die Unterlage ihre Registernummern so schreibt.
+#    - Adressen: Die Unterlage nennt je Wert zwei Angaben: „Modicom address“
+#      (sechsstellig, 300001 …, zählt ab 1) und „Physical address: it is the
+#      "word address" value to be included in the communication frame“
+#      (hexadezimal, 0000h …, zählt ab 0). Hier steht die PHYSICAL ADDRESS in
+#      dezimal, address_base 0; die hexadezimale Angabe steht im Kommentar.
+#      Es gilt Physical address = Modicom address − 300001.
+#    - Datenformate (Abschnitt 2.1): „For all the formats the byte order
+#      (inside the single word) is MSB->LSB. In INT32, UINT32 and UINT64
+#      formats, the word order is LSW-> MSW.“ → byte_order big,
+#      word_order little. Vorzeichenbehaftet im Zweierkomplement.
+#      Achtung laut Tabelle 2.8-2: Ein Vorserienmuster des EM340 („ENGINEERING
+#      SAMPLE ONLY (with MSW-LSW word order)“, Kennung 340) hat die umgekehrte
+#      Reihenfolge; Seriengeräte haben die Kennung 341.
+#    - Skalierung („Value weight“) laut Tabelle 2.4-1: Volt*10, Ampere*1000,
+#      Watt*10, VA*10, var*10, PF*1000, Hz*10, kWh*10, kvarh*10 → hier scale
+#      0.1 bzw. 0.001. Die Zähler haben über diese Register also nur eine
+#      Auflösung von 0,1 kWh.
+#    - Höchstens 50 Register je Abfrage: „It is possible to read maximum 50
+#      registers (words) with a single request“ → max_block 50.
+#    - gap_tolerance 0: Es werden nur Register gelesen, die hier eingetragen
+#      sind. Für die Einstellungen sagt die Unterlage ausdrücklich: „reading
+#      values in addresses not specified in the below tables returns an
+#      illegal data address exception.“
+#    - Vorzeichen (Abschnitt 2.2), abhängig von der Messart (Register 1103h):
+#      A = „Easy connection“: Strom und Wirkleistung immer positiv, kWh zählt
+#      immer hoch, kWh (−) bleibt 0. B = „Bidirectional“: Strom und Leistung
+#      mit Vorzeichen, kWh (+) zählt nur bei P > 0, kWh (−) nur bei P < 0.
+#      Beim Leistungsfaktor: „Negative values correspond to exported active
+#      power, positive values correspond to imported active power.“ In der
+#      Unterlage ist „imported“ = Bezug (+), „exported“ = Einspeisung (−).
+#      Die MID-Ausführungen PF A / PF B sind fest auf A bzw. B.
+#    - Messbereichsüberschreitung: Der Wert 7FFFFFFFh bedeutet Überlauf
+#      (Anzeige „EEE“); er wird hier NICHT ausgefiltert.
+#    - Bei Anschlussart 2-phasig liefern die Werte der fehlenden Phasen 0.
+#    - Tabelle 2.6-1 (ab 00F6h) enthält dieselben Werte noch einmal nach
+#      Phasen sortiert; sie ist hier NICHT eingetragen. (Die Unterlage
+#      schreibt dazu „Table 2.4-1 and 2.5-1 are equivalent“ – gemeint ist
+#      offensichtlich 2.6-1; in 2.6-1 ist zudem die Modicom-Adresse 300249
+#      doppelt vergeben.)
+#    - Beim EM340 laut Tabelle 2.4-1 NICHT vorhanden („Not available, value
+#      =0“ bzw. „only ET series“ / „only ET series and EM330“) und deshalb
+#      nicht eingetragen: kWh (+) Tarif 3–8, kWh (−) und kvarh (−) PARTIAL,
+#      kVAh, Betriebsstundenzähler, kWh (−) je Phase, THD, Neutralleiterstrom.
+#    - NICHT enthalten, obwohl vorhanden:
+#        · Zähler mit 3 Nachkommastellen (Tabelle 2.5-1, 0400h–040Eh, je Wert
+#          getrennt in ganzzahligen und Nachkomma-Teil): „available only in
+#          EM340 manufactured from October 1st 2018 (from serial number YR2018
+#          274xxxS and following)“. Bei älteren Zählern wäre ein Lesefehler zu
+#          erwarten, deshalb weggelassen. (Die INT64-Zähler ab 0500h gibt es
+#          laut Unterlage nur im EM330.)
+#        · Gerätekennung (000Bh, „limited to a word at a time“): Die Adresse
+#          liegt mitten im Wert V L3-L1 (000Ah–000Bh) und darf nur einzeln
+#          gelesen werden – würde sich mit dem Spannungswert überschneiden.
+#        · Seriennummer (5000h–5006h): je Register nur ein ASCII-Zeichen im
+#          unteren Byte („MSB: not to be used“) – passt nicht zum Texttyp.
+#        · Produktionsjahr (5010h, erst ab Fertigung 01.10.2018).
+#        · Passwort (1000h), Wandlerverhältnisse (1003h/1005h, beim direkt
+#          messenden AV2 ohne Bedeutung), Mittelungszeit und Impulsausgänge
+#          (1010h–1022h), Anzeige (1100h, 1102h), Tarifwahl (1101h, 1200h,
+#          1201h), „Max number of words“ (2004h) und alle Rücksetzbefehle
+#          (4000h–4002h).
+#    - Unklar in der Unterlage: Anschlussart (1002h) – die Tabelle nennt nur
+#      0 = 3Pn, 1 = 3P, 2 = 2P; das Änderungsverzeichnis erwähnt zusätzlich
+#      „1P“, ohne dass ein Wert dafür in der Tabelle steht. Stoppbits (2003h):
+#      Die Tabelle nennt „Value 0 = 1 stop bit“, „Value 1= 1 (default)“,
+#      „Value 2 =2 (only if parity is even)“ und darunter „The number of stop
+#      bits is fixed to "1" if parity is EVEN“ – widersprüchlich; der Punkt
+#      liefert nur die Kennzahl.
+#    - Die Einstellungen stehen in der Unterlage als „read and write mode“;
+#      hier werden sie nur gelesen.
+#    - Die Unterlage gilt für die ganze Reihe EM330 / EM340 / ET330 / ET340
+#      (auch EM331, EM341). Dieses Profil ist NUR für den EM340 mit RS485
+#      geschrieben (Kennung 341); für ET340 und EM330 kämen Werte dazu, die
+#      hier fehlen. Die M-Bus-Ausführung (EM340 … M1) hat ein eigenes
+#      Protokoll und passt nicht.
+#    - NUR LESEND.
+# ============================================================================
+profile:
+  id: carlo_gavazzi_em340
+  manufacturer: Carlo Gavazzi
+  model: EM340 (RS485)
+  version: 1
+  defaults:
+    port: 502
+    unit_id: 1
+    address_base: 0
+    byte_order: big
+    word_order: little
+    max_block: 50
+    gap_tolerance: 0
+
+  points:
+    # --- Strangspannungen L-N (300001 …), INT32, Volt*10 ---------------------
+    - {id: spannung_l1, name: Spannung L1, name_en: Voltage L1, register: input, address: 0, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 0000h, V L1-N
+    - {id: spannung_l2, name: Spannung L2, name_en: Voltage L2, register: input, address: 2, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 0002h, V L2-N
+    - {id: spannung_l3, name: Spannung L3, name_en: Voltage L3, register: input, address: 4, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 0004h, V L3-N
+
+    # --- Außenleiterspannungen L-L (300007 …), INT32, Volt*10 ----------------
+    - {id: spannung_l1_l2, name: Spannung L1-L2, name_en: Voltage L1-L2, register: input, address: 6, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 0006h
+    - {id: spannung_l2_l3, name: Spannung L2-L3, name_en: Voltage L2-L3, register: input, address: 8, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 0008h
+    - {id: spannung_l3_l1, name: Spannung L3-L1, name_en: Voltage L3-L1, register: input, address: 10, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 000Ah
+
+    # --- Ströme (300013 …), INT32, Ampere*1000 --------------------------------
+    - {id: strom_l1, name: Strom L1, name_en: Current L1, register: input, address: 12, type: int32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 3}  # 000Ch
+    - {id: strom_l2, name: Strom L2, name_en: Current L2, register: input, address: 14, type: int32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 3}  # 000Eh
+    - {id: strom_l3, name: Strom L3, name_en: Current L3, register: input, address: 16, type: int32, scale: 0.001, unit: A, device_class: current, state_class: measurement, precision: 3}  # 0010h
+
+    # --- Leistungen je Phase (300019 …), INT32, Watt*10 / VA*10 / var*10 ------
+    - {id: wirkleistung_l1, name: Wirkleistung L1, name_en: Active power L1, register: input, address: 18, type: int32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 1}  # 0012h
+    - {id: wirkleistung_l2, name: Wirkleistung L2, name_en: Active power L2, register: input, address: 20, type: int32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 1}  # 0014h
+    - {id: wirkleistung_l3, name: Wirkleistung L3, name_en: Active power L3, register: input, address: 22, type: int32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 1}  # 0016h
+    - {id: scheinleistung_l1, name: Scheinleistung L1, name_en: Apparent power L1, register: input, address: 24, type: int32, scale: 0.1, unit: VA, device_class: apparent_power, state_class: measurement, precision: 1}  # 0018h
+    - {id: scheinleistung_l2, name: Scheinleistung L2, name_en: Apparent power L2, register: input, address: 26, type: int32, scale: 0.1, unit: VA, device_class: apparent_power, state_class: measurement, precision: 1}  # 001Ah
+    - {id: scheinleistung_l3, name: Scheinleistung L3, name_en: Apparent power L3, register: input, address: 28, type: int32, scale: 0.1, unit: VA, device_class: apparent_power, state_class: measurement, precision: 1}  # 001Ch
+    - {id: blindleistung_l1, name: Blindleistung L1, name_en: Reactive power L1, register: input, address: 30, type: int32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 1}  # 001Eh
+    - {id: blindleistung_l2, name: Blindleistung L2, name_en: Reactive power L2, register: input, address: 32, type: int32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 1}  # 0020h
+    - {id: blindleistung_l3, name: Blindleistung L3, name_en: Reactive power L3, register: input, address: 34, type: int32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 1}  # 0022h
+
+    # --- Systemwerte (300037 …), INT32 ---------------------------------------
+    - {id: spannung_ln_mittel, name: Spannung L-N System, name_en: System voltage L-N, register: input, address: 36, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 0024h, V L-N sys
+    - {id: spannung_ll_mittel, name: Spannung L-L System, name_en: System voltage L-L, register: input, address: 38, type: int32, scale: 0.1, unit: V, device_class: voltage, state_class: measurement, precision: 1}  # 0026h, V L-L sys
+    - {id: wirkleistung, name: Wirkleistung gesamt, name_en: Total active power, register: input, address: 40, type: int32, scale: 0.1, unit: W, device_class: power, state_class: measurement, poll: fast, precision: 1}  # 0028h, W sys
+    - {id: scheinleistung, name: Scheinleistung gesamt, name_en: Total apparent power, register: input, address: 42, type: int32, scale: 0.1, unit: VA, device_class: apparent_power, state_class: measurement, precision: 1}  # 002Ah, VA sys
+    - {id: blindleistung, name: Blindleistung gesamt, name_en: Total reactive power, register: input, address: 44, type: int32, scale: 0.1, unit: var, device_class: reactive_power, state_class: measurement, precision: 1}  # 002Ch, var sys
+
+    # --- Leistungsfaktor (300047 …), INT16 (je 1 Register), PF*1000 -----------
+    # negativ = Einspeisung, positiv = Bezug (siehe Kopf)
+    - {id: leistungsfaktor_l1, name: Leistungsfaktor L1, name_en: Power factor L1, register: input, address: 46, type: int16, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}  # 002Eh
+    - {id: leistungsfaktor_l2, name: Leistungsfaktor L2, name_en: Power factor L2, register: input, address: 47, type: int16, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}  # 002Fh
+    - {id: leistungsfaktor_l3, name: Leistungsfaktor L3, name_en: Power factor L3, register: input, address: 48, type: int16, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}  # 0030h
+    - {id: leistungsfaktor, name: Leistungsfaktor gesamt, name_en: Total power factor, register: input, address: 49, type: int16, scale: 0.001, device_class: power_factor, state_class: measurement, precision: 3}  # 0031h, PF sys
+
+    # --- Phasenfolge und Frequenz (300051 …), INT16 ---------------------------
+    - {id: phasenfolge, name: "Phasenfolge (0 = L1-L2-L3, 1 = L1-L3-L2)", name_en: "Phase sequence (0 = L1-L2-L3, 1 = L1-L3-L2)", register: input, address: 50, type: int16, entity_category: diagnostic}  # 0032h
+    - {id: frequenz, name: Frequenz, name_en: Frequency, register: input, address: 51, type: int16, scale: 0.1, unit: Hz, device_class: frequency, state_class: measurement, precision: 1}  # 0033h, Hz*10
+
+    # --- Energiezähler und Leistungsmittelwert (300053 …), INT32 --------------
+    # kWh*10 / kvarh*10 / Watt*10
+    - {id: energie_bezug, name: Energie Bezug, name_en: Energy import, register: input, address: 52, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}  # 0034h, kWh (+) TOT
+    - {id: blindenergie_bezug, name: Blindenergie Bezug, name_en: Reactive energy import, register: input, address: 54, type: int32, scale: 0.1, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 1}  # 0036h, Kvarh (+) TOT
+    - {id: leistung_mittelwert, name: Wirkleistung Mittelwert (Demand), name_en: Active power demand, register: input, address: 56, type: int32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 1}  # 0038h, kW dmd
+    - {id: leistung_mittelwert_max, name: Wirkleistung Mittelwert Maximum, name_en: Active power demand peak, register: input, address: 58, type: int32, scale: 0.1, unit: W, device_class: power, state_class: measurement, precision: 1}  # 003Ah, kW dmd peak
+    - {id: energie_bezug_teil, name: Energie Bezug Teilzähler, name_en: Energy import partial, register: input, address: 60, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1, enabled_by_default: false}  # 003Ch, kWh (+) PARTIAL
+    - {id: blindenergie_bezug_teil, name: Blindenergie Bezug Teilzähler, name_en: Reactive energy import partial, register: input, address: 62, type: int32, scale: 0.1, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 1, enabled_by_default: false}  # 003Eh, Kvarh (+) PARTIAL
+    - {id: energie_bezug_l1, name: Energie Bezug L1, name_en: Energy import L1, register: input, address: 64, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}  # 0040h, kWh (+) L1
+    - {id: energie_bezug_l2, name: Energie Bezug L2, name_en: Energy import L2, register: input, address: 66, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}  # 0042h, kWh (+) L2
+    - {id: energie_bezug_l3, name: Energie Bezug L3, name_en: Energy import L3, register: input, address: 68, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}  # 0044h, kWh (+) L3
+    - {id: energie_bezug_t1, name: Energie Bezug Tarif 1, name_en: Energy import tariff 1, register: input, address: 70, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1, enabled_by_default: false}  # 0046h, kWh (+) t1
+    - {id: energie_bezug_t2, name: Energie Bezug Tarif 2, name_en: Energy import tariff 2, register: input, address: 72, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1, enabled_by_default: false}  # 0048h, kWh (+) t2
+    # 004Ah, 004Ch (kWh (+) t3, t4): "Not available, value =0" – nicht eingetragen
+    - {id: energie_einspeisung, name: Energie Einspeisung, name_en: Energy export, register: input, address: 78, type: int32, scale: 0.1, unit: kWh, device_class: energy, state_class: total_increasing, poll: slow, precision: 1}  # 004Eh, kWh (-) TOT
+    - {id: blindenergie_einspeisung, name: Blindenergie Einspeisung, name_en: Reactive energy export, register: input, address: 80, type: int32, scale: 0.1, unit: kvarh, device_class: reactive_energy, state_class: total_increasing, poll: slow, precision: 1}  # 0050h, kvarh (-) TOT
+
+    # --- Firmware (Tabelle 2.7-1), UINT16 -------------------------------------
+    - {id: firmware_version, name: "Firmware-Version (0 = A, 1 = B …)", name_en: "Firmware version (0 = A, 1 = B …)", register: input, address: 770, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # 0302h, Version code
+    - {id: firmware_revision, name: Firmware-Revision, name_en: Firmware revision, register: input, address: 771, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # 0303h, Revision code
+
+    # --- Einstellungen (Tabellen 2.9-2, 2.9-5), UINT16, nur lesend ------------
+    - {id: anschlussart, name: "Anschlussart (0 = 3Pn, 1 = 3P, 2 = 2P)", name_en: "Measuring system (0 = 3Pn, 1 = 3P, 2 = 2P)", register: input, address: 4098, type: uint16, poll: slow, entity_category: diagnostic}  # 1002h
+    - {id: messart, name: "Messart (0 = A Easy connection, 1 = B bidirektional)", name_en: "Measurement mode (0 = A easy connection, 1 = B bidirectional)", register: input, address: 4355, type: uint16, poll: slow, entity_category: diagnostic}  # 1103h
+    - {id: anschlusspruefung, name: "Anschlussprüfung (0 = ein, 1 = aus)", name_en: "Wrong connection check (0 = on, 1 = off)", register: input, address: 4356, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # 1104h
+    # 1105h: Wrong connection (installing help) status; beim EM340 können mehrere Bits gesetzt sein
+    - id: anschlussfehler
+      name: Anschlussfehler
+      name_en: Wrong connection status
+      register: input
+      address: 4357
+      type: bitfield
+      poll: slow
+      bits:
+        0: {id: anschlussfehler_spannungsfolge, name: Falsche Spannungsfolge, name_en: Wrong voltage sequence, device_class: problem}
+        1: {id: anschlussfehler_l1_invertiert, name: Phase 1 invertiert, name_en: Phase 1 inverted, device_class: problem}
+        2: {id: anschlussfehler_l2_invertiert, name: Phase 2 invertiert, name_en: Phase 2 inverted, device_class: problem}
+        3: {id: anschlussfehler_l3_invertiert, name: Phase 3 invertiert, name_en: Phase 3 inverted, device_class: problem}
+        4: {id: anschlussfehler_l1_l2_vertauscht, name: Phasen 1 und 2 vertauscht, name_en: Phases 1 and 2 exchanged, device_class: problem}
+        5: {id: anschlussfehler_l1_l3_vertauscht, name: Phasen 1 und 3 vertauscht, name_en: Phases 1 and 3 exchanged, device_class: problem}
+        6: {id: anschlussfehler_l2_l3_vertauscht, name: Phasen 2 und 3 vertauscht, name_en: Phases 2 and 3 exchanged, device_class: problem}
+        7: {id: anschlussfehler_l1_l2_l3_vertauscht, name: "Phasen 1, 2, 3 vertauscht", name_en: "Phases 1, 2, 3 exchanged", device_class: problem}
+
+    # --- Serielle Schnittstelle (Tabelle 2.9-7), UINT16, nur lesend -----------
+    - {id: modbus_adresse, name: Modbus-Adresse, name_en: Modbus address, register: input, address: 8192, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # 2000h
+    - {id: baudrate, name: "Baudrate (1 = 9600, 2 = 19200, 3 = 38400, 4 = 57600, 5 = 115200)", name_en: "Baud rate (1 = 9600, 2 = 19200, 3 = 38400, 4 = 57600, 5 = 115200)", register: input, address: 8193, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # 2001h
+    - {id: paritaet, name: "Parität (1 = keine, 2 = gerade)", name_en: "Parity (1 = none, 2 = even)", register: input, address: 8194, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # 2002h
+    # 2003h: Bedeutung der Werte in der Unterlage widersprüchlich – siehe Kopf
+    - {id: stoppbits, name: Stoppbits (Kennzahl), name_en: Stop bits (code), register: input, address: 8195, type: uint16, poll: slow, entity_category: diagnostic, enabled_by_default: false}  # 2003h

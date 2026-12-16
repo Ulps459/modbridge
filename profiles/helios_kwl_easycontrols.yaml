@@ -1,0 +1,182 @@
+# ============================================================================
+#  Helios KWL-Lüftungsgeräte mit Steuerung easyControls 3.0 – Modbus RTU
+#  (RS485), NUR LESEND
+#
+#  ACHTUNG – gilt NICHT für die ältere Steuerung „easyControls“ (2.x, Geräte
+#  KWL EC … W mit Modbus TCP über den Netzwerkanschluss). Begründung unten.
+#
+#  Quelle: Helios Ventilatoren GmbH + Co KG, „Funktions- und
+#          Schnittstellenbeschreibung – Gebäudeleittechnik-Schnittstelle –
+#          easyControls 3.0 - Modbus RTU“ (deutsch/englisch/französisch,
+#          20 Seiten), Druckschrift-Nr. 25483-001, V03, Stand 03/25
+#          (Vorgängerstand 05/21; die Fußzeile ist im PDF überdruckt, Nummer
+#          und Stand stehen auch im Dateinamen; PDF erstellt am 05.03.2025).
+#          Abschnitte 2.1.3 (Funktionscodes), 2.1.5 „Geräte-Adressen“
+#          (deutsch S. 2–3, englisch S. 2–3 des jeweiligen Sprachteils).
+#          Gelesen wurde die Kopie auf dem Dokumentenserver eines Händlers:
+#          https://documents.unidomo.de/de/Installationsanleitung/Helios/easyControls%203.0-Modbus_RTU_25483-001_V03_0325.pdf
+#          Auf heliosventilatoren.de / easycontrols.net wurde diese Unterlage
+#          nicht frei abrufbar gefunden (laut Helios über HeliosSelect beim
+#          jeweiligen Artikel).
+#  NICHT am Gerät geprüft – nur nach der Hersteller-Unterlage geschrieben.
+#  Werte vor der Nutzung mit der Anzeige des Geräts vergleichen.
+#
+#    - Für welche Geräte: Die Unterlage nennt KEINE Gerätetypen, nur die
+#      Steuerung „easyControls 3.0“. Das Profil gilt also für KWL-Geräte, die
+#      mit easyControls 3.0 ausgeliefert sind; welche Typen das sind, steht in
+#      der Montage- und Betriebsvorschrift des jeweiligen Geräts.
+#    - Warum nicht easyControls (2.x) über Modbus TCP: Die Helios-Unterlage
+#      „Modbus Gateway TCP/IP – easyControls“ (Druckschrift-Nr.
+#      82 269-001/09.17, easycontrols.net → Service → Downloads → Software)
+#      beschreibt keine festen Register je Wert. Abschnitt 2.2, S. 4: „Das
+#      Lesen von Variablen erfordert ein zweistufiges Vorgehen: 1. Zuerst muss
+#      die Bezeichnung der zu lesenden Variable im Format „vXXXXX\0“ als
+#      HEX-Zeichen codiert in die Modbus-Register ab Registeradresse 1
+#      geschrieben werden. 2. Mit der anschließenden Abfrage kann die
+#      angeforderte Variable ab der Registeradresse 1 gelesen werden.“
+#      Lesen setzt dort also einen Schreibzugriff voraus – das kann ein
+#      Profil nicht abbilden, und ein nur lesendes Profil darf es nicht.
+#    - Anschluss: easyControls 3.0 spricht laut Unterlage Modbus RTU über
+#      RS485; Modbus TCP nennt die Unterlage nicht. Für modbridge braucht es
+#      einen Umsetzer RS485 → Ethernet: entweder ein Modbus-Gateway
+#      (Modbus TCP) oder einen transparenten Umsetzer („RTU über TCP“ – dann
+#      am Gerät in devices.yaml `framer: rtu` setzen). IP-Adresse und Port
+#      des Umsetzers am Gerät in modbridge eintragen; Port 502 ist nur der
+#      Vorgabewert von modbridge, KEINE Angabe der Unterlage.
+#    - Serielle Werkseinstellung laut Unterlage (am Umsetzer so einstellen):
+#      „Externer Modbus (Master): 19200-8-E-1 Lüftungsgerät (Slave): 1“, also
+#      19200 Baud, 8 Datenbits, gerade Parität, 1 Stoppbit. „Die Modbus
+#      Defaultwerte (Abb. 1) können über KWL-BE Touch oder im internen
+#      Webserver geändert werden.“
+#    - Unit-ID: 1 („Lüftungsgerät (Slave): 1“) – dokumentiert, am Gerät
+#      änderbar.
+#    - Registerart: dokumentiert. „Modbus (RTU) Holding Register sind 16 Bit
+#      lang (unsigned word).“ Lesen mit „FC 03h:
+#      FCODE_READ_HOLDING_REGISTERS“. Andere Lesefunktionen nennt die
+#      Unterlage nicht → alle Punkte Holding-Register, uint16.
+#    - Adressen: Spalte „Adresse“ unverändert eingetragen (address_base 0).
+#      Das ist eine ANNAHME: Die Unterlage sagt nicht, ob ab 0 oder ab 1
+#      gezählt wird. Passen die Werte nicht (z. B. Ventilatorleistung über
+#      100 oder unsinnige Temperaturen), im eigenen Profil `address_base: 1`
+#      setzen.
+#    - Bytereihenfolge: Die Unterlage sagt dazu nichts. Alle Punkte belegen
+#      genau ein Register; eingetragen ist die Reihenfolge der
+#      Modbus-Spezifikation (High-Byte zuerst) – ANNAHME. word_order ist ohne
+#      Bedeutung (keine 32-Bit-Werte).
+#    - Wie viele Register eine Abfrage höchstens haben darf, sagt die
+#      Unterlage nicht; max_block 100 ist die Vorgabe von modbridge.
+#    - gap_tolerance 0: Es werden nur Register gelesen, die in der Unterlage
+#      stehen. Was das Gerät bei nicht aufgeführten Registern antwortet, sagt
+#      die Unterlage nicht.
+#    - Temperaturen stehen als „cK = CentiKelvin“ in der Tabelle: „Temp. in
+#      CentiKelvin = x Grad Celsius *100 + 27315“. Hier umgerechnet in °C:
+#      scale 0.01, offset −273.15.
+#    - Fühler, die nicht vorhanden sind: Feuchte-/CO2-Fühler 0–5 liefern laut
+#      Unterlage 65535 („65535 = Kein Sensor“), die Höchstwerte 4363/4364
+#      liefern 0 („0 = Kein Sensor“). modbridge zeigt dann diese Zahl an. Die
+#      Einzelfühler und der optionale Temperaturfühler sind in Home Assistant
+#      zunächst ausgeschaltet.
+#    - „CO2/VOC“: Die Unterlage unterscheidet nicht, ob ein CO2- oder ein
+#      VOC-Fühler angeschlossen ist; Einheit laut Tabelle „PPM“.
+#    - Restlaufzeiten (4612, 4613): „65535 = Dauer aktiv“.
+#    - Unterschiede zwischen deutschem und englischem Teil der Unterlage:
+#        · Wärmetauscherstatus (4616): deutsch „[0 = WRG, 1 = KRG, 2 = Bypass]“
+#          bei Wertebereich 0–3; englisch zusätzlich „3 = defrosting“. Der
+#          Wert 3 ist hier nach dem englischen Teil als „Abtauen“ eingetragen.
+#        · Gerät ein/aus (4610, „MODE“): Wertebereich 0–7, benannt sind nur
+#          „0 = normal, 5 = aus“. Andere Werte erscheinen als Zahl.
+#        · Bypass (20551, „PARTIAL_BYPASS“): deutsch „Automatik Bypassfunktion
+#          aktiv/inaktiv [0 = aus, 1= ein]“ bei Wertebereich 0–2; englisch
+#          „Partial bypass state [None, summer, always]“. Wegen des
+#          Widerspruchs ohne Wertetexte eingetragen (Zahl).
+#        · Grenzwert relative Feuchte (20490): nur englisch „65535 = not
+#          calculated“.
+#    - Einstellwerte (ab 20487) und die Punkte 4609–4615, 21766–21772 sind in
+#      der Unterlage „R/W“, hier aber bewusst nur lesend eingetragen.
+#    - NICHT enthalten: Interner Sensor Temperatur und relative Feuchte
+#      (4369, 4370 – Typ „12BIT“, die Umrechnung nennt die Unterlage nicht),
+#      Uhrzeit und Datum (4849–4854), Netzwerkangaben Gateway/Maske/IP
+#      (8194–8197, 8212, 8213).
+#    - Verteilungshinweis: Die Unterlage enthält keinen Vertraulichkeits-
+#      oder Weitergabevermerk; Kapitel 3 sagt nur: „Helios übernimmt keine
+#      Haftung für inhaltliche Fehler. Abbildungen und Angaben sind
+#      unverbindlich. Technische Änderungen ohne Ankündigung vorbehalten.
+#      Der Anwender verwendet das Protokoll Modbus auf eigene Gefahr.“
+#    - NUR LESEND.
+# ============================================================================
+profile:
+  id: helios_kwl_easycontrols
+  manufacturer: Helios
+  model: KWL mit easyControls 3.0 (Modbus RTU)
+  version: 1
+  defaults:
+    port: 502             # Vorgabe modbridge – Port des RS485-Umsetzers eintragen
+    unit_id: 1            # dokumentiert: „Lüftungsgerät (Slave): 1“
+    address_base: 0       # ANNAHME – Unterlage nennt die Zählweise nicht
+    byte_order: big       # ANNAHME – Modbus-Spezifikation
+    word_order: big       # ohne Bedeutung, nur 16-Bit-Werte
+    max_block: 100
+    gap_tolerance: 0
+
+  points:
+    # --- Messwerte (4353 …) -------------------------------------------------
+    - {id: ventilatorleistung, name: Aktuelle Ventilatorleistung, name_en: Current fan speed, register: holding, address: 4353, type: uint16, unit: "%", state_class: measurement, precision: 0}  # FAN_SPEED
+    - {id: ablufttemperatur, name: Ablufttemperatur, name_en: Extract air temperature, register: holding, address: 4354, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}  # TEMP_EXTRACT_AIR, cK
+    - {id: fortlufttemperatur, name: Fortlufttemperatur, name_en: Exhaust air temperature, register: holding, address: 4355, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}  # TEMP_EXHAUST_AIR, cK
+    - {id: aussenlufttemperatur, name: Außenlufttemperatur, name_en: Outdoor air temperature, register: holding, address: 4356, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}  # TEMP_OUTDOOR_AIR, cK
+    - {id: zulufttemperatur, name: Zulufttemperatur, name_en: Supply air temperature, register: holding, address: 4358, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, state_class: measurement, precision: 1}  # TEMP_SUPPLY_AIR, cK
+    - {id: feuchte_max, name: Relative Feuchte höchster Messwert, name_en: Relative humidity highest reading, register: holding, address: 4363, type: uint16, unit: "%", device_class: humidity, state_class: measurement, precision: 0}  # RH_VALUE, 0 = kein Sensor
+    - {id: co2_voc_max, name: CO2/VOC höchster Messwert, name_en: CO2/VOC highest reading, register: holding, address: 4364, type: uint16, unit: ppm, state_class: measurement, precision: 0}  # CO2_VALUE, 0 = kein Sensor
+
+    # --- Einzelfühler (65535 = kein Sensor), in HA zunächst ausgeschaltet ----
+    - {id: feuchte_sensor_0, name: Relative Feuchte Sensor 0, name_en: Relative humidity sensor 0, register: holding, address: 4373, type: uint16, unit: "%", state_class: measurement, precision: 0, enabled_by_default: false}  # RH_SENSOR_0
+    - {id: feuchte_sensor_1, name: Relative Feuchte Sensor 1, name_en: Relative humidity sensor 1, register: holding, address: 4374, type: uint16, unit: "%", state_class: measurement, precision: 0, enabled_by_default: false}  # RH_SENSOR_1
+    - {id: feuchte_sensor_2, name: Relative Feuchte Sensor 2, name_en: Relative humidity sensor 2, register: holding, address: 4375, type: uint16, unit: "%", state_class: measurement, precision: 0, enabled_by_default: false}  # RH_SENSOR_2
+    - {id: feuchte_sensor_3, name: Relative Feuchte Sensor 3, name_en: Relative humidity sensor 3, register: holding, address: 4376, type: uint16, unit: "%", state_class: measurement, precision: 0, enabled_by_default: false}  # RH_SENSOR_3
+    - {id: feuchte_sensor_4, name: Relative Feuchte Sensor 4, name_en: Relative humidity sensor 4, register: holding, address: 4377, type: uint16, unit: "%", state_class: measurement, precision: 0, enabled_by_default: false}  # RH_SENSOR_4
+    - {id: feuchte_sensor_5, name: Relative Feuchte Sensor 5, name_en: Relative humidity sensor 5, register: holding, address: 4378, type: uint16, unit: "%", state_class: measurement, precision: 0, enabled_by_default: false}  # RH_SENSOR_5
+    - {id: co2_voc_sensor_0, name: CO2/VOC Sensor 0, name_en: CO2/VOC sensor 0, register: holding, address: 4379, type: uint16, unit: ppm, state_class: measurement, precision: 0, enabled_by_default: false}  # CO2_SENSOR_0
+    - {id: co2_voc_sensor_1, name: CO2/VOC Sensor 1, name_en: CO2/VOC sensor 1, register: holding, address: 4380, type: uint16, unit: ppm, state_class: measurement, precision: 0, enabled_by_default: false}  # CO2_SENSOR_1
+    - {id: co2_voc_sensor_2, name: CO2/VOC Sensor 2, name_en: CO2/VOC sensor 2, register: holding, address: 4381, type: uint16, unit: ppm, state_class: measurement, precision: 0, enabled_by_default: false}  # CO2_SENSOR_2
+    - {id: co2_voc_sensor_3, name: CO2/VOC Sensor 3, name_en: CO2/VOC sensor 3, register: holding, address: 4382, type: uint16, unit: ppm, state_class: measurement, precision: 0, enabled_by_default: false}  # CO2_SENSOR_3
+    - {id: co2_voc_sensor_4, name: CO2/VOC Sensor 4, name_en: CO2/VOC sensor 4, register: holding, address: 4383, type: uint16, unit: ppm, state_class: measurement, precision: 0, enabled_by_default: false}  # CO2_SENSOR_4
+    - {id: co2_voc_sensor_5, name: CO2/VOC Sensor 5, name_en: CO2/VOC sensor 5, register: holding, address: 4384, type: uint16, unit: ppm, state_class: measurement, precision: 0, enabled_by_default: false}  # CO2_SENSOR_5
+    - {id: temperatur_optional, name: Optionaler Temperatursensor, name_en: Optional temperature sensor, register: holding, address: 4389, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, state_class: measurement, precision: 1, enabled_by_default: false}  # TEMP_OPTIONAL, cK
+
+    # --- Zustand (4609 …) ---------------------------------------------------
+    - {id: lueftungsprofil, name: Lüftungsprofil, name_en: Ventilation profile, register: holding, address: 4609, type: uint16, options: {0: Zuhause, 1: Unterwegs}}  # STATE
+    - {id: geraet_ein_aus, name: Gerät ein/aus, name_en: Unit on/off, register: holding, address: 4610, type: uint16, options: {0: normal, 5: aus}}  # MODE, Bereich 0–7, nur 0 und 5 benannt
+    - {id: restlaufzeit_intensivlueftung, name: Restlaufzeit Timer Intensivlüftung, name_en: Remaining time boost ventilation timer, register: holding, address: 4612, type: uint16, unit: min, precision: 0}  # BOOST_TIMER, 65535 = Dauer aktiv
+    - {id: restlaufzeit_individuell, name: Restlaufzeit Timer Individuell, name_en: Remaining time individual timer, register: holding, address: 4613, type: uint16, unit: min, precision: 0}  # CUSTOM_TIMER, 65535 = Dauer aktiv
+    - {id: wochenprogramm, name: Wochenprogramm, name_en: Weekly programme, register: holding, address: 4615, type: uint16, options: {0: aus, 1: aktiviert}}  # WEEKLY_TIMER_ENABLED
+    - {id: waermetauscherstatus, name: Wärmetauscherstatus, name_en: Heat exchanger state, register: holding, address: 4616, type: uint16, options: {0: WRG, 1: KRG, 2: Bypass, 3: Abtauen}}  # CELL_STATE, 3 nur im englischen Teil
+    - {id: notlaufmodus, name: Gerätefehler aktiv (Notlaufmodus), name_en: Device fault active (limp mode), register: holding, address: 4621, type: uint16, entity_category: diagnostic, options: {0: aus, 1: ein}}  # LIMP_MODE
+
+    # --- Einstellwerte (20487 …), in der Unterlage R/W, hier nur lesend -------
+    - {id: leistung_abluft_individuell, name: Leistung Abluftventilator individuell, name_en: Extract fan speed individual, register: holding, address: 20487, type: uint16, unit: "%", poll: slow, entity_category: diagnostic, precision: 0}  # CUSTOM_EXTR_FAN
+    - {id: leistung_zuluft_individuell, name: Leistung Zuluftventilator individuell, name_en: Supply fan speed individual, register: holding, address: 20488, type: uint16, unit: "%", poll: slow, entity_category: diagnostic, precision: 0}  # CUSTOM_SUPP_FAN
+    - {id: grenzwert_feuchte, name: Grenzwert relative Feuchte, name_en: Relative humidity threshold, register: holding, address: 20490, type: uint16, unit: "%", poll: slow, entity_category: diagnostic, precision: 0}  # RH_BASIC_LEVEL
+    - {id: grenzwert_co2_voc, name: Grenzwert CO2/VOC, name_en: CO2/VOC threshold, register: holding, address: 20491, type: uint16, unit: ppm, poll: slow, entity_category: diagnostic, precision: 0}  # CO2_THRESHOLD
+    - {id: unterwegs_feuchte, name: Relative Feuchte im Profil Unterwegs, name_en: Humidity control in away profile, register: holding, address: 20499, type: uint16, poll: slow, entity_category: diagnostic, options: {0: inaktiv, 1: aktiv}}  # AWAY_RH_CTRL_ENABLED
+    - {id: unterwegs_co2_voc, name: CO2/VOC im Profil Unterwegs, name_en: CO2/VOC control in away profile, register: holding, address: 20500, type: uint16, poll: slow, entity_category: diagnostic, options: {0: inaktiv, 1: aktiv}}  # AWAY_CO2_CTRL_ENABLED
+    - {id: unterwegs_ventilatorleistung, name: Ventilatorleistung im Profil Unterwegs, name_en: Fan speed in away profile, register: holding, address: 20501, type: uint16, unit: "%", poll: slow, entity_category: diagnostic, precision: 0}  # AWAY_SPEED_SETTING
+    - {id: unterwegs_zulufttemperatur, name: Zulufttemperatur im Profil Unterwegs, name_en: Supply air temperature in away profile, register: holding, address: 20502, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic, precision: 1}  # AWAY_AIR_TEMP_TARGET, cK
+    - {id: zuhause_feuchte, name: Relative Feuchte im Profil Zuhause, name_en: Humidity control in home profile, register: holding, address: 20505, type: uint16, poll: slow, entity_category: diagnostic, options: {0: inaktiv, 1: aktiv}}  # HOME_RH_CTRL_ENABLED
+    - {id: zuhause_co2_voc, name: CO2/VOC im Profil Zuhause, name_en: CO2/VOC control in home profile, register: holding, address: 20506, type: uint16, poll: slow, entity_category: diagnostic, options: {0: inaktiv, 1: aktiv}}  # HOME_CO2_CTRL_ENABLED
+    - {id: zuhause_ventilatorleistung, name: Ventilatorleistung im Profil Zuhause, name_en: Fan speed in home profile, register: holding, address: 20507, type: uint16, unit: "%", poll: slow, entity_category: diagnostic, precision: 0}  # HOME_SPEED_SETTING
+    - {id: zuhause_zulufttemperatur, name: Zulufttemperatur im Profil Zuhause, name_en: Supply air temperature in home profile, register: holding, address: 20508, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic, precision: 1}  # HOME_AIR_TEMP_TARGET, cK
+    - {id: intensiv_feuchte, name: Relative Feuchte im Profil Intensivlüftung, name_en: Humidity control in boost profile, register: holding, address: 20511, type: uint16, poll: slow, entity_category: diagnostic, options: {0: inaktiv, 1: aktiv}}  # BOOST_RH_CTRL_ENABLED
+    - {id: intensiv_co2_voc, name: CO2/VOC im Profil Intensivlüftung, name_en: CO2/VOC control in boost profile, register: holding, address: 20512, type: uint16, poll: slow, entity_category: diagnostic, options: {0: inaktiv, 1: aktiv}}  # BOOST_CO2_CTRL_ENABLED
+    - {id: intensiv_ventilatorleistung, name: Ventilatorleistung im Profil Intensivlüftung, name_en: Fan speed in boost profile, register: holding, address: 20513, type: uint16, unit: "%", poll: slow, entity_category: diagnostic, precision: 0}  # BOOST_SPEED_SETTING
+    - {id: intensiv_zulufttemperatur, name: Zulufttemperatur im Profil Intensivlüftung, name_en: Supply air temperature in boost profile, register: holding, address: 20514, type: uint16, scale: 0.01, offset: -273.15, unit: "°C", device_class: temperature, poll: slow, entity_category: diagnostic, precision: 1}  # BOOST_AIR_TEMP_TARGET, cK
+    - {id: filterwechselintervall, name: Filterwechselintervall, name_en: Filter change interval, register: holding, address: 20537, type: uint16, unit: d, poll: slow, entity_category: diagnostic, precision: 0}  # FILTER_CHANGE_INTERVAL, Tage
+    - {id: feuchtesteuerung, name: Relative Feuchtesteuerung, name_en: Relative humidity control mode, register: holding, address: 20543, type: uint16, poll: slow, entity_category: diagnostic, options: {0: Automatikmodus, 1: Manuell}}  # RH_LEVEL_MODE
+    - {id: timer_intensivlueftung, name: Timer Einstellung Profil Intensivlüftung, name_en: Boost profile timer setting, register: holding, address: 20544, type: uint16, unit: min, poll: slow, entity_category: diagnostic, precision: 0}  # BOOST_TIME
+    - {id: timer_individuell, name: Timer Einstellung Profil Individuell, name_en: Individual profile timer setting, register: holding, address: 20545, type: uint16, unit: min, poll: slow, entity_category: diagnostic, precision: 0}  # CUSTOM_TIME
+    - {id: filterwechsel_tag, name: Letzter Filterwechsel Tag, name_en: Last filter change day, register: holding, address: 20546, type: uint16, poll: slow, entity_category: diagnostic, precision: 0}  # FILTER_CHANGED_DAY
+    - {id: filterwechsel_monat, name: Letzter Filterwechsel Monat, name_en: Last filter change month, register: holding, address: 20547, type: uint16, poll: slow, entity_category: diagnostic, precision: 0}  # FILTER_CHANGED_MONTH
+    - {id: filterwechsel_jahr, name: Letzter Filterwechsel Jahr, name_en: Last filter change year, register: holding, address: 20548, type: uint16, poll: slow, entity_category: diagnostic, precision: 0}  # FILTER_CHANGED_YEAR, 0–99
+    - {id: bypass_automatik, name: Automatik Bypassfunktion, name_en: Partial bypass state, register: holding, address: 20551, type: uint16, poll: slow, entity_category: diagnostic, precision: 0}  # PARTIAL_BYPASS, Bereich 0–2, Bedeutung widersprüchlich
+    - {id: timer_intensivlueftung_aktiv, name: Timer Intensivlüftung aktiviert, name_en: Boost timer enabled, register: holding, address: 21766, type: uint16, options: {0: aus, 1: ein}}  # BOOST_TIMER_ENABLED
+    - {id: timer_individuell_aktiv, name: Timer Individuell aktiviert, name_en: Individual timer enabled, register: holding, address: 21767, type: uint16, options: {0: aus, 1: ein}}  # CUSTOM_TIMER_ENABLED
+    - {id: timer_eingang_aktiv, name: Timer konfigurierbarer Eingang aktiviert, name_en: Configurable input timer enabled, register: holding, address: 21772, type: uint16, options: {0: aus, 1: ein}}  # EXTRA_TIMER_ENABLED
