@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.21.0
+
+- Oberfläche: neues Logo mit den zwei Pfeilen neben dem Schriftzug, Schriftzug in Grau,
+  hellerer Hintergrund. Karten und Kopfzeile heben sich durch Rand und Schatten ab.
+- Übersicht: Jede Gerätekarte hat links einen Streifen in der Farbe des Zustands (grün
+  online, rot offline, gelb ohne Register). Zugeklappte Karten sind alle gleich groß:
+  Name (höchstens zwei Zeilen, längere werden abgeschnitten), eine Zeile mit Zustand
+  und Latenz, eine Zeile für „Schreiben erlaubt“.
+- Neue Profile, nur lesend, nach Herstellerunterlage und nicht am Gerät geprüft:
+  `carlo_gavazzi_em340` (Carlo Gavazzi EM340) und `helios_kwl_easycontrols` (Helios KWL
+  mit easyControls 3.0). Beide sprechen Modbus RTU und brauchen einen RS485-Wandler mit
+  „RTU über TCP“. Das Helios-Profil gilt nicht für easyControls 2.x.
+
 ## 0.20.0
 
 - Import: Unter „Vor dem Speichern am Gerät prüfen“ liest modbridge die ersten Werte der
