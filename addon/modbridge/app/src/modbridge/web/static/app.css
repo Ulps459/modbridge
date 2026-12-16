@@ -329,11 +329,20 @@ a.pill-link { text-decoration: none; }
 
 /* folded device cards: name, state, latency */
 .card.folded { padding-top: .6rem; padding-bottom: .6rem; }
-.card.folded h3 { margin: 0; }
+/* every folded card has the same three rows, so all of them are the same size */
+.card.folded h3 { margin: 0; display: flex; align-items: flex-start; line-height: 1.3; min-height: 2.6em; }
+.card.folded .card-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; min-width: 0;
+}
+.card.folded .card-line {
+  display: flex; align-items: center; gap: .5rem;
+  min-height: 1.6rem; margin-top: .3rem; padding-left: 1.4rem;
+}
 .card.folded .banner { margin: .5rem 0 0; }
-.card h3 .latency { font-size: .85rem; font-weight: 400; margin-left: .3rem; white-space: nowrap; }
+.card .latency { font-size: .85rem; white-space: nowrap; }
 .card h3 .pill { margin-left: .2rem; }
-button.fold-btn { border: 0; background: none; color: var(--muted); padding: 0 .4rem 0 0; font-size: 1rem; cursor: pointer; }
+button.fold-btn { border: 0; background: none; color: var(--muted); padding: 0; width: 1.4rem; flex: none; text-align: left; font: inherit; font-size: 1rem; cursor: pointer; }
 
 /* point dialog: read the register before saving */
 .probe { flex-basis: 100%; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }

@@ -111,11 +111,24 @@ const removeButton = (d) => h("p", { class: "card-actions" },
     : h("button", { onclick: () => setWriteEnabled(d, true) }, "Schreiben freigeben …"),
   h("button", { class: "danger", onclick: () => removeDevice(d) }, "Gerät löschen"));
 
+/**
+ * Folded card, the same size for every device: name (two lines at most, cut after that),
+ * one line with state and latency, one line for "writing allowed" (empty when it is not).
+ */
+function foldedCard(d, mark, stateLine, writeLine, ...notes) {
+  return h("div", { class: `card state${mark} folded` },
+    h("h3", {}, foldButton(d),
+      h("a", { class: "card-name", href: `device?id=${encodeURIComponent(d.id)}`, title: d.name }, MB.data(d.name))),
+    h("div", { class: "card-line" }, ...stateLine),
+    h("div", { class: "card-line" }, writeLine),
+    ...notes);
+}
+
 /** Device from devices.yaml that is not running (new since start, switched off, broken). */
 function inactiveCard(d) {
-  const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ",
-    MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted"));
-  if (!openCards.has(d.id)) return h("div", { class: "card state folded" }, head);
+  const pill = MB.pill(d.enabled ? "nicht aktiv" : "abgeschaltet", "muted");
+  if (!openCards.has(d.id)) return foldedCard(d, "", [pill], null);
+  const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ", pill);
   return h("div", { class: "card state" },
     head,
     h("div", { class: "sub" }, `${d.profile} · ${d.host}`),
@@ -142,16 +155,16 @@ function deviceCard(d) {
       : MB.pill(diag.polls ? "offline" : "verbindet …", diag.polls ? "bad" : "muted");
   const open = openCards.has(d.id);
   const mark = empty ? " warn" : d.online ? " ok" : diag.polls ? " bad" : "";
-  const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ", state,
-    !open && diag.latency_ms != null ? h("span", { class: "muted latency" }, `${diag.latency_ms} ms`) : null,
-    !open && d.write_enabled ? MB.pill("Schreiben erlaubt", "warn") : null);
+  const head = h("h3", {}, foldButton(d), h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, MB.data(d.name)), " ", state);
   const emptyNote = empty ? h("div", { class: "banner warn" },
     T`Das Profil „${d.profile}“ enthält noch keine Register mit Adresse – deshalb wird das Gerät nicht abgefragt. `,
     "Registerliste unter ", h("a", { href: "import" }, "Import"), " einlesen oder auf der ",
     h("a", { href: `device?id=${encodeURIComponent(d.id)}` }, "Geräteseite"), " Punkte hinzufügen.") : null;
   const hint = diag.hint ? h("div", { class: "banner warn", style: "margin:.6rem 0 0" }, MB.server(diag.hint)) : null;
   // folded: name, state and latency only - warnings stay visible
-  if (!open) return h("div", { class: `card state${mark} folded` }, head, emptyNote, hint);
+  if (!open) return foldedCard(d, mark,
+    [state, diag.latency_ms != null ? h("span", { class: "muted latency" }, `${diag.latency_ms} ms`) : null],
+    d.write_enabled ? MB.pill("Schreiben erlaubt", "warn") : null, emptyNote, hint);
   return h("div", { class: `card state${mark}` },
     head,
     h("div", { class: "sub" }, `${d.manufacturer} · ${d.model}`),
