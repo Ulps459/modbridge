@@ -137,8 +137,8 @@ def decode_raw(
     if dtype in (DataType.BOOL, DataType.BITFIELD):
         dtype = DataType.UINT16
     data = registers_to_bytes(regs, byte_order, word_order)
-    value: int | float
-    (value,) = struct.unpack(_STRUCT[dtype], data)
+    unpacked: tuple[int | float] = struct.unpack(_STRUCT[dtype], data)
+    value = unpacked[0]
     if dtype.is_float and math.isnan(value):
         return None
     return value
