@@ -1,5 +1,24 @@
 # Änderungen
 
+## 0.22.0
+
+- Neue Option `connect_delay`: Manche Geräte beantworten eine Abfrage nicht, die gleich
+  nach dem Verbindungsaufbau kommt. modbridge wartet dann nach jedem Verbinden so lange
+  mit der ersten Abfrage. Einstellbar je Gerät in `devices.yaml` (z. B.
+  `connect_delay: 2s`) oder als Vorgabe im Profil.
+- Huawei SUN2000: Das Profil wartet nach dem Verbinden 2 Sekunden. Damit antwortet der
+  SDongle, der bisher stumm blieb („erreichbar, antwortet aber nicht auf Unit-ID 1“).
+  Von einem Nutzer am SDongleA-05 gemessen; die Änderung selbst ist nur gegen ein
+  nachgebautes Gerät geprüft.
+- Verbindungstest und Register-Explorer: Bleibt ein erreichbares Gerät stumm, folgt ein
+  zweiter Versuch mit 2 Sekunden Wartezeit. Klappt er, steht ein Hinweis auf
+  `connect_delay` dabei. Der Scanner wartet nicht.
+- Punkt-Dialog: Die Geräteklasse (HA) ist jetzt eine Auswahlliste statt eines
+  Textfelds. Eine Klasse aus dem Profil, die nicht in der Liste steht, bleibt erhalten.
+- Anleitung: neuer Abschnitt 7 „Alle Felder eines Punkts“ erklärt jedes Feld des
+  Punkt-Dialogs; unter dem Dialog führt ein Link dorthin. Die bisherigen Abschnitte 7
+  bis 9 sind jetzt 8 bis 10.
+
 ## 0.21.1
 
 - Schneller beim Hinzufügen und Ändern eines Geräts: Die mitgelieferten Profile werden
