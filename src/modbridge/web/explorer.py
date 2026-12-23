@@ -7,12 +7,13 @@ Only Modbus read function codes (FC01-FC04) are used.
 
 from __future__ import annotations
 
+import logging
 import math
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from modbridge.modbus.client import DeviceClient
+from modbridge.modbus.client import DeviceClient, ModbusConnectionError, ModbusReadError
 from modbridge.modbus.codec import decode_raw
 from modbridge.modbus.planner import ReadBlock
 from modbridge.profiles.model import DataType, RegisterType
@@ -25,6 +26,11 @@ ORDERS: dict[str, tuple[str, str]] = {  # name -> (byte_order, word_order)
 }
 MAX_REGISTERS = 125
 MAX_BITS = 2000
+TIMEOUT = 3.0
+# second try of a short-lived connection: wait this long after connecting
+SLOW_START_DELAY = 2.0
+
+log = logging.getLogger(__name__)
 
 
 class ExplorerRequest(BaseModel):
@@ -87,17 +93,58 @@ def decode_table(register: RegisterType, start: int, values: list[Any]) -> list[
     return rows
 
 
-async def read_registers(req: ExplorerRequest, client: DeviceClient | None = None) -> list[Any]:
+async def read_registers(
+    req: ExplorerRequest, client: DeviceClient | None = None, info: dict[str, Any] | None = None
+) -> list[Any]:
     """Read the requested range. Uses `client` if given (an existing device connection,
     so no parallel connection to the same device), otherwise a short-lived one.
 
     If the device connection is down (the poller is waiting to reconnect), a short-lived
-    connection is used as well - otherwise a device that fails could never be examined."""
+    connection is used as well - otherwise a device that fails could never be examined.
+
+    `info["slow_start"]` is set to the delay if the device answered only after waiting."""
     block = ReadBlock(req.register_type, req.start, req.count, "explorer", ())
     if client is not None and client.connected:
         return await client.read(block)
+    delay = client.connect_delay if client is not None else 0.0
+    try:
+        return await _read_once(req, block, delay)
+    except ModbusConnectionError as err:
+        if delay > 0 or not _no_answer(err):
+            raise
+    # connected, but silent: some devices (Huawei SDongle) ignore a request that arrives
+    # right after the TCP handshake - try once more and wait first
+    try:
+        values = await _read_once(req, block, SLOW_START_DELAY)
+    except ModbusReadError:  # an exception code is an answer as well
+        if info is not None:
+            info["slow_start"] = SLOW_START_DELAY
+        raise
+    log.info(
+        "Explorer: %s:%d antwortet erst nach %.0f s Wartezeit nach dem Verbinden",
+        req.host,
+        req.port,
+        SLOW_START_DELAY,
+    )
+    if info is not None:
+        info["slow_start"] = SLOW_START_DELAY
+    return values
+
+
+def _no_answer(err: ModbusConnectionError) -> bool:
+    """The TCP connection was there, the answer was missing (not: nothing listens)."""
+    return "fehlgeschlagen" not in str(err)
+
+
+async def _read_once(req: ExplorerRequest, block: ReadBlock, connect_delay: float) -> list[Any]:
     temp = DeviceClient(
-        req.host, req.port, req.unit_id, timeout=3.0, request_gap=0, framer=req.framer
+        req.host,
+        req.port,
+        req.unit_id,
+        timeout=TIMEOUT,
+        request_gap=0,
+        framer=req.framer,
+        connect_delay=connect_delay,
     )
     try:
         await temp.connect()

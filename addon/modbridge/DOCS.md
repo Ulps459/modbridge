@@ -393,6 +393,7 @@ drin, weil eine Fehlermeldung sie braucht. Vor dem Weitergeben trotzdem kurz dur
 | Gerätekarte: „Die Verbindung wird immer wieder getrennt“ | Ein zweites Programm (z. B. Node-RED) nutzt dasselbe Gerät; viele Geräte erlauben nur eine Verbindung. Das andere Programm abschalten oder am Gerät eine weitere Verbindung einrichten |
 | Punkt zeigt „nicht lesbar“ | Das Gerät antwortet auf dieses Register mit einem Fehler (meist Modbus-Exception 2: Register gibt es nicht). Adresse, Registertyp und Datentyp prüfen („Bearbeiten“ → „Jetzt lesen“) oder den Punkt löschen |
 | Punkt zeigt „keine Antwort“ / „Übersprungen“ | Das Gerät beantwortet dieses Register nicht. Adresse prüfen oder den Punkt löschen; nach einem Neustart wird er erneut versucht |
+| Gerät bleibt „offline“, obwohl der Verbindungstest klappt und andere Programme Werte bekommen | Manche Geräte (z. B. Huawei SDongle) beantworten eine Abfrage nicht, die gleich nach dem Verbindungsaufbau kommt. In `devices.yaml` beim Gerät `connect_delay: 2s` eintragen; modbridge wartet dann nach jedem Verbinden so lange. Im Profil `huawei_sun2000` ist das schon enthalten |
 | „Supervisor liefert keinen MQTT-Dienst“ | Mosquitto broker fehlt oder ist gestoppt – oder unter **Konfiguration** einen eigenen MQTT-Server eintragen |
 | „Fehlende Umgebungsvariable(n): MQTT_HOST“ | Folge der vorigen Meldung |
 | „Kein aktives Gerät“ | `devices.yaml` enthält noch keine Geräte – das Web-UI läuft trotzdem |

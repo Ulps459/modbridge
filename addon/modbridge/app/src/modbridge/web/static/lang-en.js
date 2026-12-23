@@ -3,6 +3,7 @@
 // the braces (tests/test_web_language.py reads it).
 window.MB_EN = {
   "Übersicht": "Overview",
+  "Das Gerät antwortet erst nach einer Wartezeit nach dem Verbinden. Hat das Profil keine eigene Wartezeit, beim Gerät in devices.yaml „connect_delay: 2s“ eintragen.": "The device answers only after a waiting time after connecting. If the profile has no waiting time of its own, add “connect_delay: 2s” at the device in devices.yaml.",
   "Anleitung": "Guide",
   "Einzelheiten anzeigen": "Show details",
   "Einzelheiten ausblenden": "Hide details",

@@ -522,10 +522,13 @@ def create_app(state: WebState) -> FastAPI:
                 client, device_id = c, dev_id
                 break
         try:
-            values = await read_registers(req, client)
+            info: dict[str, Any] = {}
+            values = await read_registers(req, client, info)
         except ModbusReadError as err:
             raise HTTPException(
-                502, f"Gerät antwortet mit Modbus-Exception {err.exception_code}"
+                502,
+                f"Gerät antwortet mit Modbus-Exception {err.exception_code}",
+                headers={"X-Modbridge-Slow-Start": "1"} if info.get("slow_start") else None,
             ) from err
         except ModbusConnectionError as err:
             raise HTTPException(502, f"Keine Verbindung: {err}") from err
@@ -542,6 +545,7 @@ def create_app(state: WebState) -> FastAPI:
             "request": req.model_dump(mode="json", by_alias=True),
             "device": device_id,
             "rows": decode_table(req.register_type, req.start, values),
+            **info,
         }
 
     # --- scanner (read only) ---

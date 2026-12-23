@@ -373,6 +373,21 @@ async def test_explorer_errors(web):
     assert r.status_code == 502 and "Keine Verbindung" in r.json()["detail"]
 
 
+async def test_explorer_says_when_a_device_answers_only_after_a_delay(
+    web, slow_start_device, monkeypatch
+):
+    from modbridge.web import explorer
+
+    monkeypatch.setattr(explorer, "TIMEOUT", 0.6)
+    monkeypatch.setattr(explorer, "SLOW_START_DELAY", 0.5)
+    _, _, make = web
+    _, http = await make(devices=False)
+    body = {"host": "127.0.0.1", "port": slow_start_device, "register": "holding", "count": 1}
+    r = await post(http, "/api/explorer/read", body)
+    assert r.status_code == 200 and r.json()["slow_start"] == 0.5
+    assert r.json()["rows"][0]["uint16"] == 7
+
+
 def test_decode_table_vectors():
     rows = decode_table(RegisterType.HOLDING, 10, [0x3F80, 0x0000, 0x4142])
     assert rows[0]["address"] == 10 and rows[0]["hex"] == "0x3F80"

@@ -107,6 +107,8 @@ class ProfileDefaults(_Strict):
     # (for devices that know "write multiple registers" only)
     write_function: Literal["auto", "fc16"] = "auto"
     gap_tolerance: int = Field(default=5, ge=0)
+    # wait after connecting before the first request (devices that ignore an early one)
+    connect_delay: Duration = Field(default=0.0, ge=0, le=30)
 
 
 class WriteSpec(_Strict):

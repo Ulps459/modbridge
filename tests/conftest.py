@@ -5,6 +5,7 @@ import contextlib
 import logging
 import socket
 import sys
+import time
 
 import pytest
 from pymodbus.server import ModbusTcpServer
@@ -73,3 +74,34 @@ async def mqtt_broker():
         # amqtt sometimes never finishes closing its sessions; the test is over by then
         with contextlib.suppress(Exception):
             await asyncio.wait_for(broker.shutdown(), 10)
+
+
+@pytest.fixture
+async def slow_start_device():
+    """Modbus TCP server that drops every request of the first 0.4 s of a connection."""
+    quiet = 0.4
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        connected = time.monotonic()
+        try:
+            while True:
+                head = await reader.readexactly(7)
+                body = await reader.readexactly(int.from_bytes(head[4:6], "big") - 1)
+                if time.monotonic() - connected < quiet:
+                    continue  # like the dongle: taken at TCP level, never answered
+                count = int.from_bytes(body[3:5], "big")
+                pdu = bytes([body[0], 2 * count]) + b"\x00\x07" * count
+                writer.write(head[:4] + (len(pdu) + 1).to_bytes(2, "big") + head[6:7] + pdu)
+                await writer.drain()
+        except (asyncio.IncompleteReadError, ConnectionError):
+            pass
+        finally:
+            writer.close()
+
+    port = free_port()
+    server = await asyncio.start_server(handle, "127.0.0.1", port)
+    try:
+        yield port
+    finally:
+        server.close()
+        await server.wait_closed()

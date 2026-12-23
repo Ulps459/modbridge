@@ -2,6 +2,8 @@
 
 Many devices cannot handle parallel requests, so all requests of a device go
 through one lock, with at least `request_gap` seconds between them.
+`connect_delay`: some devices ignore a request that arrives right after the TCP
+handshake - the first request of a new connection waits that long.
 Reconnect/backoff policy lives in the poller; this class only reports errors.
 """
 
@@ -77,6 +79,7 @@ class DeviceClient:
         timeout: float = 3.0,
         request_gap: float = 0.02,
         framer: str = "tcp",
+        connect_delay: float = 0.0,
     ) -> None:
         # "rtu": Modbus RTU frames (with CRC) over the TCP connection - what serial
         # converters without their own Modbus TCP gateway pass through
@@ -86,6 +89,8 @@ class DeviceClient:
         self.unit_id = unit_id
         self.timeout = timeout
         self.request_gap = request_gap
+        self.connect_delay = connect_delay
+        self._ready_at = 0.0  # no request before this time (monotonic)
         self._lock = asyncio.Lock()
         self._last_request = 0.0
         self._client: AsyncModbusTcpClient | None = None
@@ -115,6 +120,14 @@ class DeviceClient:
         if not ok:
             await self.close()
             raise ModbusConnectionError(f"Verbindung zu {self.host}:{self.port} fehlgeschlagen")
+        self._ready_at = time.monotonic() + self.connect_delay
+
+    async def _pace(self) -> None:
+        """Wait until the next request may go out (call with the lock held)."""
+        now = time.monotonic()
+        wait = max(self.request_gap - (now - self._last_request), self._ready_at - now)
+        if wait > 0:
+            await asyncio.sleep(wait)
 
     async def close(self) -> None:
         if self._client is not None:
@@ -127,9 +140,7 @@ class DeviceClient:
             client = self._client
             if client is None or not client.connected:
                 raise ModbusConnectionError("Nicht verbunden")
-            wait = self.request_gap - (time.monotonic() - self._last_request)
-            if wait > 0:
-                await asyncio.sleep(wait)
+            await self._pace()
             try:
                 rr = await self._request(client, block)
             except (ModbusException, TimeoutError, OSError) as err:
@@ -169,9 +180,7 @@ class DeviceClient:
             client = self._client
             if client is None or not client.connected:
                 raise ModbusConnectionError("Nicht verbunden")
-            wait = self.request_gap - (time.monotonic() - self._last_request)
-            if wait > 0:
-                await asyncio.sleep(wait)
+            await self._pace()
             kwargs: dict[str, Any] = {"device_id": self.unit_id}
             try:
                 if register_type is RegisterType.COIL:

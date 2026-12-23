@@ -23,6 +23,11 @@
 #      LUNA2000, nicht für LG RESU.
 #    - Alle Punkte sind Holding-Register (Funktion 0x03), Adressen wie in der
 #      Unterlage.
+#    - connect_delay 2s: Der SDongle beantwortet eine Abfrage nicht, die gleich
+#      nach dem Verbindungsaufbau kommt (von einem Nutzer an einem SDongleA-05
+#      gemessen: sofort keine Antwort, nach 2 s Antwort). modbridge wartet
+#      deshalb nach jedem Verbinden 2 s. Kürzere Zeiten sind nicht erprobt;
+#      je Gerät in devices.yaml mit „connect_delay:“ änderbar.
 #    - Die Unterlage gibt einen „Gain“ an: Wert = Rohwert / Gain.
 #    - gap_tolerance 0: nicht dokumentierte Register werden nicht mitgelesen.
 #    - Vorzeichen laut Unterlage: Zähler-Wirkleistung > 0 = Einspeisung ins
@@ -45,6 +50,7 @@ profile:
     word_order: big
     max_block: 100
     gap_tolerance: 0
+    connect_delay: 2s
 
   points:
 

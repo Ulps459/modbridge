@@ -395,6 +395,7 @@ The log is written in German; the messages are quoted here as they appear.
 | Device card: "The connection is cut again and again" | A second program (e.g. Node-RED) uses the same device; many devices allow only one connection. Switch off the other program or set up another connection on the device |
 | Point shows "not readable" | The device answers this register with an error (mostly Modbus exception 2: the register does not exist). Check address, register type and data type ("Edit" → "Read now") or delete the point |
 | Point shows "no answer" / "Skipped" | The device does not answer this register. Check the address or delete the point; after a restart it is tried again |
+| Device stays "offline" although the connection test works and other programs get values | Some devices (e.g. Huawei SDongle) do not answer a request that arrives right after the connection is made. In `devices.yaml` add `connect_delay: 2s` at the device; modbridge then waits that long after every connect. The profile `huawei_sun2000` already contains it |
 | „Supervisor liefert keinen MQTT-Dienst“ | Mosquitto broker is missing or stopped – or enter your own MQTT server under **Configuration** |
 | „Fehlende Umgebungsvariable(n): MQTT_HOST“ | Consequence of the previous message |
 | „Kein aktives Gerät“ | `devices.yaml` contains no devices yet – the web UI runs anyway |

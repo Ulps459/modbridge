@@ -114,6 +114,8 @@ class DeviceConfig(_Strict):
     write_enabled: bool = False
     timeout: Duration = 3.0
     request_gap: Duration = 0.02
+    # wait after connecting before the first request; None = profile default
+    connect_delay: Duration | None = Field(default=None, ge=0, le=30)
     poll_classes: dict[str, Duration] = Field(default_factory=dict)  # per-device overrides
     watchdog: WatchdogConfig | None = None
     # read-only Modbus TCP proxy for other programs on this port; None = off
@@ -123,6 +125,9 @@ class DeviceConfig(_Strict):
     @classmethod
     def _check_polls(cls, v: dict[str, float]) -> dict[str, float]:
         return _check_poll_classes(v)
+
+    def connect_delay_for(self, profile_default: float) -> float:
+        return profile_default if self.connect_delay is None else self.connect_delay
 
     @field_validator("id")
     @classmethod

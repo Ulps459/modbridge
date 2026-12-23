@@ -680,7 +680,13 @@ def create_router(state: WebState) -> APIRouter:
         temp = None
         if client is None:
             client = temp = DeviceClient(
-                host, port, unit_id, timeout=3.0, request_gap=0.1, framer=framer
+                host,
+                port,
+                unit_id,
+                timeout=3.0,
+                request_gap=0.1,
+                framer=framer,
+                connect_delay=defaults.connect_delay,
             )
         try:
             if temp is not None:
@@ -756,7 +762,13 @@ def create_router(state: WebState) -> APIRouter:
         if ctx is not None:
             c = ctx.client
             temp = DeviceClient(
-                c.host, c.port, c.unit_id, timeout=3.0, request_gap=0.1, framer=c.framer
+                c.host,
+                c.port,
+                c.unit_id,
+                timeout=3.0,
+                request_gap=0.1,
+                framer=c.framer,
+                connect_delay=c.connect_delay,
             )
             return c, temp, ctx.profile.defaults
         unknown = HTTPException(404, f"Unbekanntes Gerät {device_id!r}")
@@ -780,6 +792,7 @@ def create_router(state: WebState) -> APIRouter:
             timeout=3.0,
             request_gap=0.1,
             framer=cfg.framer,
+            connect_delay=cfg.connect_delay_for(d.connect_delay),
         )
         return None, temp, d
 

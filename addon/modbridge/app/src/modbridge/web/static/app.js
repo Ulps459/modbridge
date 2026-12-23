@@ -179,6 +179,7 @@ MB.api = async function (path, options = {}) {
     if (Array.isArray(detail)) detail = detail.map((d) => d.msg).join("; ");
     const err = new Error(detail ? MB.server(detail) : MB.T`Fehler ${res.status}`);
     err.detail = detail || "";  // the German text, for code that looks at it
+    err.slow_start = res.headers.get("X-Modbridge-Slow-Start") === "1";
     throw err;
   }
   return data;
@@ -315,14 +316,15 @@ MB.slug = function (text) {
  */
 /** Read-only check: any Modbus answer (also an exception) means "it is there".
  *  -> [ok, text, German message of the server] */
+MB.SLOW_START_NOTE = "Das Gerät antwortet erst nach einer Wartezeit nach dem Verbinden. Hat das Profil keine eigene Wartezeit, beim Gerät in devices.yaml „connect_delay: 2s“ eintragen.";
 MB.testConnection = async function (host, port, unit, framer) {
   try {
-    await MB.api("api/explorer/read", { body: {
+    const res = await MB.api("api/explorer/read", { body: {
       host, port, unit_id: unit, framer, register: "holding", start: 0, count: 1 } });
-    return [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit}.`];
+    return [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit}.` + (res.slow_start ? " " + MB.t(MB.SLOW_START_NOTE) : "")];
   } catch (e) {
     return /Modbus-Exception/.test(e.detail || e.message)
-      ? [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit} (Register 0 gibt es dort nicht – das ist in Ordnung).`]
+      ? [true, MB.T`Gerät antwortet unter ${host}:${port}, Unit ${unit} (Register 0 gibt es dort nicht – das ist in Ordnung).` + (e.slow_start ? " " + MB.t(MB.SLOW_START_NOTE) : "")]
       : [false, MB.T`Keine Antwort: ${e.message} – IP-Adresse, Port und Unit-ID prüfen; ist Modbus TCP am Gerät eingeschaltet?`, e.detail || e.message];
   }
 };

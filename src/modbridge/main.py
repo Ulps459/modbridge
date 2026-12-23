@@ -142,6 +142,7 @@ def build_poller(
         timeout=dev.timeout,
         request_gap=dev.request_gap,
         framer=dev.framer,
+        connect_delay=dev.connect_delay_for(profile.defaults.connect_delay),
     )
     intervals = {**cfg.poll_classes, **dev.poll_classes}
     return DevicePoller(dev.id, profile, client, intervals, sink)
